@@ -1,6 +1,46 @@
 # Godot MCP Guide for AI Agents
 
-This guide explains how any AI coding agent (Antigravity, Claude Code, Cursor, Copilot, etc.) can discover, configure, connect to, and troubleshoot the **Godot MCP Toolkit** in this repository.
+This guide explains how any AI coding agent (Antigravity, Claude Code, Cursor, Copilot, DeepSeek Harness, local SLMs like Qwen/LFM, etc.) can discover, configure, connect to, and troubleshoot the **Godot MCP Toolkit** in this repository.
+
+---
+
+## 0. Strict Rules for Small Local Models (1.5B–3B SLMs) & DeepSeek Harness
+
+If you are running locally (e.g. `Qwen3.5-2B`, `LFM3-1.7B`, `DeepSeek-R1-Distill`, etc.) inside **DeepSeek Harness** or similar local runners, you **MUST** follow these 5 rules to prevent loops and failures:
+
+### Rule 1: How to Test Godot MCP (One-Command Test)
+In DeepSeek Harness, Godot MCP tools (`scene_get_tree`, `project_get_settings`, etc.) are **NOT** automatically injected into your tool list.
+- **DO NOT** attempt to make HTTP calls (`web_fetch` or `Invoke-WebRequest`) to port 6550 or port 52590. Godot MCP is a WebSocket (`ws://`), and 52590 is DeepSeek Harness's internal Web GUI.
+- **DO NOT** loop or attempt to repeatedly rewrite `.mcp.json`.
+- **TO TEST MCP:** Simply execute the automated verification script:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File tools/verify_godot_mcp.ps1
+  ```
+  *(or `python tools/verify_godot_mcp.py`)*. This script checks process status, tests port 6550, validates the token, auto-repairs any corrupted `projects.json`, and outputs the verdict.
+
+### Rule 2: NEVER Launch Godot with `--headless` to "Start the Editor"
+- Commands containing `--headless --check-only` (such as syntax checks) **exit immediately (within 1 second)**.
+- Running `--headless` also triggers the editor plugin to overwrite `%APPDATA%\godot-mcp-toolkit\projects.json` with a short-lived PID, breaking the live connection!
+- **If the Godot editor is not running:** DO NOT try to start it with `--headless`. Simply report to the user:
+  > *"Godot editor is not running. Please launch Godot Engine and open the 'world-day-zero' project."*
+
+### Rule 3: File Path Arguments Must NEVER Contain Extra Escaped Quotes
+- When calling `read`, `write`, or `edit` tools, provide clean relative or absolute paths without wrapping quotation marks inside the string value.
+- ❌ **BROKEN**: `"file_path": "\"C:\\Users\\...\\.mcp.json\""` (causes `ENOENT: no such file or directory, mkdir ...\"C:...`)
+- ✅ **CORRECT**: `"file_path": ".mcp.json"` or `"file_path": "Scripts/Main.gd"`
+
+### Rule 4: Checking if Godot is Running
+In Windows sandboxed environments, `Get-Process -Name "godot*"` often returns empty because Steam Godot runs as `godot.windows.opt.tools.64` and sandboxes isolate process lists.
+- Instead, run `powershell -ExecutionPolicy Bypass -File tools/verify_godot_mcp.ps1`.
+- Or check the PID recorded in `%APPDATA%\godot-mcp-toolkit\projects.json`:
+  ```powershell
+  $p = (Get-Content "$env:APPDATA\godot-mcp-toolkit\projects.json" | ConvertFrom-Json).by_path.'c:/users/ash/documents/_storage/projects/godot/projects/world-day-zero'.pid; if ($p) { Get-Process -Id [int]$p -ErrorAction SilentlyContinue }
+  ```
+
+### Rule 5: Repeated Tool Call Prevention
+If a tool call (`write`, `edit`, `pwsh`) fails with an error:
+- **DO NOT repeat the exact same call with identical arguments.**
+- Read the error message carefully. If it mentions `mkdir '...\"...'`, your path has illegal quotes (Rule 3).
 
 ---
 
@@ -15,7 +55,7 @@ The Godot MCP integration consists of two components:
      - **Windows**: `%APPDATA%\godot-mcp-toolkit\projects.json` and `%APPDATA%\godot-mcp-toolkit\entries\<project_hash>.json`
      - **Linux/macOS**: `~/.config/godot-mcp-toolkit/projects.json`
 2. **MCP Bridge (`@npgamedev/godot-mcp-server`)**:
-   - A Node.js stdio MCP server that the AI agent launches.
+   - A Node.js stdio MCP server that the AI agent host launches.
    - Auto-discovers the editor's active port and auth token from `projects.json` by matching the current working directory.
    - Proxies tool calls between the AI agent and the live Godot editor.
 
@@ -80,30 +120,31 @@ If an agent starts in a different working directory or a subfolder, set `GODOT_M
 
 ## 3. Diagnostic & Connection Verification
 
-When starting a session, verify the connection before attempting MCP calls:
+When starting a session or verifying the connection:
 
-### Step 1: Check if the Godot Editor is Running
-In PowerShell:
+### Primary Method: Automated Check Script
+Run:
 ```powershell
-Get-Process -Name "godot*" -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, MainWindowTitle
+powershell -ExecutionPolicy Bypass -File tools/verify_godot_mcp.ps1
 ```
-The live Godot editor should be running with the project open.
+This handles process inspection, port verification, token validation, and auto-repair.
 
-### Step 2: Verify Registry State
-Check `%APPDATA%\godot-mcp-toolkit\projects.json`:
-```powershell
-Get-Content "$env:APPDATA\godot-mcp-toolkit\projects.json"
-```
-Ensure the entry for this project has:
-- A non-null `pid` matching the live editor process.
-- `port` set to `6550` (or `6550.0`).
-- Valid `token_path`.
-
-### Step 3: Test MCP Connection
-Invoke any safe read tool via MCP:
-- `project_get_settings`
-- `scene_get_tree`
-- `editor_get_console`
+### Manual Verification Steps:
+1. **Check if Port 6550 is Open**:
+   In PowerShell:
+   ```powershell
+   $t = New-Object System.Net.Sockets.TcpClient; $ar = $t.BeginConnect("127.0.0.1", 6550, $null, $null); if ($ar.AsyncWaitHandle.WaitOne(1000, $false) -and $t.Connected) { Write-Host "MCP Port 6550 is OPEN" } else { Write-Host "MCP Port 6550 is CLOSED" }; $t.Close()
+   ```
+2. **Verify Registry State**:
+   ```powershell
+   Get-Content "$env:APPDATA\godot-mcp-toolkit\projects.json"
+   ```
+   Ensure `pid` and `port` (6550) match the active Godot process.
+3. **If MCP Tools Are Injected (Antigravity / Claude Code)**:
+   Invoke any safe read tool:
+   - `project_get_settings`
+   - `scene_get_tree`
+   - `editor_get_console`
 
 ---
 
@@ -114,33 +155,19 @@ Invoke any safe read tool via MCP:
 When executing Godot via command line in headless mode (e.g., `--check-only`, `--headless`, or running tests), the headless process also initializes the plugin and may overwrite `projects.json` with its own short-lived PID or secondary port (`6551`), or delete the active `entries/<hash>.json`. When that headless process exits, subsequent MCP bridge connections fail with `ECONNREFUSED 127.0.0.1:6550`.
 
 **How to Recover**:
-1. Check the live editor's PID (`Get-Process godot*`).
-2. Repair `%APPDATA%\godot-mcp-toolkit\projects.json` and `%APPDATA%\godot-mcp-toolkit\entries\51611c3eedd9.json`:
-   ```powershell
-   # Quick PowerShell repair script:
-   $editorPid = (Get-Process -Name "godot*" | Where-Object { $_.MainWindowTitle -ne "" } | Select-Object -First 1).Id
-   $regPath = "$env:APPDATA\godot-mcp-toolkit\projects.json"
-   if (Test-Path $regPath) {
-       $json = Get-Content $regPath | ConvertFrom-Json
-       $key = "c:/users/ash/documents/_storage/projects/godot/projects/world-day-zero"
-       if ($json.by_path.$key) {
-           $json.by_path.$key.port = 6550.0
-           $json.by_path.$key.pid = [double]$editorPid
-           $json | ConvertTo-Json -Depth 5 | Set-Content $regPath
-       }
-   }
-   ```
-3. Alternatively: In the Godot editor, switch to the **MCP** tab in the bottom dock and toggle it off/on, or restart the editor.
+Run the self-repair script:
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/verify_godot_mcp.ps1
+```
+Or toggle the MCP tab in the bottom dock of the Godot editor off and on.
 
-### ⚠️ Pitfall 2: Windows PowerShell Quoting for Godot CLI
-Godot's executable on Windows is commonly installed under Program Files with spaces and parentheses:
-`C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.exe`
+### ⚠️ Pitfall 2: Syntax Checking vs Starting Godot
+The following command is strictly for **GDScript static syntax checking**. It is NOT a background server and must **NEVER** be used to start the Godot editor:
 
-- **Correct PowerShell execution**:
-  ```powershell
-  & "C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.exe" --headless --path . --check-only -s res://Scripts/Main.gd
-  ```
-- **Do NOT** run bare `cmd.exe /c "\"C:\Program Files (x86)...\""` inside PowerShell without proper escaping, as PowerShell interprets `(x86)` as a subexpression and aborts with `The term 'x86' is not recognized`.
+```powershell
+# [SYNTAX CHECK ONLY - DO NOT USE TO START GODOT]
+& "C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.exe" --headless --path . --check-only -s res://Scripts/Main.gd
+```
 
 ### ⚠️ Pitfall 3: Port Ranges
 - **Editor MCP WebSocket**: `6550`–`6560` (Default: `6550`).
@@ -164,6 +191,7 @@ If direct tool calls fail with "tool not found", use `call_mcp_tool`:
 
 | Task | Preferred MCP Tool | Fallback / Alternative |
 |---|---|---|
+| Verify MCP connection | `powershell -ExecutionPolicy Bypass -File tools/verify_godot_mcp.ps1` | `project_get_settings` |
 | Inspect scene hierarchy | `scene_get_tree` | Read `.tscn` file directly |
 | Inspect scene nodes & properties | `node_get_property`, `node_get_property_list` | Inspect `.tscn` |
 | Open a scene in editor | `scene_open(path: "res://...")` | - |
