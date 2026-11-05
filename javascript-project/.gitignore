@@ -1,0 +1,11 @@
+save/*
+*.zip
+*.patch
+log.txt
+
+build/*
+!build/build.bat
+!build/build.sh
+
+.nomedia
+.nosearch

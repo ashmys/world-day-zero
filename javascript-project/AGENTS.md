@@ -1,0 +1,73 @@
+# AGENTS.md — rules for the next agent iteration
+
+"Unknown World" — open-world turn-based roguelike RPG in vanilla HTML/CSS/JS. No frameworks, no
+build step, no dependencies: double-click `index.html` and it runs from `file://`. Deliverable is
+this folder. Current version: v1.37.0 (see `docs/changelogs/v1.37.0.md`).
+
+## Hard rules
+
+1. No comments in scripts. Zero comments, ever.
+2. No ternaries. Use `if`/`else` with a temp variable instead.
+3. Indent is 2 spaces per level, everywhere in `scripts/` and `tests/`. Never tabs, never 4- or
+   8-space blocks. `node scripts/dev/name_check.js` enforces naming + indentation and must pass.
+4. Naming: snake_case, short whole words that say what it does. NEVER a 1-char variable name,
+   globals included (STATE = game state, WORLD = world, SET = settings, REN = renderer).
+5. File size: aim 100-500 lines, hard max ~1000. Split oversized files into sibling modules.
+6. Vanilla JS only: no npm, no imports, no bundler. Plain `<script>` globals so `file://` works.
+   Web Workers are off the table (blocked on file://).
+7. No emoji anywhere. All art is one SVG icon per file under `assets/icons/<bucket>/<name>.svg`
+   (buckets: ui/tiles/entity/items/object); new icon = drop the file + add the name to ICON_LIST in
+   data_glyph.js and the name-to-bucket map when not ui. Tiles are line icons; entity/item/object
+   icons are FILLED silhouettes (trees render filled because they are blocking obstacles). Draw via
+   `icon_el` (DOM mask) or `draw_icon` (canvas, cached tint).
+8. After any change run `node tests/runner.js` — all green (730+ checks, ~25s). The long simulation
+   suites live in cat "bot" (test_game.js, test_features.js, reg/reg_v132.js random-input soak) and
+   are EXCLUDED from the default run; run them explicitly via `node tests/runner.js bot` or
+   `node tests/runner.js all` before shipping behavioral changes. Update the matching
+   `tests/test_*.js` or add a `tests/suites/reg/reg_<version>.js` suite for behavioral changes.
+   New reg suites go at the END of the SUITES table in tests/runner.js (order = RNG stream safety).
+   Never gate assertions behind chance() — retry-loop them instead.
+
+## Script order manifest
+
+The load order lives twice and must stay in sync: the `<script>` tags in `index.html` and the
+`game_files` array in `tests/runner.js`. Order: core (rng, core, audio, bgm, vfs) -> data (names,
+classes, world, mobs, bp, items, tree, story, ach, glyph, pools) -> desc -> gen -> world -> town ->
+path -> store -> mods -> fx -> combat -> fauna -> campaign -> items -> tilework -> container ->
+terrain_live -> skills -> walk -> travel -> events -> talk -> dialog -> quests -> needs -> game ->
+chat -> render -> render_tex -> render_sec -> bbcode -> input -> input_keys -> ui_keys -> ui ->
+ui_vtabs -> ui_log -> ui_chat -> ui_tips -> ui_boot -> ui_quests -> ui_inspect -> ui_talk ->
+ui_trade -> ui_cont -> ui_panels -> ui_inv -> ui_create -> ui_saves -> ui_mods -> main.
+
+## Where the knowledge lives (do not duplicate it here)
+
+- `docs/architecture.md` — the agent-facing engine map: runtime model, call chains, z-layer rules,
+  cache invalidation table, task index. READ IT FIRST; it is written so you do not re-explore files.
+- `docs/api_map.md` — GENERATED full API (globals + functions with parameters per file) via
+  `node scripts/dev/api_map.js` (`--md` regenerates it, `--check` gates naming). Regenerate after
+  adding/renaming globals or functions.
+- `docs/gotchas.md` — render caches, LRU rules, world layers, touch input, UI patterns, audio.
+- `docs/content-and-testing.md` — content recipes, carry/needs invariants, testing conventions.
+- `docs/changelogs/` — one markdown file per minor version with the behavioral deltas. Keep only the
+  last 3 version files; delete the oldest beyond that.
+- `README.md` — player-facing feature description; keep it current with the version.
+
+Document behavioral changes in `docs/changelogs/<version>.md`, not in AGENTS.md. AGENTS.md is rules
+only: keep it under 100 lines with no line over 300 characters.
+
+## Version invariants worth remembering
+
+- World layers by depth: WORLD.z 0 surface, 1..N underground depths via swap_world_layer; z-prefixed
+  keys (zkey "u:"/"dN:", lod_key, cache_key, extra_obj_key); hero pos always carries z. Stashes keep
+  the surface plus the 2 most recent depths (layer_stash_trim); deeper layers regenerate on revisit.
+  Z passage-down tiles pair with Y passage-up at the same coordinates on the depth below.
+- Rough map layer: rough_rad_sec() from SET.rough_sec_rad (default 8 sectors, max 78);
+  rough_sector_known() = radius from hero (hero-keyed cache) OR STATE.rough_known (permanent
+  rough_reveal hits from world info). Caves never get rough views.
+- Achievements: ach_blocked() silences ach_earn/ach_see_end/ach_note_seed and the endings counter
+  for regular (non-custom) runs touched by developer mode — live SET.dev_mode or STATE.dev_run.
+- Developer mode gates the hidden Advanced settings tab (settings_tab_list/settings_tabs_sync) and
+  needs dev_mode_confirm() before switching on.
+- Fog alphas: fog_unexplored_alpha (surface SET.fog_shade, caves 255), fog_rough_alpha,
+  fog_shadow_alpha; all touch FOG_EPOCH via fog_touch() when changed.
+- Saves: save payload v7; new STATE fields need a default in state_migrate for old saves.

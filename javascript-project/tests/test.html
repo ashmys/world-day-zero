@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+        <head>
+                <meta charset="utf-8" />
+                <title>Unknown World — Tests</title>
+                <style>
+                        body {
+                                background: #0d0f13;
+                                color: #e6e4df;
+                                font:
+                                        13px/1.5 ui-monospace,
+                                        Consolas,
+                                        monospace;
+                                padding: 20px;
+                        }
+                        #results {
+                                white-space: pre-wrap;
+                                background: #151820;
+                                border: 1px solid #262c38;
+                                border-radius: 8px;
+                                padding: 16px;
+                        }
+                        #progress {
+                                margin-bottom: 10px;
+                                color: #7aa7ff;
+                        }
+                        #bar {
+                                height: 8px;
+                                background: #262c38;
+                                border-radius: 4px;
+                                overflow: hidden;
+                                margin-bottom: 12px;
+                        }
+                        #barfill {
+                                height: 100%;
+                                width: 0%;
+                                background: #7aa7ff;
+                                transition: width 0.2s;
+                        }
+                </style>
+        </head>
+        <body>
+                <h2>Unknown World — browser tests</h2>
+                <div id="progress">loading suites…</div>
+                <div id="bar"><div id="barfill"></div></div>
+                <div id="results">running…</div>
+                <script>
+                        window.MODS = {
+                                starter: {
+                                        name: "Starter Content Pack",
+                                        enemies: [
+                                                { name: "Coin Hoarder", danger: 2, hp: 30, atk: 7, gold: 60 },
+                                        ],
+                                        items: [{ kind: "use", name: "Milk Bread", hp: 14, price: 6 }],
+                                        classes: [],
+                                        origins: [],
+                                        biomes: [],
+                                        events: [],
+                                        names: {},
+                                        races: [],
+                                },
+                        };
+                        window.SUITES_LIST = [
+                                ["core", "suites/test_core.js"],
+                                ["world", "suites/test_world.js"],
+                                ["game", "suites/test_game.js"],
+                                ["regression", "suites/reg/reg_town_shape.js"],
+                                ["regression", "suites/reg/reg_path_nodes.js"],
+                                ["travel", "suites/test_travel.js"],
+                                ["world", "suites/test_under.js"],
+                                ["store", "suites/test_store.js"],
+                                ["game", "suites/test_features.js"],
+                                ["regression", "suites/reg/reg_v130.js"],
+                                ["regression", "suites/reg/reg_v132.js"],
+                                ["regression", "suites/reg/reg_v1321.js"],
+                                ["regression", "suites/reg/reg_v134.js"],
+                                ["regression", "suites/reg/reg_v135.js"],
+                        ];
+                        window.SUITE_FILES = SUITES_LIST.map(function (row) {
+                                return row[1];
+                        });
+                </script>
+                <script src="../scripts/core/rng.js"></script>
+                <script src="../scripts/core/core.js"></script>
+                <script src="../scripts/core/vfs.js"></script>
+                <script src="../scripts/data/data_names.js"></script>
+                <script src="../scripts/data/data_classes.js"></script>
+                <script src="../scripts/data/data_world.js"></script>
+                <script src="../scripts/data/data_mobs.js"></script>
+                <script src="../scripts/data/data_bp.js"></script>
+                <script src="../scripts/data/data_items.js"></script>
+                <script src="../scripts/data/data_tree.js"></script>
+                <script src="../scripts/data/data_story.js"></script>
+                <script src="../scripts/data/data_ach.js"></script>
+                <script src="../scripts/data/data_glyph.js"></script>
+                <script src="../scripts/data/pools.js"></script>
+                <script src="../scripts/game/desc.js"></script>
+                <script src="../scripts/game/gen.js"></script>
+                <script src="../scripts/game/gen_stock.js"></script>
+                <script src="../scripts/game/gen_fauna.js"></script>
+                <script src="../scripts/game/world.js"></script>
+                <script src="../scripts/game/world_town.js"></script>
+                <script src="../scripts/game/world_poi.js"></script>
+                <script src="../scripts/game/world_live.js"></script>
+                <script src="../scripts/game/world_tile.js"></script>
+                <script src="../scripts/game/world_view.js"></script>
+                <script src="../scripts/game/world_region.js"></script>
+                <script src="../scripts/game/world_plan.js"></script>
+                <script src="../scripts/game/town.js"></script>
+                <script src="../scripts/game/town_stamp.js"></script>
+                <script src="../scripts/game/path.js"></script>
+                <script src="../scripts/core/store.js"></script>
+                <script src="../scripts/game/mods.js"></script>
+                <script src="../scripts/game/fx.js"></script>
+                <script src="../scripts/game/combat.js"></script>
+                <script src="../scripts/game/combat_life.js"></script>
+                <script src="../scripts/game/fauna.js"></script>
+                <script src="../scripts/game/adventurer.js"></script>
+                <script src="../scripts/game/campaign.js"></script>
+                <script src="../scripts/game/items.js"></script>
+                <script src="../scripts/game/tilework.js"></script>
+                <script src="../scripts/game/container.js"></script>
+                <script src="../scripts/game/terrain_live.js"></script>
+                <script src="../scripts/game/skills.js"></script>
+                <script src="../scripts/game/walk.js"></script>
+                <script src="../scripts/game/travel.js"></script>
+                <script src="../scripts/game/events.js"></script>
+                <script src="../scripts/game/talk.js"></script>
+                <script src="../scripts/game/dialog.js"></script>
+                <script src="../scripts/game/quests.js"></script>
+                <script src="../scripts/game/needs.js"></script>
+                <script src="../scripts/game/game.js"></script>
+                <script src="../scripts/game/game_items.js"></script>
+                <script src="../scripts/game/game_act.js"></script>
+                <script src="../scripts/game/chat.js"></script>
+                <script src="../scripts/core/audio.js"></script>
+                <script src="../scripts/core/bgm.js"></script>
+                <script src="../scripts/ui/render.js"></script>
+                <script src="../scripts/ui/bbcode.js"></script>
+                <script src="../scripts/ui/input_keys.js"></script>
+                <script src="../scripts/ui/ui.js"></script>
+                <script src="../scripts/ui/ui_log.js"></script>
+                <script src="../scripts/ui/ui_quests.js"></script>
+                <script src="harness.js"></script>
+                <script>
+                        mods_load();
+                        build_pools();
+                        SET.travel_budget = -1;
+                        UI.enter = function () {};
+                        UI.refresh = function () {};
+                        UI.log_line = function () {};
+                        set_theme = function () {};
+                        REN.request = function () {};
+                        REN.draw = function () {};
+                        REN.tiles_dirty = function () {};
+                        var PROG = document.getElementById("progress");
+                        var BAR = document.getElementById("barfill");
+                        var DONE = 0;
+                        var TOTAL = SUITES_LIST.length;
+                        var _suite = suite;
+                        suite = function (cat, label) {
+                                _suite(cat, label);
+                                DONE++;
+                                PROG.textContent = "[" + DONE + "/" + TOTAL + "] " + cat + " / " + label + " — checks so far: " + T.pass + " passed, " + T.fail + " failed";
+                                BAR.style.width = Math.round((100 * DONE) / TOTAL) + "%";
+                        };
+                        SUITES_LIST.forEach(function (row) {
+                                var s = document.createElement("script");
+                                s.src = row[1];
+                                s.onerror = function () {
+                                        PROG.textContent = "FAILED to load " + row[1];
+                                };
+                                document.body.appendChild(s);
+                        });
+                        setTimeout(report, 300);
+                </script>
+        </body>
+</html>
