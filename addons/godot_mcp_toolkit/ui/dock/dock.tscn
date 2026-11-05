@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bnq7fdpvm4117"]
 
-[ext_resource type="Script" path="res://addons/godot_mcp_toolkit/ui/dock/dock.gd" id="1_dock"]
+[ext_resource type="Script" uid="uid://l4r2jed4kirc" path="res://addons/godot_mcp_toolkit/ui/dock/dock.gd" id="1_dock"]
 
-[node name="MCPDock" type="VBoxContainer"]
+[node name="MCPDock" type="VBoxContainer" unique_id=1011721146]
+theme_override_constants/separation = 4
 script = ExtResource("1_dock")
