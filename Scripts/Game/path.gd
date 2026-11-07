@@ -1,10 +1,6 @@
 class_name Path
 extends RefCounted
 
-# Port of path.js — A* with octile heuristic, diagonal cost 1.5, Bresenham LOS.
-# Uses binary heap + jump-free A* (JPS successor pruning ported as straight A* for clarity,
-# same cost function so chase behavior matches).
-
 const PK_DIAG_COST: float = 1.5
 static func pk_h(wx: int, wy: int, tx: int, ty: int) -> float:
 	var dx := absi(tx - wx)

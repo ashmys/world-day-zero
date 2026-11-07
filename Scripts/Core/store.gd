@@ -1,8 +1,6 @@
 class_name Store
 extends RefCounted
 
-# Port of store.js essentials — save payload (STATE + packed layers), slots, checkpoints.
-
 const SAVE_VERSION: int = 4
 
 static func save_path(slot: String) -> String:
@@ -38,6 +36,7 @@ static func save_to(slot: String) -> bool:
 		"S": STATE.state,
 		"W": pack_world(),
 		"uid": STATE.uid_n,
+		"ach": Ach.ach_snapshot(),
 	}
 	var txt := JSON.stringify(payload)
 	if bool(SET.getv("enc_saves")):
@@ -63,6 +62,7 @@ static func load_from(slot: String) -> bool:
 		return false
 	STATE.state = payload["S"]
 	STATE.uid_n = int(payload.get("uid", 1))
+	Ach.ach_merge(payload.get("ach", {}))
 	STATE.rng.set_seed(str(STATE.state["seed_text"]))
 	WorldGen.set_base_seed(int(STATE.state["seed_base"]))
 	unpack_world(payload["W"])
@@ -80,10 +80,16 @@ static func rle_pack(arr: PackedByteArray) -> String:
 		if arr[idx] == cur and count < 99999:
 			count += 1
 		else:
-			out += ("b" if cur == 1 else "a") + str(count)
+			var tag := "a"
+			if cur == 1:
+				tag = "b"
+			out += tag + str(count)
 			cur = arr[idx]
 			count = 1
-	out += ("b" if cur == 1 else "a") + str(count)
+	var tail := "a"
+	if cur == 1:
+		tail = "b"
+	out += tail + str(count)
 	return out
 
 static func rle_unpack(text: String, len_v: int) -> PackedByteArray:
@@ -92,13 +98,17 @@ static func rle_unpack(text: String, len_v: int) -> PackedByteArray:
 	var idx := 0
 	var count := 0
 	while count < text.length() and idx < len_v:
-		var bit := 1 if text[count] == "b" else 0
+		var bit := 0
+		if text[count] == "b":
+			bit = 1
 		count += 1
 		var num := ""
 		while count < text.length() and text[count] >= "0" and text[count] <= "9":
 			num += text[count]
 			count += 1
-		var n := int(num) if num != "" else 0
+		var n := 0
+		if num != "":
+			n = int(num)
 		for c3 in range(n):
 			if idx >= len_v:
 				break
@@ -111,9 +121,12 @@ static func pack_world() -> Dictionary:
 	var arr := []
 	for key in WORLD.world["chunks"].keys():
 		var chunk: Dictionary = WORLD.world["chunks"][key]
+		var visited_v := 0
+		if chunk.get("visited", 0):
+			visited_v = 1
 		arr.append({
 			"k": key,
-			"v": 1 if chunk.get("visited", 0) else 0,
+			"v": visited_v,
 			"s": rle_pack(chunk["seen"]),
 			"t": chunk["t"],
 		})
@@ -153,6 +166,7 @@ static func unpack_world(packed: Dictionary) -> void:
 		WORLD.world["chunks"][str(rec["k"])] = chunk
 	WORLD.world["ix_dirty"] = true
 	WORLD.obj_at_bump()
+	WORLD.chunks_cache_clear()
 
 static func set_checkpoint() -> void:
 	if STATE.state == null:
@@ -193,10 +207,9 @@ static func respawn_fallback() -> void:
 	WORLD.fov()
 	auto_save()
 
-# ---- Run start ----
-
 static func start_run(obj: Dictionary) -> void:
 	STATE.new_state(obj)
+	Ach.note_run_start()
 	WorldGen.set_base_seed(int(STATE.state["seed_base"]))
 	var md: Variant = null
 	for m in [
@@ -251,7 +264,11 @@ static func place_hero() -> void:
 		anchor = wild_spot_near(int(t0["x"]) + int(round(cos(ha) * hr)), int(t0["y"]) + int(round(sin(ha) * hr)))
 	h["pos"] = {"x": int(anchor["x"]), "y": int(anchor["y"]), "z": 0}
 	WORLD.ensure_chunks(true)
-	var tmp_t = anchor if wild else (WORLD.world["towns"][0] if WORLD.world["towns"].size() > 0 else {"x": int(t0["x"]), "y": int(t0["y"])})
+	var tmp_t = {"x": int(t0["x"]), "y": int(t0["y"])}
+	if wild:
+		tmp_t = anchor
+	elif WORLD.world["towns"].size() > 0:
+		tmp_t = WORLD.world["towns"][0]
 	if not wild:
 		STATE.state["seen_towns"].append(str(tmp_t.get("name", "town")))
 	else:

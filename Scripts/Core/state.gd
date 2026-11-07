@@ -1,8 +1,5 @@
 extends Node
 
-# STATE autoload — the whole run (port of STATE in game.js/core.js).
-# Everything in here is JSON-serializable for saves.
-
 const DAY_LEN: int = 1440
 const DAWN_END: int = 300
 const DAY_END: int = 1080
@@ -147,8 +144,6 @@ func gen_name(flav: String = "") -> String:
 func gen_world_name() -> String:
 	var p: String = rng.pick(DATA.names["worlds"]["pat"])
 	return p.replace("{a}", rng.pick(DATA.names["worlds"]["a"])).replace("{b}", rng.pick(DATA.names["worlds"]["b"])).replace("{c}", rng.pick(DATA.names["worlds"]["c"]))
-
-# ---- Time / moon / light ----
 
 func day_clock() -> int:
 	return int(state["time"]["clock"])

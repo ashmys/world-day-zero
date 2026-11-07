@@ -1,8 +1,6 @@
 class_name Tilework
 extends RefCounted
 
-# Port of tilework.js — work tiles, build, shot damage to objects/tiles, regrowth.
-
 static func obj_regrow_schedule(wx: int, wy: int, was_kind: String) -> void:
 	var key := WORLD.extra_obj_key(wx, wy)
 	if not DATA.world["objs"].get(was_kind, {}).get("grow", 0):
@@ -47,7 +45,9 @@ static func terrain_growth_tick() -> void:
 		if not STATE.rng.chance(0.06):
 			continue
 		var key := WORLD.extra_obj_key(wx, wy)
-		STATE.state["extra_objs"][key] = "tree" if ch == "g" else "shell"
+		STATE.state["extra_objs"][key] = "shell"
+		if ch == "g":
+			STATE.state["extra_objs"][key] = "tree"
 		WORLD.obj_at_bump()
 		count += 1
 
@@ -81,7 +81,10 @@ static func obj_shot_hit(wx: int, wy: int, dmg: int) -> bool:
 			WORLD.world["ground"].append({"kind": "item", "x": wx, "y": wy, "it": Items.gen_mat(nm, n)})
 			gains.append(str(nm) + " x" + str(n))
 	obj_kill(wx, wy, str(o["k"]))
-	LOG.log_line("Your shot breaks the " + str(def["name"]) + " apart." + (". It drops " + ", ".join(gains) + "." if gains.size() > 0 else ""), "good")
+	var drop_txt := ""
+	if gains.size() > 0:
+		drop_txt = ". It drops " + ", ".join(gains) + "."
+	LOG.log_line("Your shot breaks the " + str(def["name"]) + " apart." + drop_txt, "good")
 	return true
 
 static func tile_shot_hit(wx: int, wy: int, dmg: int) -> bool:
@@ -108,13 +111,17 @@ static func tile_shot_hit(wx: int, wy: int, dmg: int) -> bool:
 			WORLD.world["ground"].append({"kind": "item", "x": wx, "y": wy, "it": Items.gen_mat(nm, n)})
 			gains.append(str(nm) + " x" + str(n))
 	var to: String = tw.get("to", "F")
-	WORLD.set_tile(wx, wy, "_wall" if to == "_wall" else to)
+	if to == "_wall":
+		WORLD.set_tile(wx, wy, "_wall")
+	else:
+		WORLD.set_tile(wx, wy, to)
 	if to == "_wall":
 		WORLD.set_tile(wx, wy, "k")
-	LOG.log_line("Your shot breaks the tile apart." + (". It drops " + ", ".join(gains) + "." if gains.size() > 0 else ""), "good")
+	var drop_txt := ""
+	if gains.size() > 0:
+		drop_txt = ". It drops " + ", ".join(gains) + "."
+	LOG.log_line("Your shot breaks the tile apart." + drop_txt, "good")
 	return true
-
-# ---- Work (chop/mine/dig with tool) ----
 
 static func work_tile(wx: int, wy: int) -> bool:
 	var h = STATE.hero()
@@ -127,7 +134,9 @@ static func work_tile(wx: int, wy: int) -> bool:
 	var obj_kind := ""
 	if o != null:
 		var def: Dictionary = DATA.world["objs"][o["k"]]
-		tool_kind = str(def.get("tool", "")) if def.get("tool", null) != null else ""
+		tool_kind = ""
+		if def.get("tool", null) != null:
+			tool_kind = str(def.get("tool", ""))
 		hp = int(o["hp"])
 		verb = str(def.get("verb", "work"))
 		yield_map = def.get("yield", {})
@@ -156,7 +165,10 @@ static func work_tile(wx: int, wy: int) -> bool:
 	var left := hp - int(WORLD.world["obj_hp"][key])
 	h["job_hit_t"] = int(STATE.state["turn"])
 	if left > 0:
-		LOG.log_line("You " + str(verb) + " the " + (str(DATA.world["objs"][obj_kind]["name"]) if is_obj else str(WORLD.tile_def(WORLD.tile_at(wx, wy))["name"])) + " (" + str(maxi(0, left)) + "/" + str(hp) + " left).")
+		var thing_name := str(WORLD.tile_def(WORLD.tile_at(wx, wy))["name"])
+		if is_obj:
+			thing_name = str(DATA.world["objs"][obj_kind]["name"])
+		LOG.log_line("You " + str(verb) + " the " + thing_name + " (" + str(maxi(0, left)) + "/" + str(hp) + " left).")
 		Act.nudge_hero_toward(wx, wy)
 		return true
 	WORLD.world["obj_hp"].erase(key)
@@ -183,8 +195,6 @@ static func work_tile(wx: int, wy: int) -> bool:
 		LOG.log_line("You " + str(verb) + " it away.", "good")
 	Act.nudge_hero_toward(wx, wy)
 	return true
-
-# ---- Building ----
 
 static func build_defs() -> Array:
 	return DATA.world["builds"]

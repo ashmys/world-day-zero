@@ -1,9 +1,5 @@
 extends Node
 
-# DATA autoload — content tables ported from the JS data_*.js files.
-# Pure tables load from Resources/Data/*.json (extracted one-time via tools/extract_data.mjs).
-# Regex classification tables and blueprint defs are rebuilt here.
-
 var world: Dictionary = {}
 var mobs: Dictionary = {}
 var items: Dictionary = {}
@@ -209,8 +205,6 @@ func mob_desc_for(nm: String) -> String:
 			return rule[1]
 	return "A creature of the wilds."
 
-# ---- Blueprints (BP port) ----
-
 func bp_def(kind: String, id: String, spec: Dictionary) -> void:
 	var s = Rng.clone(spec)
 	s["kind"] = kind
@@ -265,13 +259,18 @@ func _bp_define_all() -> void:
 		for nm in mobs["species"][flav]:
 			if bp_has("mob", nm):
 				continue
-			var ranged: int = 3 if mobs["ranged"].has(nm) else 0
+			var ranged: int = 0
+			if mobs["ranged"].has(nm):
+				ranged = 3
+			var ammo_v := 0
+			if ranged > 0:
+				ammo_v = 1
 			bp_def("mob", nm, {
 				"icon": mob_icon_for(nm),
 				"fac": mob_fac_for(nm),
 				"ranged": ranged,
 				"comps": {"sight": 6, "stun": 0, "calm": 0, "mark": 0, "inv": []},
-				"loot": {"food": 0.4, "ammo": 1 if ranged > 0 else 0, "trinket": 0.22},
+				"loot": {"food": 0.4, "ammo": ammo_v, "trinket": 0.22},
 			})
 	var rows := {
 		"sheep": {"icon": "sheep", "hp": 8, "atk": 1, "def": 0, "txt": "A woolly grazer. Harmless unless cornered."},

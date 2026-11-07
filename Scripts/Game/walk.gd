@@ -1,8 +1,6 @@
 class_name Walk
 extends RefCounted
 
-# Port of walk.js — tap auto-walk with pathing, hostile pause, step timing.
-
 var map_walk: Array = []
 var walk_timer: float = 0.0
 var walk_hostile_near: bool = false
@@ -17,12 +15,18 @@ static func map_active() -> bool:
 		return false
 	return STATE.node.walk_active()
 
-static func start_walk_to(tx: int, ty: int) -> void:
+static func start_walk_to(tx: int, ty: int, job: Variant = null) -> void:
 	var h = STATE.hero()
 	if STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
 		return
-	if Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), tx, ty) <= 1:
+	if job == null and Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), tx, ty) <= 1:
 		Act.interact_at(tx, ty)
+		return
+	if job != null and Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), tx, ty) <= 1:
+		if Act.move_player(tx - int(h["pos"]["x"]), ty - int(h["pos"]["y"])):
+			Act.build_arrive(job)
+		else:
+			LOG.notify("No path there.")
 		return
 	var pass_fn := func(wx: int, wy: int) -> bool:
 		if not WORLD.walkable(wx, wy):
@@ -40,7 +44,10 @@ static func start_walk_to(tx: int, ty: int) -> void:
 		if path == null or path.is_empty():
 			LOG.notify("No path there.")
 			return
-	STATE.node.walk_set(path, {"x": tx, "y": ty})
+	var tgt := {"x": tx, "y": ty}
+	if job != null:
+		tgt["then_build"] = job
+	STATE.node.walk_set(path, tgt)
 	LOG.notify("Walking — any input stops you.")
 
 static func walkable_near(wx: int, wy: int) -> Variant:
@@ -87,14 +94,23 @@ static func walk_step(node) -> void:
 		if WORLD.obj_at(int(tgt["x"]), int(tgt["y"])) != null or WORKABLE_TILES.find(WORLD.tile_at(int(tgt["x"]), int(tgt["y"]))) >= 0:
 			Tilework.work_tile(int(tgt["x"]), int(tgt["y"]))
 			Turn.end_turn()
+		if tgt is Dictionary and tgt.has("then_build"):
+			Act.build_arrive(tgt["then_build"])
 		node.walk_clear()
 
 const WORKABLE_TILES: String = "gshnmaRKtFKQq"
 
-# ---- Tap resolution (port of input_keys.js tap_action core policy) ----
-
 static func tap_action(wx: int, wy: int) -> void:
 	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+		return
+	if Act.build_active():
+		Act.build_tap(wx, wy)
+		return
+	if Items.throw_active():
+		Items.throw_tap(wx, wy)
+		return
+	if Skills.tgt_active():
+		Skills.tgt_tap(wx, wy)
 		return
 	var h = STATE.hero()
 	var d := Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy)

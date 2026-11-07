@@ -1,7 +1,5 @@
 extends Node
 
-# SET autoload — persisted settings (port of SET defaults in core.js).
-
 const DEFAULTS: Dictionary = {
 	"view_rad": 36,
 	"turn_ms": 45,
@@ -35,6 +33,8 @@ const DEFAULTS: Dictionary = {
 	"shortcuts": ["wait", "act", "skills", "inv"],
 	"zoom": 26,
 	"mus": 1,
+	"music_on": true,
+	"music_vol": 70,
 	"vol": 1,
 	"ui_scale": 1,
 }

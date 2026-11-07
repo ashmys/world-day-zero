@@ -1,20 +1,92 @@
 class_name WorldRenderer
 extends Node2D
 
-# Immediate-mode world painter: tiles + icons, ground, entities, fog, light.
-# All state lives in autoloads; this node only reads it each frame.
-
 const TILE: int = 24
 const ICON: float = 20.0
+const HOLD_MS: float = 0.4
+const PAN_PX: float = 8.0
+
+static var overlay_state: Dictionary = {}
+
+static func mode_stale() -> bool:
+	if STATE.state == null:
+		return overlay_state.size() > 0
+	if not overlay_state.has("_run"):
+		return false
+	if is_same(STATE.state, overlay_state["_run"]):
+		return false
+	overlay_state.clear()
+	return true
+
+static func mode_stamp() -> void:
+	overlay_state["_run"] = STATE.state
 
 var icon_cache: Dictionary = {}
 var enabled: bool = false
+var press_active: bool = false
+var press_moved: bool = false
+var hold_fired: bool = false
+var press_pos: Vector2 = Vector2.ZERO
+var press_time: float = -1.0
+var press_tile := Vector2i.ZERO
+
+var _mm_root: Node2D = null
+var _mm_solid: MultiMeshInstance2D = null
+var _mm_icons: Dictionary = {}
+var _mm_hero := Vector2i(2147483647, 2147483647)
+var _mm_turn: int = -1
+var _mm_z: int = -1
+var _mm_epoch: int = 0
+var _mm_mutex: Mutex = Mutex.new()
+var _mm_task_running: bool = false
+var _mm_ready: bool = false
+var _mm_names: Array = []
+var _mm_name_idx: Dictionary = {}
+var _mm_w: int = 0
+var _mm_h: int = 0
+var _mm_ox: int = 0
+var _mm_oy: int = 0
+var _mm_char: PackedInt32Array = PackedInt32Array()
+var _mm_bright: PackedFloat32Array = PackedFloat32Array()
+var _mm_icon: PackedInt32Array = PackedInt32Array()
+var _mm_out: Dictionary = {}
+var _mm_root_pos: Vector2 = Vector2.ZERO
+var _mm_tile_ids: Dictionary = {}
+var _mm_tile_names: Array = []
+
+func _ready() -> void:
+	_mm_root = Node2D.new()
+	_mm_root.show_behind_parent = true
+	add_child(_mm_root)
+	_mm_solid = _make_mm(null, Vector2(TILE, TILE))
+	_mm_root.add_child(_mm_solid)
+	if WORLD.has_signal("tiles_dirty_sig"):
+		WORLD.tiles_dirty_sig.connect(_on_tiles_dirty)
+
+func _make_mm(tex: Texture2D, quad_size: Vector2) -> MultiMeshInstance2D:
+	var mi := MultiMeshInstance2D.new()
+	var mesh := QuadMesh.new()
+	mesh.size = quad_size
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_2D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = 0
+	mi.multimesh = mm
+	mi.texture = tex
+	return mi
+
+func _on_tiles_dirty(_wx: int, _wy: int) -> void:
+	_mm_epoch += 1
 
 func setup() -> void:
 	enabled = true
+	_mm_epoch += 1
 	queue_redraw()
 
 func _process(_delta: float) -> void:
+	_hold_maybe()
+	_mm_poll()
 	if enabled:
 		queue_redraw()
 
@@ -45,6 +117,209 @@ func draw_icon(name: String, center: Vector2, tint: Color, size: float = ICON) -
 	var half := size * 0.5
 	draw_texture_rect_region(tex, Rect2(center - Vector2(half, half), Vector2(size, size)), Rect2(Vector2.ZERO, tex.get_size()), tint)
 
+func _mm_epoch_changed() -> bool:
+	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
+		return false
+	var h = STATE.hero()
+	var ht := Vector2i(int(h["pos"]["x"]), int(h["pos"]["y"]))
+	var t := int(STATE.state["turn"])
+	var zv := WORLD.z()
+	if ht != _mm_hero or t != _mm_turn or zv != _mm_z:
+		_mm_hero = ht
+		_mm_turn = t
+		_mm_z = zv
+		return true
+	return false
+
+func _mm_icon_id(name: String) -> int:
+	if _mm_name_idx.has(name):
+		return int(_mm_name_idx[name])
+	_mm_name_idx[name] = _mm_names.size()
+	_mm_names.append(name)
+	return _mm_names.size() - 1
+
+func _mm_snapshot() -> void:
+	var h = STATE.hero()
+	var hx := int(h["pos"]["x"])
+	var hy := int(h["pos"]["y"])
+	var half_t := float(TILE) * 0.5
+	var radius := WORLD.view_range()
+	var rx := clampi(radius + 4, 12, 60)
+	var ry := clampi(int(rx * 0.6), 8, 40)
+	var cave := WORLD.z() >= 1
+	var shadow_alpha: float = clampf(float(SET.getv("fog_shadow")) / 100.0, 0.0, 1.0)
+	var unexp_alpha: float = clampf(float(SET.getv("fog_shade")) / 100.0, 0.0, 1.0)
+	if cave:
+		unexp_alpha = 1.0
+	_mm_w = rx * 2 + 1
+	_mm_h = ry * 2 + 1
+	_mm_ox = hx - rx
+	_mm_oy = hy - ry
+	_mm_root_pos = Vector2(float(hx) * TILE + half_t, float(hy) * TILE + half_t)
+	var n := _mm_w * _mm_h
+	_mm_char.resize(n)
+	_mm_bright.resize(n)
+	_mm_icon.resize(n)
+	_mm_names.clear()
+	_mm_name_idx.clear()
+	var shadow_dim := 0.55 * (1.0 - shadow_alpha * 0.5)
+	for wy in range(_mm_oy, _mm_oy + _mm_h):
+		var row := (wy - _mm_oy) * _mm_w
+		for wx in range(_mm_ox, _mm_ox + _mm_w):
+			var idx := row + (wx - _mm_ox)
+			var seen := WORLD.seen_at(wx, wy)
+			if not seen:
+				_mm_char[idx] = 0
+				_mm_bright[idx] = -unexp_alpha * 0.9
+				_mm_icon[idx] = -1
+				continue
+			var ch := WORLD.tile_at(wx, wy)
+			_mm_char[idx] = ch.unicode_at(0)
+			var vis := WORLD.vis_has(wx, wy)
+			var bright := shadow_dim
+			if vis:
+				bright = clampf(WORLD.light_at(wx, wy), 0.14, 1.0)
+			if cave and not vis:
+				bright = 0.08
+			_mm_bright[idx] = bright
+			var icon := tile_icon_name(ch)
+			if icon != "" and vis:
+				_mm_icon[idx] = _mm_icon_id(icon)
+			else:
+				_mm_icon[idx] = -1
+
+func _mm_dispatch() -> void:
+	if _mm_task_running or _mm_w <= 0:
+		return
+	_mm_mutex.lock()
+	_mm_task_running = true
+	_mm_ready = false
+	_mm_out.clear()
+	_mm_mutex.unlock()
+	WorkerThreadPool.add_task(_mm_build_task)
+
+func _mm_build_task() -> void:
+	var out := {}
+	var solid: PackedFloat32Array = PackedFloat32Array()
+	var dim: PackedFloat32Array = PackedFloat32Array()
+	var half := float(TILE) * 0.5
+	for wy in range(_mm_h):
+		var cy: float = float((_mm_oy + wy) * TILE) + half - _mm_root_pos.y
+		var row := wy * _mm_w
+		for wx in range(_mm_w):
+			var idx := row + wx
+			var bright: float = _mm_bright[idx]
+			var cx: float = float((_mm_ox + wx) * TILE) + half - _mm_root_pos.x
+			if bright < 0.0:
+				_push_instance(dim, cx, cy, Color(0.05, 0.05, 0.07, -bright))
+				continue
+			var code := _mm_char[idx]
+			var td = _mm_tile_def_cached(code)
+			if td == null:
+				continue
+			var base := Color(str(td["col"]))
+			_push_instance(solid, cx, cy, Color(base.r * bright, base.g * bright, base.b * bright, 1.0))
+			var iid := _mm_icon[idx]
+			if iid >= 0:
+				var key: String = str(_mm_names[iid])
+				if not out.has(key):
+					out[key] = PackedFloat32Array()
+				_push_instance(out[key], cx, cy, Color(bright, bright, bright, 1.0))
+	_mm_mutex.lock()
+	_mm_out = out
+	_mm_out["__solid"] = solid
+	_mm_out["__dim"] = dim
+	_mm_task_running = false
+	_mm_ready = true
+	_mm_mutex.unlock()
+
+func _mm_tile_ids_cached(code: int) -> String:
+	if _mm_tile_ids.has(code):
+		return _mm_tile_ids[code]
+	var ch := String.chr(code)
+	_mm_tile_ids[code] = ch
+	return ch
+
+var _mm_tile_defs: Dictionary = {}
+
+func _mm_tile_def_cached(code: int) -> Variant:
+	var ch := _mm_tile_ids_cached(code)
+	if _mm_tile_defs.has(ch):
+		return _mm_tile_defs[ch]
+	var td = WORLD.tile_def(ch)
+	_mm_tile_defs[ch] = td
+	return td
+
+func _push_instance(arr: PackedFloat32Array, cx: float, cy: float, col: Color) -> void:
+	arr.push_back(1.0)
+	arr.push_back(0.0)
+	arr.push_back(0.0)
+	arr.push_back(1.0)
+	arr.push_back(cx)
+	arr.push_back(cy)
+	arr.push_back(col.r)
+	arr.push_back(col.g)
+	arr.push_back(col.b)
+	arr.push_back(col.a)
+
+func _mm_poll() -> void:
+	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
+		return
+	if _mm_epoch_changed():
+		_mm_snapshot()
+		_mm_dispatch()
+		return
+	if not _mm_task_running:
+		var swap: Dictionary = {}
+		_mm_mutex.lock()
+		if _mm_ready:
+			swap = _mm_out
+			_mm_out = {}
+			_mm_ready = false
+		_mm_mutex.unlock()
+		if swap.is_empty():
+			return
+		_mm_root.position = _mm_root_pos
+		_mm_commit(swap)
+
+func _mm_commit(swap: Dictionary) -> void:
+	var solid: PackedFloat32Array = swap.get("__solid", PackedFloat32Array())
+	var dim: PackedFloat32Array = swap.get("__dim", PackedFloat32Array())
+	var mm := _mm_solid.multimesh
+	mm.instance_count = solid.size() / 10 + dim.size() / 10
+	var idx := 0
+	for i in range(solid.size() / 10):
+		_mm_set_instance(mm, idx, solid, i)
+		idx += 1
+	for i in range(dim.size() / 10):
+		_mm_set_instance(mm, idx, dim, i)
+		idx += 1
+	for key in swap.keys():
+		if key == "__solid" or key == "__dim":
+			continue
+		var mi: MultiMeshInstance2D = null
+		if _mm_icons.has(key):
+			mi = _mm_icons[key]
+		else:
+			mi = _make_mm(get_icon(key), Vector2(ICON, ICON))
+			_mm_icons[key] = mi
+			_mm_root.add_child(mi)
+		var arr: PackedFloat32Array = swap[key]
+		var im: MultiMesh = mi.multimesh
+		im.instance_count = arr.size() / 10
+		for i in range(arr.size() / 10):
+			_mm_set_instance(im, i, arr, i)
+	for key in _mm_icons.keys():
+		if not swap.has(key):
+			var stale: MultiMeshInstance2D = _mm_icons[key]
+			stale.multimesh.instance_count = 0
+
+func _mm_set_instance(mm: MultiMesh, idx: int, arr: PackedFloat32Array, rec: int) -> void:
+	var off := rec * 10
+	var xf := Transform2D(Vector2(arr[off], arr[off + 1]), Vector2(arr[off + 2], arr[off + 3]), Vector2(arr[off + 4], arr[off + 5]))
+	mm.set_instance_transform_2d(idx, xf)
+	mm.set_instance_color(idx, Color(arr[off + 6], arr[off + 7], arr[off + 8], arr[off + 9]))
+
 func _draw() -> void:
 	if not enabled or STATE.state == null or STATE.hero() == null or WORLD.world == null:
 		return
@@ -54,58 +329,7 @@ func _draw() -> void:
 	var radius := WORLD.view_range()
 	var rx := clampi(radius + 4, 12, 60)
 	var ry := clampi(int(rx * 0.6), 8, 40)
-	var cave := WORLD.z() >= 1
-	var unexplored_alpha: float = (1.0 if cave else clampf(float(SET.getv("fog_shade")) / 100.0, 0.0, 1.0))
-	var shadow_alpha: float = clampf(float(SET.getv("fog_shadow")) / 100.0, 0.0, 1.0)
 	var ents_drawn := {}
-	for wy in range(hy - ry, hy + ry + 1):
-		for wx in range(hx - rx, hx + rx + 1):
-			var pos := Vector2(float(wx * TILE), float(wy * TILE))
-			var rect := Rect2(pos, Vector2(TILE, TILE))
-			var seen := WORLD.seen_at(wx, wy)
-			var vis := WORLD.vis_has(wx, wy)
-			if not seen:
-				if unexplored_alpha <= 0.01:
-					continue
-				var dim := Color(0.05, 0.05, 0.07, unexplored_alpha * 0.9)
-				draw_rect(rect, dim)
-				continue
-			var ch := WORLD.tile_at(wx, wy)
-			var td = WORLD.tile_def(ch)
-			if td == null:
-				continue
-			var base := Color(str(td["col"]))
-			var bright := 1.0
-			if vis:
-				bright = clampf(WORLD.light_at(wx, wy), 0.14, 1.0)
-			else:
-				bright = 0.55 * (1.0 - shadow_alpha * 0.5)
-			if cave and not vis:
-				bright = 0.08
-			draw_rect(rect, Color(base.r * bright, base.g * bright, base.b * bright))
-			if not vis:
-				continue
-			var tint := Color(bright, bright, bright)
-			var icon := tile_icon_name(ch)
-			if icon != "":
-				draw_icon(icon, pos + Vector2(TILE * 0.5, TILE * 0.5), tint)
-			var o = WORLD.obj_at(wx, wy)
-			if o != null:
-				var od: Dictionary = DATA.world["objs"][o["k"]]
-				var ohp := WORLD.obj_hp_left(wx, wy)
-				var o_bright := bright if (ohp == int(od["hp"])) else bright * 0.9
-				draw_icon(str(od["icon"]), pos + Vector2(TILE * 0.5, TILE * 0.5), Color(o_bright, o_bright, o_bright), 18.0)
-			var g = WORLD.ground_at(wx, wy)
-			if g != null:
-				var gi := "gold"
-				if g["kind"] == "item" and g["it"] != null:
-					gi = Items.item_icon(g["it"])
-				elif g["kind"] == "plant":
-					gi = "plant"
-				elif g["kind"] == "chest":
-					gi = "chest"
-				draw_icon(gi, pos + Vector2(TILE * 0.5, TILE * 0.28), Color(bright, bright, bright), 14.0)
-	# Entities
 	for m in WORLD.world["mobs"]:
 		if int(m["hp"]) <= 0:
 			continue
@@ -120,16 +344,48 @@ func _draw() -> void:
 			continue
 		_draw_ent(n, Color("#7fb2d0"), true)
 		ents_drawn[WORLD.gkey(int(n["x"]), int(n["y"]))] = true
-	# Hero
 	var hpos := Vector2(float(hx * TILE), float(hy * TILE))
 	draw_icon(str(h.get("icon", "comp")), hpos + Vector2(TILE * 0.5, TILE * 0.5), Color("#ffeb3b"))
 	draw_arc(hpos + Vector2(TILE * 0.5, TILE * 0.5), TILE * 0.52, 0, TAU, 24, Color(1, 0.95, 0.5, 0.8), 1.5)
 	var derived := Hero.calc_derived(h)
 	draw_rect(Rect2(hpos + Vector2(2, TILE - 5), Vector2((TILE - 4) * clampf(float(h["hp"]) / float(derived["hp_max"]), 0.0, 1.0), 3)), Color(0.85, 0.25, 0.25))
-	# Sleep chip
 	if STATE.state.get("sleep", null) != null:
 		var font := ThemeDB.fallback_font
 		draw_string(font, hpos + Vector2(-40, -14), "sleeping...", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.7, 0.8, 1.0))
+	_draw_sparse(rx, ry, hx, hy, ents_drawn)
+	_draw_overlays()
+
+func _draw_sparse(rx: int, ry: int, hx: int, hy: int, ents_drawn: Dictionary) -> void:
+	var cave := WORLD.z() >= 1
+	var shadow_alpha: float = clampf(float(SET.getv("fog_shadow")) / 100.0, 0.0, 1.0)
+	for wy in range(hy - ry, hy + ry + 1):
+		for wx in range(hx - rx, hx + rx + 1):
+			var pos := Vector2(float(wx * TILE), float(wy * TILE))
+			var vis := WORLD.vis_has(wx, wy)
+			if not vis or not WORLD.seen_at(wx, wy):
+				continue
+			var bright := clampf(WORLD.light_at(wx, wy), 0.14, 1.0)
+			if cave and not vis:
+				bright = 0.08
+			var tint := Color(bright, bright, bright)
+			var o = WORLD.obj_at(wx, wy)
+			if o != null:
+				var od: Dictionary = DATA.world["objs"][o["k"]]
+				var ohp := WORLD.obj_hp_left(wx, wy)
+				var o_bright := bright * 0.9
+				if ohp == int(od["hp"]):
+					o_bright = bright
+				draw_icon(str(od["icon"]), pos + Vector2(TILE * 0.5, TILE * 0.5), Color(o_bright, o_bright, o_bright), 18.0)
+			var g = WORLD.ground_at(wx, wy)
+			if g != null:
+				var gi := "gold"
+				if g["kind"] == "item" and g["it"] != null:
+					gi = Items.item_icon(g["it"])
+				elif g["kind"] == "plant":
+					gi = "plant"
+				elif g["kind"] == "chest":
+					gi = "chest"
+				draw_icon(gi, pos + Vector2(TILE * 0.5, TILE * 0.28), tint, 14.0)
 
 func _ent_visible(e: Dictionary) -> bool:
 	var h = STATE.hero()
@@ -166,3 +422,154 @@ func _draw_ent(e: Dictionary, ring: Color, is_npc: bool) -> void:
 func screen_to_world(screen_pos: Vector2, cam: Camera2D) -> Vector2i:
 	var world_px := get_global_transform_with_canvas().affine_inverse() * screen_pos
 	return Vector2i(int(floor(world_px.x / float(TILE))), int(floor(world_px.y / float(TILE))))
+
+func _play_input_ok() -> bool:
+	if STATE.state == null:
+		return false
+	if STATE.state["phase"] != "play" or STATE.state.get("dying", 0) or UI.modal_open():
+		return false
+	return true
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _play_input_ok():
+		press_active = false
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_left_button(mb)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			get_viewport().set_input_as_handled()
+			press_active = false
+			if Act.build_active():
+				Act.build_cancel("Build cancelled.")
+				return
+			if Items.throw_active():
+				Items.throw_cancel()
+				return
+			if Skills.tgt_active():
+				Skills.tgt_cancel()
+				return
+			Walk.stop_walk()
+			var t := screen_to_world(mb.position, null)
+			UiInspect.inspect_tile(t.x, t.y)
+	elif event is InputEventMouseMotion and press_active:
+		var mm := event as InputEventMouseMotion
+		if (mm.position - press_pos).length() > PAN_PX:
+			press_moved = true
+			press_active = false
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var key := (event as InputEventKey).keycode
+		if key != KEY_ESCAPE:
+			return
+		if Act.build_active():
+			get_viewport().set_input_as_handled()
+			Act.build_cancel("Build cancelled.")
+		elif Items.throw_active():
+			get_viewport().set_input_as_handled()
+			Items.throw_cancel()
+		elif Skills.tgt_active():
+			get_viewport().set_input_as_handled()
+			Skills.tgt_cancel()
+
+func _left_button(mb: InputEventMouseButton) -> void:
+	get_viewport().set_input_as_handled()
+	if mb.pressed:
+		press_active = true
+		press_moved = false
+		hold_fired = false
+		press_pos = mb.position
+		press_time = float(Time.get_ticks_msec()) / 1000.0
+		press_tile = screen_to_world(mb.position, null)
+		Walk.stop_walk()
+		return
+	press_active = false
+	if hold_fired or press_moved:
+		return
+	if not _play_input_ok():
+		return
+	Walk.tap_action(press_tile.x, press_tile.y)
+	UI.refresh()
+
+func _hold_maybe() -> void:
+	if not press_active or hold_fired or press_moved:
+		return
+	if not _play_input_ok():
+		press_active = false
+		return
+	var held := float(Time.get_ticks_msec()) / 1000.0 - press_time
+	if held < HOLD_MS:
+		return
+	hold_fired = true
+	press_active = false
+	Walk.stop_walk()
+	UiInspect.inspect_tile(press_tile.x, press_tile.y)
+
+func _draw_overlays() -> void:
+	if STATE.state == null or STATE.state["phase"] != "play":
+		return
+	mode_stale()
+	if overlay_state.has("bld"):
+		_draw_build_overlay()
+	if overlay_state.has("tgt"):
+		_draw_skill_overlay()
+	if overlay_state.has("throw"):
+		_draw_throw_overlay()
+	if overlay_state.has("ins"):
+		_draw_inspect_outline()
+
+func _draw_build_overlay() -> void:
+	var h = STATE.hero()
+	var hx := int(h["pos"]["x"])
+	var hy := int(h["pos"]["y"])
+	var def: Dictionary = overlay_state["bld"]["def"]
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if dx == 0 and dy == 0:
+				continue
+			var wx := hx + dx
+			var wy := hy + dy
+			if not WORLD.seen_at(wx, wy):
+				continue
+			var pos := Vector2(float(wx * TILE), float(wy * TILE))
+			var rect := Rect2(pos, Vector2(TILE, TILE))
+			if Act.build_check(wx, wy, def) == null:
+				draw_rect(rect, Color(0.3, 0.78, 0.35, 0.3))
+				draw_rect(rect, Color(0.3, 0.85, 0.4, 0.9), false, 1.5)
+			else:
+				draw_rect(rect, Color(0.88, 0.3, 0.3, 0.25))
+	var mt := screen_to_world(get_viewport().get_mouse_position(), null)
+	if WORLD.seen_at(mt.x, mt.y):
+		var mpos := Vector2(float(mt.x * TILE), float(mt.y * TILE))
+		draw_rect(Rect2(mpos, Vector2(TILE, TILE)), Color(1.0, 0.9, 0.5, 0.9), false, 2.0)
+
+func _draw_skill_overlay() -> void:
+	var id := str(overlay_state["tgt"]["id"])
+	for t in Skills.tgt_valid_tiles(id):
+		var pos := Vector2(float(int(t[0]) * TILE), float(int(t[1]) * TILE))
+		draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(0.48, 0.65, 1.0, 0.16))
+	for t in Skills.tgt_hot_tiles(id):
+		var pos := Vector2(float(int(t[0]) * TILE), float(int(t[1]) * TILE))
+		draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(0.48, 0.65, 1.0, 0.34))
+		draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(0.48, 0.65, 1.0, 0.85), false, 1.5)
+
+func _draw_throw_overlay() -> void:
+	var h = STATE.hero()
+	var hx := int(h["pos"]["x"])
+	var hy := int(h["pos"]["y"])
+	for dy in range(-4, 5):
+		for dx in range(-4, 5):
+			var dd := maxi(absi(dx), absi(dy))
+			if dd < 1 or dd > 4:
+				continue
+			var wx := hx + dx
+			var wy := hy + dy
+			if not Path.los_clear(hx, hy, wx, wy):
+				continue
+			var pos := Vector2(float(wx * TILE), float(wy * TILE))
+			draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(1.0, 0.84, 0.42, 0.16))
+
+func _draw_inspect_outline() -> void:
+	var ins: Dictionary = overlay_state["ins"]
+	var pos := Vector2(float(int(ins["x"]) * TILE), float(int(ins["y"]) * TILE))
+	draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(1.0, 0.84, 0.42, 0.9), false, 2.0)

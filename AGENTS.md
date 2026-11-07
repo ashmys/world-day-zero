@@ -1,71 +1,65 @@
-# Godot MCP Guide for AI Agents
+# World Day Zero — Agent Rules
 
-Condensed guide for discovering, configuring, connecting to, and troubleshooting the **Godot MCP Toolkit** (Godot 4.x editor plugin + `@npgamedev/godot-mcp-server` bridge) in this repo.
+Godot 4.7.x project (`godot` alias on PATH). MCP toolkit exists but is optional — never use
+it unless explicitly asked. Read **Docs/architecture.md** before exploring code, and
+**Docs/godot_docs.md** for the CLI. Changelog lives in **Docs/changelog/** — AGENTS.md is
+rules only, not a changelog or manual.
 
-## 0. Small-Local Model Rules (DeepSeek Harness / local SLMs)
-MUST follow these 5 rules to avoid loops and failures:
+## 0. Hard rules
+1. **Tabs only** for GDScript indentation. Space indentation is a bug.
+2. **Zero comments** — none, anywhere.
+3. **Zero ternaries** — `x if c else y` is forbidden. Use `if` / `elif` / `else` blocks on
+   separate indented lines. Ternaries inside dict/array literals or call arguments: hoist
+   temp vars before the statement.
+4. **Preserve the RNG stream.** Refactors must not change how many times `STATE.rng.*` runs
+   or in what order. Only the chosen branch of a former ternary may run its side effects.
+   Never use `randi()/randf()`/Time in game logic.
+5. **Readable dictionaries**: hot/repeated dictionary keys should use `StringName` constants
+   (`&"key"`) with typed locals; annotate nullable locals `: Variant`.
+6. **Rendering on GPU**: per-frame CPU work must stay logic-only. Prefer RenderingServer /
+   MultiMesh / shaders / canvas batching over per-tile CPU draw loops.
+7. **Threads**: game logic is main-thread only (determinism). `WorkerThreadPool` is allowed
+   for pure, read-only data prep (textures, images) — never for RNG-consuming simulation.
+8. **Final debugging is windowed** — no `--headless`. Headless is for fast iteration
+   (tests, imports) only.
+9. **Bounded commands**: prefer scenes that quit themselves and `--quit-after N` over long
+   shell timeouts. A timeout hides stuck loops — keep it small (60-120s windowed, ≤240s
+   tests) and never treat it as a wait.
+10. Don't repeat a failed identical call — read the error, fix the cause.
 
-1. **Test MCP** with one command — never HTTP calls to port 6550 or 52590:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File tools/verify_godot_mcp.ps1
-   ```
-   (or `python tools/verify_godot_mcp.py`). It checks process status, port 6550, token, and auto-repairs corrupted `projects.json`.
-2. **Never launch Godot with `--headless`** to start the editor. `--headless --check-only` exits in ~1s; `--headless` overwrites `projects.json` with a short-lived PID, breaking live MCP. If the editor isn't running, report: launch Godot Engine and open `world-day-zero` (never `--headless`).
-3. **File paths** must be clean relative/absolute paths — never inner escaped quotes:
-   ```
-   ✅ ".mcp.json" or "Scripts/Main.gd"
-   ❌ "\"C:\\...\\.mcp.json\""
-   ```
-4. **Check the editor** via `tools/verify_godot_mcp.ps1` (PID in `%APPDATA%\godot-mcp-toolkit\projects.json`) or `Get-Process` for `godot.windows.opt.tools.64`.
-5. **Prevent repeats**: do not repeat identical tool calls on failure; read the error and fix the path, not the call.
+## 1. Docs map (read before working)
+| File | Purpose |
+|---|---|
+| `Docs/architecture.md` | System map, data model, turn pipeline, conventions. Read this instead of scanning every file. |
+| `Docs/godot_docs.md` | Condensed CLI reference + pointers for reading further (`godot -h`, official docs, `--doctool`). |
+| `Docs/changelog/*.md` | Changelog entries. **Keep only the latest 3**; move nothing here into AGENTS.md. |
+| `CONVERSION.md` | JS→Godot port status and file mapping. |
 
-## 1. Architecture
-- **Godot Editor Plugin** (`addons/godot_mcp_toolkit`): WebSocket server in the live Godot 4.x editor on `127.0.0.1:6550`; writes PID/port/token to `%APPDATA%\godot-mcp-toolkit\projects.json` (+ `entries/<hash>.json`).
-- **MCP Bridge** (`@npgamedev/godot-mcp-server`): Node stdio MCP server that auto-discovers the editor's active port/token; proxies tool calls.
+## 2. Regression policy
+- Only the **last 3 changelog entries** are supported.
+- Regression tests tied to entries older than that are triaged: promote still-relevant
+  checks into a kept module (e.g. `Tests/Smoke.tscn` = core regression) or delete the rest.
+- Every test scene self-quits with exit code = failure count.
 
-## 2. MCP Configuration (project root `world-day-zero/.mcp.json`)
-```json
-{
-  "mcpServers": {
-	"godot-mcp": {
-	  "command": "cmd",
-	  "args": ["/c", "npx", "-y", "@npgamedev/godot-mcp-server@1.1.2"],
-	  "env": { "GODOT_MCP_CONFIG_VERSION": "1", "npm_config_prefer_offline": "true" }
-	}
-  }
-}
+## 3. CLI quick reference (details: Docs/godot_docs.md)
+```bash
+godot --headless --path . res://Tests/Smoke.tscn      # core regression
+godot --headless --import --path .                    # import + refresh class cache
+godot --path . res://Scenes/Main.tscn -- --auto-run --capture=3 --capture-every=60 --capture-dir="C:/tmp/shots"
+godot --path . --resolution 1280x720 res://Tests/Profile.tscn -- --profile-frames=400 --profile-turns=50
+godot --path . --frame-delay 18 --print-fps res://Tests/Profile.tscn   # 10x CPU throttle
 ```
-Also supported: per-project override (`GODOT_MCP_PROJECT_PATH`), or the Antigravity/Gemini global config `~/.gemini/config/mcp_config.json`. After editing `.mcp.json`, reconnect (env is read at server start).
+- Test scenes: `Smoke`, `TestTravel`, `TestBgm`, `TestMods`, `TestAdv`, `TestInteract`,
+  `LoadAll` (compile check), `Profile`/`TurnMicro` (budgets).
+- After adding new scripts/SVGs run the import command (refreshes global class cache).
+- Budgets: per-frame `_process` 1-3ms target; memory growth < 256MB per soak.
 
-## 3. Verification
-- **Automated**: `powershell -ExecutionPolicy Bypass -File tools/verify_godot_mcp.ps1`
-- **Manual**: open port 6550 via `TcpClient.BeginConnect`; compare registry `pid`/`port`/`godot_version` to the active editor; verify token is 64 chars.
-
-## 4. Known Pitfalls
-- **Headless CLI overwrites registry**: never `--headless`/`--check-only` to start Godot; it can reset `projects.json`. Recover with `verify_godot_mcp.ps1` or toggle the MCP tab off/on.
-- **Syntax check ≠ start editor**: only `--headless --check-only -s <gdscript>` for GDScript syntax; never use it to launch Godot.
-- **Ports**: editor MCP `6550–6560`, runtime/Game `6570–6585`, LSP `6005`.
-- **Lazy tools**: if "tool not found", use `call_mcp_tool` with `ServerName: godot-mcp` + `ToolName`, or activate groups via `discover_tools`.
-
-## 5. Tool Usage Reference
-| Task | Preferred Tool | Fallback |
-|---|---|---|
-| Verify MCP | `verify_godot_mcp.ps1` | `project_get_settings` |
-| Scene hierarchy | `scene_get_tree` | read `.tscn` |
-| Scene nodes/props | `node_get_property`, `node_get_property_list` | read `.tscn` |
-| Open scene | `scene_open(res://...)` | - |
-| Edit script | `script_edit` / `script_write` | `edit_file` / `write_file` |
-| GDScript check/syntax | `script_check` | Godot CLI `--check-only` |
-| Execute GDScript | `execute_code` | - |
-| Console logs | `editor_get_console(source:"buffer")` | godot.log |
-| Start game | `game_start` | `& $godot --scene res://Scenes/Main.tscn` |
-| Stop game | `game_stop` | kill process |
-
-## 6. Project Conventions & Coding Standards
-- Engine: Godot 4.7.x (GL Compatibility); GDScript; root node path `"."`; children relative.
-- Script conventions: always add `class_name`, use `@export` for inspector visibility, `load()` over `preload()` for PackedScenes; prefer `script_edit` for surgical edits.
-- SVG assets at `res://Assets/icons/{entity,items,object,tiles,ui}/`; loaded via `load("res://Assets/icons/" + rel_path)`.
-- Coordinate system: tile `24x24` px; grid positions `Vector2i`.
-
-## 7. Testing Context
-When debugging locally, always use `tools/verify_godot_mcp.ps1` (never HTTP to port 6550/52590, never rewrite `.mcp.json` loop) as the single source of truth.
+## 4. Project conventions
+- Engine: Godot 4.7.x, GL Compatibility renderer, root node path `"."`, tile 24x24 px, grid `Vector2i`.
+- Always `class_name`; `@export` for inspector fields; `load()` over `preload()`.
+- Systems are `class_name` static helpers; state lives in autoloads (`STATE`, `WORLD`, `SET`,
+  `DATA`, `LOG`, `Ach`, `SFX`, `BGM`, `UI`). `LOG.log_line` (built-in `log` clash).
+- Entities are Dictionaries (data-oriented), never Node2D. Chunks mirror the JS layout.
+- SVG assets: `res://Assets/icons/{entity,items,object,tiles,ui}/`, white-base `#ffffff`
+  (tinting needs a white base). After icon edits: `python -I tools/recolor_svg.py` then import.
+- JS source of truth in `javascript-project/` — when porting, the JS file is the spec.

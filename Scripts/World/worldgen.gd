@@ -1,9 +1,6 @@
 class_name WorldGen
 extends RefCounted
 
-# Port of gen.js terrain + world.js chunk generation.
-# Deterministic: every tile is a pure function of (wx, wy, salt, seed_base).
-
 const REGION_GRID: int = 1536
 const REGION_CHANCE: float = 0.82
 const REGION_WOBBLE: int = 320
@@ -65,8 +62,6 @@ static func ramp_up(val: float, lo: float, hi: float) -> float:
 static func ramp_dn(val: float, lo: float, hi: float) -> float:
 	return 1.0 - sstep(val, lo, hi)
 
-# ---- Climate & elevation ----
-
 static func temp_at(wx: int, wy: int) -> float:
 	return v_noise(float(wx), float(wy), 84.0, 73) * 0.46 + v_noise(float(wx), float(wy), 42.0, 74) * 0.3 + v_noise(float(wx), float(wy), 168.0, 75) * 0.24
 
@@ -105,8 +100,6 @@ static func elev(wx: int, wy: int) -> float:
 static func land_at(wx: int, wy: int) -> bool:
 	var e := elev(wx, wy)
 	return e > 0.36 and e < 0.74
-
-# ---- Regions (named themes) ----
 
 static func region_theme_at(wx: int, wy: int) -> Dictionary:
 	var gx := int(floor(float(wx) / REGION_GRID))
@@ -162,7 +155,9 @@ static func region_theme_at(wx: int, wy: int) -> Dictionary:
 
 static func biome_table_at(wx: int, wy: int) -> Array:
 	var reg := region_theme_at(wx, wy)
-	var flavor := STATE.flavor_key() if STATE.state != null else "fan"
+	var flavor := "fan"
+	if STATE.state != null:
+		flavor = STATE.flavor_key()
 	var key := flavor + "|" + str(reg["id"])
 	var hit = biome_table_cache.get(key, null)
 	if hit != null:
@@ -200,8 +195,6 @@ static func w_pick(weights: Array, r: float, t: float) -> String:
 		if v < acc:
 			return weights[idx][0]
 	return weights[0][0]
-
-# ---- Wild biome cells (jittered Voronoi with dithered edges) ----
 
 static func bio_seed(gx: int, gy: int) -> Dictionary:
 	var key := str(gx) + "," + str(gy)
@@ -341,8 +334,6 @@ static func sector_terrain(sx: int, sy: int) -> Dictionary:
 	sec_terrain_cache[key] = best
 	return best
 
-# ---- Caves ----
-
 static func cave_band(depth: int) -> Dictionary:
 	var band := (maxi(1, depth) - 1) % 3
 	if band == 0:
@@ -391,8 +382,6 @@ static func pass_clear_near(wx: int, wy: int, depth: int) -> bool:
 				return true
 	return false
 
-# ---- Tile generation ----
-
 static func gen_tiles(cx: int, cy: int) -> String:
 	var out := ""
 	for ly in range(DATA.CS):
@@ -405,7 +394,10 @@ static func gen_tiles(cx: int, cy: int) -> String:
 				ch = rv
 			var dg: Variant = dungeon_poi_near(wx, wy)
 			if dg != null:
-				ch = "A" if (wx == int(dg["x"]) and wy == int(dg["y"])) else "k"
+				if wx == int(dg["x"]) and wy == int(dg["y"]):
+					ch = "A"
+				else:
+					ch = "k"
 			elif (ch == "h" or ch == "k") and cave_mouth_at(wx, wy):
 				ch = "A"
 			out += ch
@@ -433,8 +425,6 @@ static func gen_utiles(cx: int, cy: int) -> String:
 			out += ch
 	return out
 
-# ---- Chunk generation pipeline ----
-
 static func gen_chunk(cx: int, cy: int) -> Variant:
 	var chunk := WORLD.chunk_key(cx, cy)
 	var tmp_c := {
@@ -455,6 +445,7 @@ static func gen_chunk(cx: int, cy: int) -> Variant:
 		Towns.chunk_towns(tmp_c)
 		Plan.chunk_roads(tmp_c)
 		Plan.chunk_pois(tmp_c)
+		Mods.chunk_stamp(tmp_c)
 		Pop.chunk_pop(tmp_c)
 	)
 	tmp_c["pop"] = 1

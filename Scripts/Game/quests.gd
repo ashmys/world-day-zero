@@ -1,8 +1,6 @@
 class_name Quests
 extends RefCounted
 
-# Port of quests.js + campaign.js (goals, acts, twists, resolutions, specials).
-
 const QUEST_DEFS: Array = [
 	{"id": "slay8", "name": "Cull the Wilds", "txt": "Put down 8 hostiles anywhere in the world.", "goal": 8, "stat": "kills", "reward": {"gold": 30, "xp": 15, "fame": 1}},
 	{"id": "towns3", "name": "Wayfarer", "txt": "Set foot in 3 different towns.", "goal": 3, "stat": "towns", "reward": {"gold": 25, "fame": 1}},
@@ -13,6 +11,9 @@ const QUEST_DEFS: Array = [
 	{"id": "lvl5", "name": "Shaped by Roads", "txt": "Reach level 5.", "goal": 5, "stat": "lvl", "reward": {"gold": 40, "fame": 1}},
 ]
 const QUEST_GIVERS: Array = ["elder", "librarian", "teacher", "priest", "captain", "heal"]
+const CAMP_KINDS: Array = ["explore", "talk", "fetch", "descend"]
+const CAMP_TALK_R: int = 42
+const CAMP_ROLE_LABELS: Dictionary = {"elder": "elder", "king": "king", "queen": "queen", "captain": "captain", "priest": "priest", "librarian": "librarian", "teacher": "teacher", "heal": "healer", "merch": "merchant"}
 
 static func quest_def(id: String) -> Variant:
 	for q in QUEST_DEFS:
@@ -47,7 +48,9 @@ static func gen_story() -> void:
 	STATE.state["twist_queue"] = twists.slice(0, clampi(size - 1, 0, 5))
 
 static func gen_lore() -> Dictionary:
-	var town0: String = str(WORLD.world["towns"][0]["name"]) if WORLD.world["towns"].size() > 0 else "the first town"
+	var town0: String = "the first town"
+	if WORLD.world["towns"].size() > 0:
+		town0 = str(WORLD.world["towns"][0]["name"])
 	return {
 		"world": str(STATE.rng.pick(DATA.story["lore_world"])).replace("{world}", str(STATE.state["world"]["name"])),
 		"origin": str(STATE.rng.pick(DATA.story["lore_origin"])).replace("{town}", town0),
@@ -119,6 +122,8 @@ static func goal_done() -> void:
 	Combat.fame(2)
 	LOG.log_line("Goal complete: " + goal_text() + ". Fame +2.", "sys", "player")
 	STATE.state["flags"]["done" + str(act)] = 1
+	camp_goal_hook(act)
+	STATE.state["flags"]["done" + str(act)] = 1
 	if act < int(STATE.state["size"]):
 		STATE.state["act"] = act + 1
 		LOG.log_line("Act " + str(STATE.state["act"]) + "/" + str(STATE.state["size"]) + " begins. Goal: " + goal_text(), "sys", "player")
@@ -142,11 +147,20 @@ static func finish_run(res: String) -> void:
 	STATE.state["res"] = res
 	STATE.state["ending"] = gen_end(res)
 	Ach.ach_earn("win1")
-	Ach.ach_earn("hard1" if str(STATE.state["mode"]) == "hard" else "run1")
-	if not Ach.endings.has(STATE.state["mode"]):
-		Ach.endings[STATE.state["mode"]] = 0
-	Ach.endings[STATE.state["mode"]] = int(Ach.endings[STATE.state["mode"]]) + 1
-	Ach.save_ach()
+	var sign := "b"
+	if int(STATE.hero().get("karma", 0)) > 0:
+		sign = "g"
+	Ach.ach_see_end(res + "_" + sign)
+	if str(STATE.state["mode"]) == "hard":
+		Ach.ach_earn("hard1")
+	if str(STATE.state["mode"]) == "random":
+		Ach.ach_earn("chaos1")
+	if STATE.state.get("endless", false):
+		STATE.state["endless_on"] = true
+	if not Ach.ach_blocked():
+		var mode_key := str(STATE.state["mode"])
+		Ach.endings[mode_key] = int(Ach.endings.get(mode_key, 0)) + 1
+		Ach.save_ach()
 	Store.auto_save()
 	UI.show_ending(STATE.state["ending"])
 
@@ -179,9 +193,9 @@ static func gen_end(res: String) -> Dictionary:
 		paras.append(str(STATE.rng.pick(DATA.story["end_comp"])))
 	if STATE.state.get("permadeath", false):
 		paras.append("This life is over. Permadeath claims even heroes.")
+	elif STATE.state.get("endless_on", false):
+		paras.append("The rifts still breathe. Deeper floors wait for the restless.")
 	return {"title": title, "paras": paras, "res": res}
-
-# ---- Side quests ----
 
 static func quest_progress(q: Dictionary) -> int:
 	var def = quest_def(str(q["id"]))
@@ -224,6 +238,7 @@ static func quest_reward_line(q: Dictionary) -> String:
 static func quest_tick() -> void:
 	if STATE.state == null or not STATE.state.has("quests"):
 		return
+	camp_stage_tick()
 	var goal_now := goal_for()
 	if goal_now["t"] == "find" and not STATE.state["flags"].has("done" + str(STATE.state["act"])):
 		var relic_in_bag := false
@@ -258,6 +273,368 @@ static func quest_tick() -> void:
 	if done_q.size() >= 3:
 		STATE.state["quests"]["side"] = STATE.state["quests"]["side"].filter(func(q): return not q.get("done", 0))
 		STATE.state["quests"]["done"].append_array(done_q)
+
+static func camp_stage_total() -> int:
+	return clampi(int(STATE.state["size"]) + 3, 6, 9)
+
+static func camp_stage_ensure() -> Variant:
+	var cs: Variant = STATE.state.get("camp_stages", null)
+	if cs != null:
+		var list0: Variant = (cs as Dictionary).get("list", null)
+		if list0 is Array and not (list0 as Array).is_empty():
+			return cs
+	if WORLD.world == null or (STATE.state["act_goals"] as Array).is_empty():
+		return null
+	var list := []
+	var extras := camp_stage_total() - int(STATE.state["size"])
+	if extras < 0:
+		extras = 0
+	for act_n in range(1, int(STATE.state["size"]) + 1):
+		if act_n <= extras:
+			list.append(camp_stage_def(act_n, 0))
+		list.append(camp_stage_act_def(act_n))
+	for st in list:
+		if STATE.state["flags"].has("done" + str(st["act"])):
+			st["done"] = 1
+	STATE.state["camp_stages"] = {"list": list, "idx": 0}
+	camp_idx_sync()
+	return STATE.state["camp_stages"]
+
+static func camp_stage_anchor(act_n: int) -> Dictionary:
+	var l = lair_for(act_n)
+	if l != null:
+		return {"x": int(l["x"]), "y": int(l["y"]), "name": str(l["name"])}
+	var goal: Dictionary = STATE.state["act_goals"][act_n - 1]
+	var kind := str(goal["t"])
+	var poi: Variant = null
+	if kind == "find":
+		for p in WORLD.world["pois"]:
+			if str(p["k"]) == "ruin" and int(p.get("act", 0)) == act_n:
+				poi = p
+				break
+	if kind == "seal":
+		for p in WORLD.world["pois"]:
+			if str(p["k"]) == "rift" and int(p.get("act", 0)) == act_n:
+				poi = p
+				break
+	if poi != null:
+		return {"x": int(poi["x"]), "y": int(poi["y"]), "name": str(poi["name"])}
+	return {"x": act_n * 60 + 20, "y": -act_n * 40, "name": "the far wilds"}
+
+static func camp_stage_spot(bx: int, by: int, salt: int) -> Dictionary:
+	var out := {"x": bx, "y": by}
+	for idx in range(14):
+		var ang: float = WorldGen.cell_hash(bx + idx * 3, by - idx * 5, salt) * PI * 2.0
+		var rad: float = 12.0 + WorldGen.cell_hash(bx - idx * 5, by + idx * 3, salt + 1) * 28.0
+		var cx := int(round(float(bx) + cos(ang) * rad))
+		var cy := int(round(float(by) + sin(ang) * rad))
+		if not Store.wild_open(cx, cy):
+			continue
+		if (WORLD.world["towns"] as Array).size() > 0 and WORLD.town_edge_dist(cx, cy) < 5.0:
+			continue
+		if WorldGen.river_char(cx, cy, "g") != "":
+			continue
+		return {"x": cx, "y": cy}
+	return out
+
+static func camp_poi_near(kind: String, wx: int, wy: int, skip_act: bool) -> Variant:
+	var best: Variant = null
+	var bd := 1000000000
+	for p in WORLD.world["pois"]:
+		if str(p["k"]) != kind:
+			continue
+		if skip_act and int(p.get("act", 0)) != 0:
+			continue
+		var dv := Rng.dist(int(p["x"]), int(p["y"]), wx, wy)
+		if dv < bd:
+			bd = dv
+			best = p
+	return best
+
+static func camp_town_near(wx: int, wy: int) -> Variant:
+	var best: Variant = null
+	var bd := 1000000000
+	for t in WORLD.world["towns"]:
+		var dv := Rng.dist(int(t["x"]), int(t["y"]), wx, wy)
+		if dv < bd:
+			bd = dv
+			best = t
+	return best
+
+static func camp_stage_role(town: Variant) -> Dictionary:
+	var tier := 0
+	if town != null and (town as Dictionary).has("sx"):
+		tier = Towns.town_tier(int(town["sx"]), int(town["sy"]))
+	var role := "elder"
+	var role_alt := "heal"
+	if tier >= 2:
+		role = "king"
+		role_alt = "queen"
+	var label: Variant = CAMP_ROLE_LABELS.get(role, "elder")
+	return {"role": role, "role_alt": role_alt, "label": str(label)}
+
+static func camp_token_def(tid: String) -> Variant:
+	for t in DATA.story["quest_tokens"]:
+		if str(t["tid"]) == tid:
+			return t
+	return null
+
+static func camp_stage_def(act_n: int, pi: int) -> Dictionary:
+	var anchor := camp_stage_anchor(act_n)
+	var kind_i := int((Rng.hash_str(str(STATE.state["seed_text"]) + "stagekind" + str(act_n)) + pi) % CAMP_KINDS.size())
+	var kind := str(CAMP_KINDS[kind_i])
+	var st := {"id": "a" + str(act_n) + "p" + str(pi), "act": act_n, "kind": kind, "done": 0, "x": int(anchor["x"]), "y": int(anchor["y"])}
+	var poi: Variant = null
+	if kind == "explore":
+		var spot := camp_stage_spot(int(anchor["x"]), int(anchor["y"]), 601 + act_n * 7)
+		st["x"] = int(spot["x"])
+		st["y"] = int(spot["y"])
+		poi = camp_poi_near("ruin", int(spot["x"]), int(spot["y"]), true)
+		if poi == null:
+			poi = camp_poi_near("camp", int(spot["x"]), int(spot["y"]), true)
+		var place_n := "the far wilds"
+		if poi != null:
+			place_n = str(poi["name"])
+		st["name"] = "Scout the Approach"
+		st["txt"] = str(DATA.story["stage_txt"]["explore"]).replace("{place}", place_n)
+	if kind == "talk":
+		var town: Variant = camp_town_near(int(anchor["x"]), int(anchor["y"]))
+		var roles := camp_stage_role(town)
+		if town != null:
+			st["x"] = int(town["x"])
+			st["y"] = int(town["y"])
+			st["tname"] = str(town["name"])
+		else:
+			st["tname"] = "the nearest town"
+		st["role"] = str(roles["role"])
+		st["role_alt"] = str(roles["role_alt"])
+		st["name"] = "Word from the " + str(roles["label"])
+		st["txt"] = str(DATA.story["stage_txt"]["talk"]).replace("{role}", str(roles["label"])).replace("{place}", str(st["tname"]))
+	if kind == "fetch":
+		poi = camp_poi_near("dungeon", int(anchor["x"]), int(anchor["y"]), true)
+		if poi == null:
+			poi = camp_poi_near("ruin", int(anchor["x"]), int(anchor["y"]), true)
+		if poi == null:
+			poi = camp_poi_near("rift", int(anchor["x"]), int(anchor["y"]), true)
+		if poi != null:
+			st["x"] = int(poi["x"])
+			st["y"] = int(poi["y"])
+			st["pname"] = str(poi["name"])
+		else:
+			st["pname"] = "the far wilds"
+		var tokens: Array = DATA.story["quest_tokens"]
+		st["token"] = str(tokens[(act_n - 1) % tokens.size()]["tid"])
+		var tdef: Variant = camp_token_def(str(st["token"]))
+		st["name"] = "Recover the " + str(tdef["name"])
+		st["txt"] = str(DATA.story["stage_txt"]["fetch"]).replace("{item}", str(tdef["name"])).replace("{place}", str(st["pname"]))
+	if kind == "descend":
+		poi = camp_poi_near("dungeon", int(anchor["x"]), int(anchor["y"]), true)
+		if poi == null:
+			poi = camp_poi_near("rift", int(anchor["x"]), int(anchor["y"]), true)
+		if poi != null:
+			st["x"] = int(poi["x"])
+			st["y"] = int(poi["y"])
+			st["pname"] = str(poi["name"])
+		else:
+			st["pname"] = "the deep"
+		st["name"] = "Below " + str(st["pname"])
+		st["txt"] = str(DATA.story["stage_txt"]["descend"]).replace("{place}", str(st["pname"]))
+	return st
+
+static func camp_stage_act_def(act_n: int) -> Dictionary:
+	return {"id": "a" + str(act_n) + "g", "act": act_n, "kind": "act", "done": 0, "name": "Act " + str(act_n) + " goal", "x": null, "y": null}
+
+static func camp_idx_sync() -> void:
+	var cs: Variant = STATE.state.get("camp_stages", null)
+	if cs == null:
+		return
+	var list: Variant = (cs as Dictionary).get("list", null)
+	if list == null:
+		return
+	var idx := 0
+	while idx < (list as Array).size() and int(((list as Array)[idx] as Dictionary).get("done", 0)) == 1:
+		idx += 1
+	(cs as Dictionary)["idx"] = idx
+
+static func camp_stage_cur() -> Variant:
+	if STATE.state == null or WORLD.world == null:
+		return null
+	var cs: Variant = camp_stage_ensure()
+	if cs == null:
+		return null
+	var list: Array = (cs as Dictionary)["list"]
+	var idx := int((cs as Dictionary)["idx"])
+	if idx >= list.size():
+		return null
+	return list[idx]
+
+static func camp_stage_title(st: Dictionary) -> String:
+	if str(st["kind"]) == "act":
+		return "Act " + str(st["act"]) + " goal"
+	return str(st.get("name", ""))
+
+static func camp_stage_text(st: Dictionary) -> String:
+	if str(st["kind"]) == "act":
+		return goal_text(int(st["act"]))
+	return str(st.get("txt", ""))
+
+static func camp_stage_target(st: Dictionary) -> Variant:
+	var wx: Variant = st.get("x", null)
+	var wy: Variant = st.get("y", null)
+	if str(st["kind"]) == "act":
+		var site: Variant = site_for(int(st["act"]))
+		if site == null:
+			return null
+		wx = site["x"]
+		wy = site["y"]
+	if wx == null or wy == null:
+		return null
+	return {"x": int(wx), "y": int(wy)}
+
+static func camp_stage_complete(st: Dictionary) -> void:
+	if int(st.get("done", 0)) == 1:
+		return
+	st["done"] = 1
+	Combat.fame(1)
+	SFX.play("quest", 0.6, 1.2)
+	LOG.log_line("Main quest stage complete: " + camp_stage_title(st) + ".", "good", "player")
+	LOG.notify("Stage complete: " + camp_stage_title(st))
+	camp_idx_sync()
+	var cs: Dictionary = STATE.state["camp_stages"]
+	var list: Array = cs["list"]
+	var idx := int(cs["idx"])
+	if idx < list.size():
+		var next_st: Dictionary = list[idx]
+		LOG.log_line("New main quest stage: " + camp_stage_title(next_st) + " — " + camp_stage_text(next_st), "sys", "player")
+		LOG.notify("New stage: " + camp_stage_title(next_st))
+	Ach.ach_count()
+	STATE.state_changed.emit()
+
+static func camp_stage_tick() -> void:
+	if STATE.state == null or str(STATE.state["phase"]) != "play":
+		return
+	var st: Variant = camp_stage_cur()
+	if st == null or int(st["done"]) == 1:
+		return
+	var h = STATE.hero()
+	if h == null or h.get("pos", null) == null:
+		return
+	var kind := str(st["kind"])
+	if kind == "explore":
+		if WORLD.z() != 0:
+			return
+		if Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), int(st["x"]), int(st["y"])) <= 6:
+			camp_stage_complete(st)
+		return
+	if kind == "descend":
+		if WORLD.z() < 1:
+			return
+		if Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), int(st["x"]), int(st["y"])) <= 14:
+			camp_stage_complete(st)
+		return
+	if kind == "fetch":
+		var tid := str(st.get("token", ""))
+		if camp_token_def(tid) == null:
+			return
+		if not camp_token_in_bag(tid):
+			if not camp_token_ground(tid):
+				st["placed"] = 0
+			if int(st.get("placed", 0)) == 0:
+				camp_token_place(st)
+			return
+		camp_token_consume(tid)
+		camp_stage_complete(st)
+
+static func camp_token_in_bag(tid: String) -> bool:
+	var h = STATE.hero()
+	if h == null:
+		return false
+	for it in h["bag"]:
+		if it is Dictionary and str(it.get("qst", "")) == tid:
+			return true
+	return false
+
+static func camp_token_ground(tid: String) -> bool:
+	if WORLD.world == null:
+		return false
+	for g in WORLD.world["ground"]:
+		if g is Dictionary and (g as Dictionary).get("it", null) is Dictionary:
+			if str((g as Dictionary)["it"].get("qst", "")) == tid:
+				return true
+	return false
+
+static func camp_token_item(tdef: Dictionary) -> Dictionary:
+	var it := {
+		"id": STATE.uid(), "kind": "trinket", "name": str(tdef["name"]),
+		"rar": int(tdef.get("rar", 3)), "tier": 1, "def": 0, "mods": {},
+		"price": int(tdef.get("price", 120)), "icon": str(tdef.get("icon", "star")),
+		"text": str(tdef.get("txt", "")), "qst": str(tdef["tid"]),
+	}
+	Items.item_mass(it)
+	return it
+
+static func camp_token_place(st: Dictionary) -> void:
+	if WORLD.z() != 0:
+		return
+	var pos: Variant = camp_stage_target(st)
+	var tdef: Variant = camp_token_def(str(st.get("token", "")))
+	if pos == null or tdef == null:
+		return
+	WORLD.world["ground"].append({"kind": "item", "x": int(pos["x"]), "y": int(pos["y"]), "it": camp_token_item(tdef)})
+	st["placed"] = 1
+	st["x"] = int(pos["x"])
+	st["y"] = int(pos["y"])
+
+static func camp_token_consume(tid: String) -> void:
+	var h = STATE.hero()
+	if h == null:
+		return
+	var bag: Array = h["bag"]
+	for i in range(bag.size()):
+		var it = bag[i]
+		if it is Dictionary and str(it.get("qst", "")) == tid:
+			bag.remove_at(i)
+			return
+
+static func campaign_stage_talk(n: Dictionary) -> void:
+	if STATE.state == null or str(STATE.state["phase"]) != "play" or n.is_empty():
+		return
+	var cs: Variant = camp_stage_ensure()
+	if cs == null:
+		return
+	var list: Array = (cs as Dictionary)["list"]
+	var idx := int((cs as Dictionary)["idx"])
+	if idx >= list.size():
+		return
+	var st: Dictionary = list[idx]
+	if int(st.get("done", 0)) == 1 or str(st["kind"]) != "talk":
+		return
+	if st.get("x", null) == null or st.get("y", null) == null:
+		return
+	if n.has("hp") and int(n["hp"]) <= 0:
+		return
+	if n.get("x", null) == null or n.get("y", null) == null:
+		return
+	if Rng.dist(int(n["x"]), int(n["y"]), int(st["x"]), int(st["y"])) > CAMP_TALK_R:
+		return
+	var role_ok := str(n.get("role", "")) == str(st["role"]) or str(n.get("role", "")) == str(st.get("role_alt", "")) or int(n.get("spec", 0)) != 0
+	if not role_ok:
+		return
+	camp_stage_complete(st)
+
+static func camp_goal_hook(act_n: int) -> void:
+	var cs: Variant = STATE.state.get("camp_stages", null)
+	if cs == null:
+		if camp_stage_ensure() == null:
+			return
+		cs = STATE.state["camp_stages"]
+	var list: Variant = (cs as Dictionary).get("list", null)
+	if list == null:
+		return
+	for st in list as Array:
+		if int(st["act"]) == act_n:
+			st["done"] = 1
+	camp_idx_sync()
 
 static func quest_accept(qid: String) -> void:
 	var def = quest_def(qid)
@@ -300,8 +677,6 @@ static func quest_offer_for(n: Dictionary) -> Variant:
 	LOG.notify("New side quest: " + str(def["name"]))
 	return line
 
-# ---- Companions ----
-
 static func allies_tick() -> void:
 	var comps: Array = STATE.state["npcs"]["comps"]
 	for c in comps:
@@ -321,18 +696,22 @@ static func add_companion(n: Dictionary) -> void:
 	comps.append({"ent_id": int(n["id"]), "name": str(n["name"]), "bond": int(n.get("bond", 0))})
 	LOG.log_line(str(n["name"]) + " the " + str(n.get("cls", "folk")) + " joins you.", "good")
 
-# ---- Special (reborn) NPCs ----
-
 static func spec_death_record(n: Dictionary, killer: String) -> void:
 	var home: Dictionary = n.get("anchor", {"x": int(n["x"]), "y": int(n["y"])})
-	var key := str(n.get("tn", "")) if str(n.get("tn", "")) != "" else str(home["x"]) + "_" + str(home["y"])
+	var tn_v := str(n.get("tn", ""))
+	var key := str(home["x"]) + "_" + str(home["y"])
+	if tn_v != "":
+		key = tn_v
+	var killer_name := killer
+	if killer == "":
+		killer_name = "unknown"
 	STATE.state["dead_specials"][key] = {
 		"tn": str(n.get("tn", "")), "role": str(n.get("role", "traveler")),
 		"fac": str(n.get("fac", "town")), "name": str(n.get("name", "folk")),
 		"sex": str(n.get("sex", "male")), "job": n.get("job", null),
 		"anchor_r": int(n.get("anchor_r", 0)),
 		"home": {"x": int(home["x"]), "y": int(home["y"]), "z": WORLD.z()},
-		"day": int(STATE.state["day"]), "killer": killer if killer != "" else "unknown",
+		"day": int(STATE.state["day"]), "killer": killer_name,
 	}
 
 static func respawn_check_specials() -> void:
@@ -377,8 +756,6 @@ static func spec_reborn_make(rec: Dictionary) -> Dictionary:
 	ent["inv"] = []
 	return ent
 
-# ---- Dilemmas ----
-
 static func open_dilemma() -> void:
 	var ev: Dictionary = STATE.rng.pick(DATA.story["dilemma"])
 	UI.show_dilemma(ev)
@@ -415,7 +792,13 @@ static func apply_dilemma(ev: Dictionary, idx: int) -> void:
 	if o.has("risk"):
 		var risk: Dictionary = o["risk"]
 		var derived := Hero.calc_derived(h)
-		var stat_val: int = int(derived["str"]) if risk["stat"] == "str" else int(derived["agi"]) if risk["stat"] == "agi" else int(derived["int"]) if risk["stat"] == "int" else int(derived["vit"])
+		var stat_val: int = int(derived["vit"])
+		if risk["stat"] == "str":
+			stat_val = int(derived["str"])
+		elif risk["stat"] == "agi":
+			stat_val = int(derived["agi"])
+		elif risk["stat"] == "int":
+			stat_val = int(derived["int"])
 		var roll_v := STATE.rng.roll(1, 20) + int(stat_val / 2.0)
 		if roll_v >= int(risk["dc"]):
 			LOG.log_line("You manage it — " + str(o["t"]) + ".", "good")

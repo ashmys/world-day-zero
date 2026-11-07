@@ -1,8 +1,6 @@
 class_name Plan
 extends RefCounted
 
-# Port of world_plan.js + world_poi.js — world planning, POIs, road carving.
-
 static func find_wild_open(wx: int, wy: int) -> bool:
 	if not WorldGen.land_at(wx, wy):
 		return false
@@ -62,7 +60,9 @@ static func plan_world() -> void:
 		var spot := spaced_spot(find_wild(int(round(cos(ang) * float(rad))), int(round(sin(ang) * float(rad))), act), 26)
 		var is_final := act == size
 		var bosses: Array = STATE.state["act_bosses"]
-		var bname: String = str(bosses[act - 1]) if act - 1 < bosses.size() else ""
+		var bname: String = ""
+		if act - 1 < bosses.size():
+			bname = str(bosses[act - 1])
 		var lair_name := "Lair of " + bname
 		if is_final:
 			bname = STATE.state["threat"]["name"]
@@ -108,6 +108,7 @@ static func plan_world() -> void:
 		var spot_dg := spaced_spot(find_wild(rng.roll(-span, span), rng.roll(-span, span), 400 + dg), 40)
 		WORLD.world["pois"].append({"k": "dungeon", "x": spot_dg["x"], "y": spot_dg["y"], "name": DATA.DUNGEON_NAMES[dg % DATA.DUNGEON_NAMES.size()]})
 	plan_megastructures(span)
+	Mods.plan_structures()
 	WORLD.world["z"] = 0
 
 static func plan_megastructures(span: int) -> void:
@@ -119,8 +120,6 @@ static func plan_megastructures(span: int) -> void:
 			"name": DATA.MEGA_NAMES[mg % DATA.MEGA_NAMES.size()],
 			"act": mini(int(STATE.state["size"]), 1 + int((mg + 1) / 2.0)),
 		})
-
-# ---- Chunk glue: roads & POIs ----
 
 static func carve_road_tile(chunk: Dictionary, wx: int, wy: int) -> void:
 	var lx: int = wx - int(chunk["cx"]) * DATA.CS
@@ -381,7 +380,13 @@ static func carve_ruin(chunk: Dictionary, p: Dictionary) -> void:
 		if gap == 3:
 			gx = int(p["x"]) + 2
 		WORLD.set_chunk_tile(chunk, gx, gy, "X")
-		WORLD.set_chunk_tile(chunk, gx + (STATE.rng.roll(-1, 1) if gap < 2 else 0), gy + (STATE.rng.roll(-1, 1) if gap >= 2 else 0), "X")
+		var rx := 0
+		if gap < 2:
+			rx = STATE.rng.roll(-1, 1)
+		var ry := 0
+		if gap >= 2:
+			ry = STATE.rng.roll(-1, 1)
+		WORLD.set_chunk_tile(chunk, gx + rx, gy + ry, "X")
 	)
 
 static func uchunk_pois(chunk: Dictionary) -> void:

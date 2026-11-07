@@ -1,8 +1,5 @@
 extends Node
 
-# WORLD autoload — active world layer (port of WORLD in world.js/world_tile.js/world_view.js).
-# world holds: chunks, pois, towns, mobs, npcs, ground, z, obj_hp, layers, all_seen, ix.
-
 var world: Variant = null
 var vis: Dictionary = {}
 var obj_at_epoch: int = 0
@@ -13,11 +10,25 @@ var danger_zone_turn: int = -1
 var light_cache: Array = []
 var light_cache_turn: int = -1
 var light_cache_z: int = -1
+var light_at_cache: Dictionary = {}
+var light_at_turn: int = -1
+var light_at_z: int = -1
+var _cc_world: Variant = null
+var _cc_cx: int = -2147483647
+var _cc_cy: int = -2147483647
+var _cc_chunk: Variant = null
+var _char_pool: Dictionary = {}
 
 signal tiles_dirty_sig(wx: int, wy: int)
 
 func _ready() -> void:
 	world = null
+
+func chunks_cache_clear() -> void:
+	_cc_world = null
+	_cc_cx = -2147483647
+	_cc_cy = -2147483647
+	_cc_chunk = null
 
 func fresh_world() -> void:
 	world = {
@@ -26,14 +37,15 @@ func fresh_world() -> void:
 		"z": 0, "layers": {"0": null, "1": null},
 	}
 	vis = {}
+	chunks_cache_clear()
 	obj_at_epoch += 1
 	danger_zone_turn = -1
 	light_cache_turn = -1
 
 func z() -> int:
-	return int(world.get("z", 0)) if world != null else 0
-
-# ---- Coordinates & keys ----
+	if world != null:
+		return int(world.get("z", 0))
+	return 0
 
 static func chunk_of_x(val: int) -> int:
 	return int(floor(float(val) / DATA.CS))
@@ -53,20 +65,50 @@ func extra_obj_key(wx: int, wy: int) -> String:
 		return str(wx) + "," + str(wy)
 	return str(zv) + ":" + str(wx) + "," + str(wy)
 
-# ---- Chunk access ----
-
-func get_chunk(cx: int, cy: int):
+func _chunk_nogen(wx: int, wy: int) -> Variant:
+	var cx := chunk_of_x(wx)
+	var cy := chunk_of_x(wy)
+	if _cc_chunk != null and is_same(_cc_world, world) and _cc_cx == cx and _cc_cy == cy:
+		return _cc_chunk
 	var key := chunk_key(cx, cy)
 	if world["chunks"].has(key):
-		return world["chunks"][key]
-	return WorldGen.gen_chunk(cx, cy)
+		_cc_world = world
+		_cc_cx = cx
+		_cc_cy = cy
+		_cc_chunk = world["chunks"][key]
+		return _cc_chunk
+	return null
+
+func get_chunk(cx: int, cy: int):
+	if _cc_chunk != null and is_same(_cc_world, world) and _cc_cx == cx and _cc_cy == cy:
+		return _cc_chunk
+	var key := chunk_key(cx, cy)
+	if world["chunks"].has(key):
+		_cc_world = world
+		_cc_cx = cx
+		_cc_cy = cy
+		_cc_chunk = world["chunks"][key]
+		return _cc_chunk
+	var made = WorldGen.gen_chunk(cx, cy)
+	_cc_world = world
+	_cc_cx = cx
+	_cc_cy = cy
+	_cc_chunk = made
+	return made
 
 func chunk_ready(wx: int, wy: int) -> bool:
 	return world["chunks"].has(chunk_key(chunk_of_x(wx), chunk_of_x(wy)))
 
 func tile_at(wx: int, wy: int) -> String:
 	var chunk = get_chunk(chunk_of_x(wx), chunk_of_x(wy))
-	return chunk["t"].substr((wy - chunk["cy"] * DATA.CS) * DATA.CS + (wx - chunk["cx"] * DATA.CS), 1)
+	var t: String = chunk["t"]
+	var idx: int = (wy - int(chunk["cy"]) * DATA.CS) * DATA.CS + (wx - int(chunk["cx"]) * DATA.CS)
+	var code := t.unicode_at(idx)
+	if _char_pool.has(code):
+		return _char_pool[code]
+	var ch := t.substr(idx, 1)
+	_char_pool[code] = ch
+	return ch
 
 func set_tile(wx: int, wy: int, ch: String) -> void:
 	var chunk = get_chunk(chunk_of_x(wx), chunk_of_x(wy))
@@ -82,8 +124,6 @@ static func set_chunk_tile(chunk: Dictionary, wx: int, wy: int, ch: String) -> v
 		return
 	var idx: int = ly * DATA.CS + lx
 	chunk["t"] = chunk["t"].substr(0, idx) + ch + chunk["t"].substr(idx + 1)
-
-# ---- Tiles: pass/walk/opaque/cost ----
 
 static func tile_def(ch: String) -> Variant:
 	if ch == "" or not DATA.tile_idx.has(ch):
@@ -144,13 +184,11 @@ func tile_tags(wx: int, wy: int) -> Dictionary:
 func seen_at(wx: int, wy: int) -> bool:
 	if world != null and world.get("all_seen", 0) == 1:
 		return true
-	var chunk = world["chunks"].get(chunk_key(chunk_of_x(wx), chunk_of_x(wy)), null) if world != null else null
+	var chunk = _chunk_nogen(wx, wy)
 	if chunk == null:
 		return false
-	var idx: int = (wy - chunk["cy"] * DATA.CS) * DATA.CS + (wx - chunk["cx"] * DATA.CS)
+	var idx: int = (wy - int(chunk["cy"]) * DATA.CS) * DATA.CS + (wx - int(chunk["cx"]) * DATA.CS)
 	return chunk["seen"][idx] == 1
-
-# ---- Danger & cost ----
 
 func danger_town_sec(wx: int, wy: int) -> int:
 	var sx := int(round(float(wx - 48) / DATA.TSEC))
@@ -173,7 +211,11 @@ func danger_town_sec(wx: int, wy: int) -> int:
 	return best
 
 func danger_level(wx: int, wy: int, wz = null) -> int:
-	var depth := WORLD.z() if wz == null else int(max(0, int(wz)))
+	var depth := 0
+	if wz == null:
+		depth = WORLD.z()
+	else:
+		depth = int(max(0, int(wz)))
 	var base := 2 + int(danger_town_sec(wx, wy) / DATA.DL_TOWN_STEP)
 	var dl := base
 	if depth <= 0:
@@ -184,8 +226,12 @@ func danger_level(wx: int, wy: int, wz = null) -> int:
 	var rgy := int(floor(float(wy) / WorldGen.REGION_GRID))
 	dl += int(round((WorldGen.cell_hash(rgx, rgy, 178) - 0.5) * 4.0))
 	dl += depth * 2
-	var act_v := int(STATE.state["act"]) if STATE.state != null else 1
-	var dial_v: float = float(STATE.state["dials"].get("danger", 0.0)) if STATE.state != null else 0.0
+	var act_v := 1
+	if STATE.state != null:
+		act_v = int(STATE.state["act"])
+	var dial_v: float = 0.0
+	if STATE.state != null:
+		dial_v = float(STATE.state["dials"].get("danger", 0.0))
 	dl += int((act_v - 1) * 0.5 + dial_v)
 	if depth <= 0:
 		dl = int(dl * float(WorldGen.region_theme_at(wx, wy)["danger_mul"]))
@@ -220,8 +266,6 @@ func tile_cost(wx: int, wy: int) -> float:
 		if Rng.dist(zone["x"], zone["y"], wx, wy) <= int(zone["r"]):
 			c += float(zone["add"])
 	return c
-
-# ---- Objects (deterministic from tile + hash) ----
 
 func obj_at_bump() -> void:
 	obj_at_epoch += 1
@@ -311,8 +355,6 @@ func obj_hp_left(wx: int, wy: int) -> int:
 	var dmg := int(world["obj_hp"].get(extra_obj_key(wx, wy), 0))
 	return maxi(0, int(DATA.world["objs"][o["k"]].get("hp", 1)) - dmg)
 
-# ---- Doors ----
-
 func door_state_closed(wx: int, wy: int) -> bool:
 	if tile_at(wx, wy) != "D":
 		return false
@@ -329,7 +371,9 @@ func door_state_closed(wx: int, wy: int) -> bool:
 func door_set(wx: int, wy: int, closed: bool) -> bool:
 	if tile_at(wx, wy) != "D":
 		return false
-	STATE.state["doors"][extra_obj_key(wx, wy)] = 1 if closed else 0
+	STATE.state["doors"][extra_obj_key(wx, wy)] = 0
+	if closed:
+		STATE.state["doors"][extra_obj_key(wx, wy)] = 1
 	tiles_dirty_sig.emit(wx, wy)
 	light_cache_turn = -1
 	return true
@@ -352,8 +396,6 @@ func door_close_behind(wx: int, wy: int) -> void:
 	if int(STATE.state["doors"][extra_obj_key(wx, wy)]) != 0:
 		return
 	door_set(wx, wy, true)
-
-# ---- Entity index ----
 
 func ix_rebuild() -> void:
 	world["ix"] = {"m": {}, "n": {}}
@@ -420,8 +462,6 @@ func mob_near(wx: int, wy: int, r: int) -> bool:
 			return true
 	return false
 
-# ---- Ground piles ----
-
 func ground_rank(g: Dictionary) -> int:
 	var kind_rank: Dictionary = {"chest": 0, "gold": 1, "plant": 2, "item": 3}
 	var base: int = kind_rank.get(g["kind"], 4)
@@ -460,16 +500,14 @@ func ground_clean() -> int:
 	world["ground"] = keep
 	return before - keep.size()
 
-# ---- FOV / visibility ----
-
 func mark_vis(wx: int, wy: int) -> void:
-	var key := str(wx) + "," + str(wy)
+	var key := wx * 2097152 + (wy + 1048576)
 	if vis.has(key):
 		return
 	vis[key] = 1
-	var chunk = world["chunks"].get(chunk_key(chunk_of_x(wx), chunk_of_x(wy)), null)
+	var chunk = _chunk_nogen(wx, wy)
 	if chunk != null:
-		var idx: int = (wy - chunk["cy"] * DATA.CS) * DATA.CS + (wx - chunk["cx"] * DATA.CS)
+		var idx: int = (wy - int(chunk["cy"]) * DATA.CS) * DATA.CS + (wx - int(chunk["cx"]) * DATA.CS)
 		if chunk["seen"][idx] != 1:
 			chunk["seen_n"] = int(chunk.get("seen_n", 0)) + 1
 			chunk["seen"][idx] = 1
@@ -511,9 +549,7 @@ func fov() -> void:
 			t += step
 
 func vis_has(wx: int, wy: int) -> bool:
-	return vis.has(str(wx) + "," + str(wy))
-
-# ---- Light sources ----
+	return vis.has(wx * 2097152 + (wy + 1048576))
 
 func light_sources() -> Array:
 	if STATE.state == null:
@@ -553,10 +589,14 @@ func light_sources() -> Array:
 			if kind_v != "torch" and kind_v != "lantern":
 				continue
 			var zpos: int = ok.find(":")
-			var key_z := int(ok.substr(0, zpos)) if zpos >= 0 else 0
+			var key_z := 0
+			if zpos >= 0:
+				key_z = int(ok.substr(0, zpos))
 			if key_z != WORLD.z():
 				continue
-			var xy: String = ok.substr(zpos + 1) if zpos >= 0 else ok
+			var xy: String = ok
+			if zpos >= 0:
+				xy = ok.substr(zpos + 1)
 			var parts: PackedStringArray = xy.split(",")
 			var ox := int(parts[0])
 			var oy := int(parts[1])
@@ -596,6 +636,17 @@ func light_at(wx: int, wy: int) -> float:
 	var v := STATE.ambient_light()
 	if v >= 1.0:
 		return 1.0
+	var t := 0
+	if STATE.state != null:
+		t = int(STATE.state["turn"])
+	var zv := z()
+	if t != light_at_turn or zv != light_at_z:
+		light_at_cache.clear()
+		light_at_turn = t
+		light_at_z = zv
+	var key := wx * 2097152 + (wy + 1048576)
+	if light_at_cache.has(key):
+		return light_at_cache[key]
 	var srcs := light_sources()
 	for s in srcs:
 		if abs(wx - int(s["x"])) > int(s["r"]) or abs(wy - int(s["y"])) > int(s["r"]):
@@ -613,12 +664,11 @@ func light_at(wx: int, wy: int) -> float:
 			var tl := light_falloff(1.0, TORCH_R, float(td))
 			if tl > v:
 				v = tl
+	light_at_cache[key] = v
 	return v
 
 func lit_here(wx: int, wy: int) -> bool:
 	return light_at(wx, wy) >= SEE_LIGHT
-
-# ---- Streaming ----
 
 func ensure_chunks(force_all: bool = false) -> void:
 	if STATE.state == null or STATE.hero() == null:
@@ -655,6 +705,7 @@ func chunk_cull_radius(cx: int, cy: int) -> void:
 		var c2 = world["chunks"][key]
 		prune_chunk_entities(c2)
 		world["chunks"].erase(key)
+	chunks_cache_clear()
 
 func prune_chunk_entities(c: Dictionary) -> void:
 	var x0: int = c["cx"] * DATA.CS
@@ -675,8 +726,6 @@ func prune_chunk_entities(c: Dictionary) -> void:
 	world["npcs"] = keep_npcs
 	world["ix_dirty"] = true
 
-# ---- z-layers ----
-
 func swap_world_layer(z: int) -> void:
 	if world == null or int(world.get("z", 0)) == z:
 		return
@@ -692,6 +741,7 @@ func swap_world_layer(z: int) -> void:
 	world["npcs"] = next["npcs"]
 	world["ground"] = next["ground"]
 	world["z"] = z
+	chunks_cache_clear()
 	var hero = STATE.hero()
 	if hero != null:
 		hero["pos"]["z"] = z
@@ -742,8 +792,6 @@ func layer_stash_trim(keep_a: int, keep_b: int) -> void:
 			kept_u += 1
 			continue
 		world["layers"].erase(k)
-
-# ---- Town helpers ----
 
 func town_edge_dist(wx: int, wy: int) -> float:
 	var sx := int(round(float(wx - 48) / DATA.TSEC))

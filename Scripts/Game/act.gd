@@ -1,8 +1,6 @@
 class_name Act
 extends RefCounted
 
-# Port of game.js player actions + game_act.js interact + game_items.js pickup.
-
 static func adj_npc() -> Variant:
 	var h = STATE.hero()
 	for wy in range(int(h["pos"]["y"]) - 1, int(h["pos"]["y"]) + 2):
@@ -128,8 +126,6 @@ static func tile_fx(wx: int, wy: int) -> void:
 		LOG.log_line("You entered town: " + tn + ".", "good")
 		STATE.hint("town", "Towns are safe: trade with merchants, sleep at an inn to set your checkpoint.")
 
-# ---- Pickup ----
-
 static func is_overweight() -> bool:
 	var h = STATE.hero()
 	var caps := Hero.carry_caps(h)
@@ -180,8 +176,6 @@ static func pickup_at(wx: int, wy: int) -> bool:
 		LOG.log_line("You take " + str(it["name"]) + ".", "good")
 	return true
 
-# ---- Swap ----
-
 static func swap_ent_tiles(ent: Dictionary) -> bool:
 	var h = STATE.hero()
 	if Combat.stance(str(ent["fac"]), "player") < 0:
@@ -207,8 +201,6 @@ static func swap_ent_tiles(ent: Dictionary) -> bool:
 	WORLD.ensure_chunks()
 	LOG.log_line("Swapped places with " + str(ent["name"]) + ".")
 	return true
-
-# ---- Interact ----
 
 static func interact_target() -> Variant:
 	var h = STATE.hero()
@@ -251,7 +243,10 @@ static func interact_at(tx: int, ty: int) -> bool:
 	var h = STATE.hero()
 	if tx != int(h["pos"]["x"]) or ty != int(h["pos"]["y"]):
 		var td = WORLD.tile_def(WORLD.tile_at(tx, ty))
-		LOG.log_line("You reach out to the " + (str(td["name"]) if td != null else "thing") + " beside you.", "sys")
+		var td_name := "thing"
+		if td != null:
+			td_name = str(td["name"])
+		LOG.log_line("You reach out to the " + td_name + " beside you.", "sys")
 	var ch := WORLD.tile_at(tx, ty)
 	if ch == "p":
 		Turn.sleep_begin("inn")
@@ -338,12 +333,18 @@ static func interact_at(tx: int, ty: int) -> bool:
 			return true
 		var goal := Quests.goal_for()
 		if str(goal["t"]) == "seal" and rp != null and int(rp.get("act", 0)) == int(STATE.state["act"]):
-			seal_rift("gold" if int(h["gold"]) >= 20 else "free")
+			var seal_how := "free"
+			if int(h["gold"]) >= 20:
+				seal_how = "gold"
+			seal_rift(seal_how)
 			return true
 		LOG.log_line("Rift interaction skipped: no active seal goal for this rift.")
 		return true
 	if ch == "X" or ch == "d":
-		do_find(tx, ty, "lair" if ch == "d" else "ruin")
+		var find_kind := "ruin"
+		if ch == "d":
+			find_kind = "lair"
+		do_find(tx, ty, find_kind)
 		return true
 	if ch == "r":
 		LOG.log_line("Broken stones and old mortar — nothing worth digging here. Some ruins run deeper.")
@@ -366,7 +367,10 @@ static func descend_cave() -> bool:
 		LOG.log_line("You take the passage down. Depth " + str(target_z) + " — the air grows colder and older.", "sys")
 	h["pos"]["z"] = target_z
 	WORLD.swap_world_layer(target_z)
-	LOG.notify("Depth " + str(target_z) if target_z > 1 else "The Underworld — dark, cold, unmapped")
+	var depth_msg := "The Underworld — dark, cold, unmapped"
+	if target_z > 1:
+		depth_msg = "Depth " + str(target_z)
+	LOG.notify(depth_msg)
 	return true
 
 static func ascend_cave() -> bool:
@@ -425,7 +429,10 @@ static func do_find(wx: int, wy: int, kind: String) -> void:
 		return
 	STATE.state["searched"][WORLD.extra_obj_key(wx, wy)] = 1
 	var found = STATE.rng.pick(DATA.world["finds"])
-	LOG.log_line("You search the " + ("lair" if kind == "lair" else "ruin") + ": " + str(found) + ".", "good")
+	var kind_name := "ruin"
+	if kind == "lair":
+		kind_name = "lair"
+	LOG.log_line("You search the " + kind_name + ": " + str(found) + ".", "good")
 	var h = STATE.hero()
 	if STATE.rng.chance(0.5):
 		Items.bag_add(h, Items.gen_item(maxi(1, int(STATE.state["act"])), ""))
@@ -485,13 +492,136 @@ static func nudge_hero_toward(wx: int, wy: int) -> void:
 	var h = STATE.hero()
 	var dx := Rng.sgn(wx - int(h["pos"]["x"]))
 	var dy := Rng.sgn(wy - int(h["pos"]["y"]))
-	var nx := int(h["pos"]["x"]) + (dx / 4 if dx != 0 else 0)
-	var ny := int(h["pos"]["y"]) + (dy / 4 if dy != 0 else 0)
+	var step_x := 0
+	if dx != 0:
+		step_x = dx / 4
+	var step_y := 0
+	if dy != 0:
+		step_y = dy / 4
+	var nx := int(h["pos"]["x"]) + step_x
+	var ny := int(h["pos"]["y"]) + step_y
 	if WORLD.walkable(nx, ny) and WORLD.mob_at(nx, ny) == null and WORLD.npc_at(nx, ny) == null:
 		h["pos"]["x"] = nx
 		h["pos"]["y"] = ny
 
-# ---- Context actions ----
+static func build_active() -> bool:
+	if WorldRenderer.mode_stale():
+		return false
+	return WorldRenderer.overlay_state.has("bld")
+
+static func build_begin(id: String) -> void:
+	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+		return
+	var def: Variant = build_def_by_id(id)
+	if def == null:
+		return
+	var h = STATE.hero()
+	for nm in def["cost"].keys():
+		if Items.count_mat(h, str(nm)) < int(def["cost"][nm]):
+			LOG.log_line("Build failed: needs " + str(def["cost"][nm]) + " " + str(nm) + ".", "warn")
+			return
+	Walk.stop_walk()
+	if Skills.tgt_active():
+		Skills.tgt_cancel()
+	WorldRenderer.overlay_state["bld"] = {"id": id, "name": str(def["name"]), "def": def}
+	WorldRenderer.mode_stamp()
+	LOG.notify(str(def["name"]) + ": tap a highlighted tile — far tiles auto-walk you there first.")
+
+static func build_tap(wx: int, wy: int) -> void:
+	if not build_active():
+		return
+	var h = STATE.hero()
+	var dv := Rng.dist(wx, wy, int(h["pos"]["x"]), int(h["pos"]["y"]))
+	if dv == 0:
+		LOG.notify("Pick a tile next to you, not under your own feet.")
+		return
+	if dv <= 1:
+		var def: Dictionary = WorldRenderer.overlay_state["bld"]["def"]
+		var bid := str(WorldRenderer.overlay_state["bld"]["id"])
+		var err: Variant = build_check(wx, wy, def)
+		if err != null:
+			LOG.log_line("Build failed: " + str(err), "warn")
+			return
+		WorldRenderer.overlay_state.erase("bld")
+		if Tilework.build_place(bid, wx, wy):
+			Turn.end_turn()
+		return
+	var spot: Variant = build_spot_for(wx, wy)
+	if spot == null:
+		LOG.notify("No free tile to stand on next to there — pick another spot.")
+		return
+	var job := {"id": str(WorldRenderer.overlay_state["bld"]["id"]), "tx": wx, "ty": wy}
+	WorldRenderer.overlay_state["bld"]["job"] = job
+	Walk.start_walk_to(int(spot["x"]), int(spot["y"]), job)
+	LOG.notify("Walking to the build spot — " + str(WorldRenderer.overlay_state["bld"]["name"]) + " goes up when you arrive.")
+
+static func build_def_by_id(id: String) -> Variant:
+	for b in DATA.world["builds"]:
+		if b["id"] == id:
+			return b
+	return null
+
+static func build_arrive(job: Dictionary) -> void:
+	if not build_active():
+		return
+	WorldRenderer.overlay_state.erase("bld")
+	var h = STATE.hero()
+	if Rng.dist(int(job["tx"]), int(job["ty"]), int(h["pos"]["x"]), int(h["pos"]["y"])) > 1:
+		LOG.log_line("Build failed: never reached the spot next to the tile.", "warn")
+		return
+	var def: Variant = build_def_by_id(str(job["id"]))
+	if def == null:
+		return
+	var err: Variant = build_check(int(job["tx"]), int(job["ty"]), def)
+	if err != null:
+		LOG.log_line("Build failed: " + str(err), "warn")
+		return
+	if Tilework.build_place(str(job["id"]), int(job["tx"]), int(job["ty"])):
+		Turn.end_turn()
+
+static func build_cancel(msg: String) -> void:
+	if not build_active():
+		return
+	WorldRenderer.overlay_state.erase("bld")
+	if msg != "":
+		LOG.notify(msg)
+
+static func build_spot_for(wx: int, wy: int) -> Variant:
+	var h = STATE.hero()
+	var best: Variant = null
+	var bd := 99
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var ax := wx + dx
+			var ay := wy + dy
+			if not WORLD.walkable(ax, ay) or WORLD.mob_at(ax, ay) != null or WORLD.npc_at(ax, ay) != null:
+				continue
+			var d0 := Rng.dist(ax, ay, int(h["pos"]["x"]), int(h["pos"]["y"]))
+			if d0 < bd:
+				bd = d0
+				best = {"x": ax, "y": ay}
+	return best
+
+static func build_check(wx: int, wy: int, def: Dictionary) -> Variant:
+	var h = STATE.hero()
+	if wx == int(h["pos"]["x"]) and wy == int(h["pos"]["y"]):
+		return "Pick a tile next to you, not under your own feet."
+	if Rng.dist(wx, wy, int(h["pos"]["x"]), int(h["pos"]["y"])) > 1:
+		return "Too far — pick a tile next to you."
+	if WORLD.mob_at(wx, wy) != null or WORLD.npc_at(wx, wy) != null:
+		return "Something is standing there."
+	if WORLD.obj_at(wx, wy) != null:
+		return "An object already stands there — work it first."
+	if WORLD.ground_at(wx, wy) != null:
+		return "Items on the tile — pick them up first."
+	for nm in def["cost"].keys():
+		if Items.count_mat(h, str(nm)) < int(def["cost"][nm]):
+			return "Needs " + str(def["cost"][nm]) + " " + str(nm) + "."
+	if def.get("tile", null) != null:
+		var td = WORLD.tile_def(WORLD.tile_at(wx, wy))
+		if td == null or int(td.get("pass", 0)) == 0:
+			return "That tile is blocked."
+	return null
 
 static func act_context() -> void:
 	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
@@ -640,6 +770,7 @@ static func use_item(bag_idx: int) -> void:
 			h["poison"] = null
 		if it.get("torch", 0):
 			h["torch_on"] = 1
+			WORLD.light_at_cache.clear()
 			LOG.log_line("You light a torch.", "good")
 		if it.get("raw", 0) and STATE.rng.chance(0.35):
 			STATE.hero()["poison"] = {"t": 3, "d": 2}
@@ -647,7 +778,10 @@ static func use_item(bag_idx: int) -> void:
 		var verb := "consume"
 		if Items.is_food(it):
 			verb = Items.food_verb(it)
-		LOG.log_line("You " + verb + " " + str(it["name"]) + "." + (" Recovered " + str(healed) + " HP." if healed > 0 else ""), "good")
+		var heal_txt := ""
+		if healed > 0:
+			heal_txt = " Recovered " + str(healed) + " HP."
+		LOG.log_line("You " + verb + " " + str(it["name"]) + "." + heal_txt, "good")
 		Items.bag_take_one(h, it)
 		Turn.end_turn()
 		return

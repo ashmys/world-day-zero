@@ -1,10 +1,10 @@
 class_name Hero
 extends RefCounted
 
-# Port of gen.js hero generation + derived stats (calc_derived) + carry caps.
-
 static func age_band(age) -> Dictionary:
-	var val := int(str(age)) if age != null else 28
+	var val := 28
+	if age != null:
+		val = int(str(age))
 	if val < 18 or val > 90:
 		val = 28
 	for b in DATA.classes["age_bands"]:
@@ -41,7 +41,9 @@ static func create_base_stats(ex: Dictionary) -> Dictionary:
 		o = DATA.classes["origins"][0]
 	var b: Array = DATA.tree["bodies"]
 	var body_idx: int = int(ex.get("body", 1))
-	var bd: Dictionary = b[body_idx] if body_idx >= 0 and body_idx < b.size() else b[1]
+	var bd: Dictionary = b[1]
+	if body_idx >= 0 and body_idx < b.size():
+		bd = b[body_idx]
 	var band := age_band(ex.get("age", 28))
 	var lists: Array = [r.get("mods", {}), c.get("mods", {}), o.get("mods", {}), bd.get("mods", {}), band.get("mods", {}), DATA.classes["sex_mods"].get(str(ex.get("sex", "male")), {})]
 	for mm in lists:
@@ -187,7 +189,9 @@ static func carry_caps(h: Dictionary) -> Dictionary:
 	var derived := calc_derived(h)
 	var kg := body_kg(h)
 	var w := float(kg) * 0.25 * (1.0 + float(derived["str"]) * 0.02) * (1.0 + tree_rank(h, "haul1") * 0.15) + float(pack_carry_kg(h))
-	var pack_mul := 1.25 if h.get("buff", {}).has("pack") else 1.0
+	var pack_mul := 1.0
+	if h.get("buff", {}).has("pack"):
+		pack_mul = 1.25
 	w = w * (1.0 + tree_rank(h, "pack1") * 0.08) * pack_mul
 	return {"w": snappedf(w, 0.1), "w_over": snappedf(w * 2.0, 0.1), "bw": kg, "pack": pack_carry_kg(h)}
 
@@ -214,7 +218,8 @@ static func perk_list() -> Dictionary:
 	return list
 
 static func gen_hero(okey: String, cls_id: String, race_id: String, ex: Dictionary = {}) -> Dictionary:
-	ex = ex if ex != null else {}
+	if ex == null:
+		ex = {}
 	var o = origin_def(okey)
 	if o == null:
 		o = DATA.classes["origins"][0]
@@ -349,22 +354,29 @@ static func gen_hero(okey: String, cls_id: String, race_id: String, ex: Dictiona
 	h["stam"] = int(derived["stam_max"])
 	return h
 
-# ---- Equipment ----
-
 static func equip_item(h: Dictionary, it: Dictionary, slot: String = "", silent: bool = false) -> bool:
 	var s := slot
 	if s == "":
 		s = Items.item_slot(it)
 	if s == "hand":
-		s = "hand_r" if h["gear"].get("hand_r", null) == null else "hand_l"
+		if h["gear"].get("hand_r", null) == null:
+			s = "hand_r"
+		else:
+			s = "hand_l"
 		if h["gear"].get("hand_r", null) == null:
 			s = "hand_r"
 		elif h["gear"].get("hand_l", null) == null:
 			s = "hand_l"
 		else:
-			s = "hand_b1" if h["gear"].get("hand_b1", null) == null else "hand_b2"
+			if h["gear"].get("hand_b1", null) == null:
+				s = "hand_b1"
+			else:
+				s = "hand_b2"
 	if s == "leg":
-		s = "leg_l" if h["gear"].get("leg_l", null) == null else "leg_r"
+		if h["gear"].get("leg_l", null) == null:
+			s = "leg_l"
+		else:
+			s = "leg_r"
 	if not Items.slot_fits(it, s):
 		return false
 	var prev = h["gear"].get(s, null)

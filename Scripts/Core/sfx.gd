@@ -1,7 +1,5 @@
 extends Node
 
-# SFX autoload — tiny 8-bit synth (port of audio.js spirit): one voice per verb.
-
 const VOICES: Dictionary = {
 	"hit": {"f0": 220, "f1": 110, "dur": 0.09, "wave": "square"},
 	"crit": {"f0": 440, "f1": 180, "dur": 0.12, "wave": "square"},
@@ -52,7 +50,9 @@ func play(voice: String = "", volume: float = 0.5, pitch: float = 1.0) -> void:
 		var val := 0.0
 		match str(spec["wave"]):
 			"square":
-				val = 1.0 if fmod(ph, 1.0) < 0.5 else -1.0
+				val = -1.0
+				if fmod(ph, 1.0) < 0.5:
+					val = 1.0
 			"saw":
 				val = fmod(ph, 1.0) * 2.0 - 1.0
 			"noise":
@@ -76,3 +76,14 @@ func play(voice: String = "", volume: float = 0.5, pitch: float = 1.0) -> void:
 	add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)
+
+func play_at(voice: String, wx: int, wy: int) -> void:
+	var h: Variant = STATE.hero()
+	if h == null:
+		play(voice)
+		return
+	var d := Rng.dist(wx, wy, int(h["pos"]["x"]), int(h["pos"]["y"]))
+	var atten := clampf(1.0 - float(d) / 14.0, 0.0, 1.0)
+	if atten <= 0.02:
+		return
+	play(voice, atten * atten)

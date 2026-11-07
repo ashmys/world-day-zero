@@ -1,7 +1,8 @@
 class_name Combat
 extends RefCounted
 
-# Port of combat.js + campaign.js — swings, shots, deaths, factions, XP, aggro.
+static var _stance_cache: Dictionary = {}
+static var _stance_state: Variant = null
 
 static func rel_key(a: String, b: String) -> String:
 	if a <= b:
@@ -13,10 +14,19 @@ static func stance(a: String, b: String) -> int:
 		return 0
 	if a == b:
 		return 1
-	return int(STATE.state["rel"].get(rel_key(a, b), 0))
+	if not is_same(_stance_state, STATE.state):
+		_stance_cache.clear()
+		_stance_state = STATE.state
+	var key := rel_key(a, b)
+	if _stance_cache.has(key):
+		return int(_stance_cache[key])
+	var v := int(STATE.state["rel"].get(key, 0))
+	_stance_cache[key] = v
+	return v
 
 static func set_stance(a: String, b: String, val: int) -> void:
 	STATE.state["rel"][rel_key(a, b)] = clampi(val, -1, 1)
+	_stance_cache.clear()
 
 static func fac_aggro(fac) -> bool:
 	if STATE.state == null or fac == null or fac == "beast":
@@ -50,6 +60,7 @@ static func fac_bonded(a: String, b: String) -> bool:
 static func init_relations() -> void:
 	STATE.state["rel"] = {}
 	STATE.state["rel_known"] = {}
+	_stance_cache.clear()
 	for fac in DATA.world["factions"].keys():
 		var starts: Dictionary = DATA.world["factions"][fac]["starts"]
 		for other in starts.keys():
@@ -91,8 +102,6 @@ static func drift_relations() -> void:
 	set_stance(a, b, nv)
 	Quests.rel_known_set(a, b)
 	LOG.log_line("Relation change: " + fac_label(a) + " and " + fac_label(b) + " are now " + stance_desc(nv) + ".", "warn")
-
-# ---- HP & death plumbing ----
 
 static func hero_cause(txt: String) -> void:
 	STATE.state["death_cause"] = txt
@@ -184,8 +193,6 @@ static func fame(amount: int) -> void:
 	var h = STATE.hero()
 	h["fame"] = int(h["fame"]) + amount + int(h.get("fame_bonus", 0))
 
-# ---- Shots ----
-
 static func shot_block_kind(wx: int, wy: int) -> String:
 	var e = WORLD.ent_any_at(wx, wy)
 	if e != null:
@@ -237,8 +244,6 @@ static func shot_absorb(block: Dictionary, dm: int, who: String) -> bool:
 		return Tilework.obj_shot_hit(int(block["x"]), int(block["y"]), dm)
 	return Tilework.tile_shot_hit(int(block["x"]), int(block["y"]), dm)
 
-# ---- Aggro helpers ----
-
 static func ent_hostile(ent) -> bool:
 	if ent == null:
 		return false
@@ -283,8 +288,6 @@ static func ent_pos(ev) -> Dictionary:
 		return {"x": int(ev["x"]), "y": int(ev["y"])}
 	return {"x": 0, "y": 0}
 
-# ---- Player attacks ----
-
 static func guard_val(h: Dictionary) -> int:
 	if h["buff"].has("def"):
 		return int(h["buff"]["def"]["v"])
@@ -293,9 +296,15 @@ static func guard_val(h: Dictionary) -> int:
 static func swing(m: Dictionary) -> void:
 	var h = STATE.hero()
 	var derived := Hero.calc_derived(h)
-	var crit_p := Hero.crit_chance_of(int(derived["crit"]), Hero.ent_dodge_rating(m)) + (12.0 if Skills.job_skill_id_of(h) == "studied" else 0.0)
+	var crit_base := Hero.crit_chance_of(int(derived["crit"]), Hero.ent_dodge_rating(m))
+	var crit_bonus := 0.0
+	if Skills.job_skill_id_of(h) == "studied":
+		crit_bonus = 12.0
+	var crit_p := crit_base + crit_bonus
 	var crit := STATE.rng.chance(crit_p / 100.0)
-	var mul := 2.0 if crit else 1.0
+	var mul := 1.0
+	if crit:
+		mul = 2.0
 	if Skills.job_skill_id_of(h) == "firstshot":
 		mul *= Ents.job_open_bonus(h)
 	var dm := maxi(1, int(round((float(derived["atk"]) + float(Ents.job_flat(h, "atk"))) * (0.85 + STATE.rng.rnd() * 0.3) * mul - (float(m["def"]) + float(Ents.job_flat(m, "def"))) * 0.4)))
@@ -318,7 +327,10 @@ static func swing(m: Dictionary) -> void:
 	var tag := "You hit"
 	if crit:
 		tag = "You crit"
-	LOG.log_line(tag + " " + str(m["name"]) + " for " + str(dm) + " (" + str(maxi(0, int(m["hp"]))) + "/" + str(m["hp_max"]) + " HP).", "good" if crit else "")
+	var cat := ""
+	if crit:
+		cat = "good"
+	LOG.log_line(tag + " " + str(m["name"]) + " for " + str(dm) + " (" + str(maxi(0, int(m["hp"]))) + "/" + str(m["hp_max"]) + " HP).", cat)
 	if int(m["hp"]) <= 0:
 		mob_die(m, "")
 	SFX.play("hit")
@@ -342,7 +354,10 @@ static func swing_npc(n: Dictionary) -> void:
 	SFX.play("hit")
 
 static func swing_skill(m: Dictionary, h: Dictionary, derived: Dictionary, mul: float, def_ignore: bool, poison: bool) -> void:
-	var dm := maxi(1, int(round(float(derived["atk"]) * (0.85 + STATE.rng.rnd() * 0.3) * mul - (0.0 if def_ignore else float(m["def"]) * 0.4))))
+	var def_term := float(m["def"]) * 0.4
+	if def_ignore:
+		def_term = 0.0
+	var dm := maxi(1, int(round(float(derived["atk"]) * (0.85 + STATE.rng.rnd() * 0.3) * mul - def_term)))
 	m["hp"] = int(m["hp"]) - dm
 	m["mark"] = 8
 	taunt_set(m, "player", int(h["id"]))
@@ -365,8 +380,6 @@ static func deal_player_damage(e, dm: int, label: String) -> void:
 			npc_die(e, "player")
 		else:
 			mob_die(e, "player")
-
-# ---- Mob/NPC attacks ----
 
 static func mob_swing(m: Dictionary) -> void:
 	var h = STATE.hero()
@@ -410,6 +423,7 @@ static func npc_hit_mob(n: Dictionary, m: Dictionary) -> void:
 	m["mark"] = 8
 	taunt_set(m, "npc", int(n["id"]))
 	Needs.aid_rel_bump(n)
+	Companion.aid_bond(n)
 	LOG.log_line(fac_label(str(n["fac"])) + " " + str(n["name"]) + " hits " + str(m["name"]) + " for " + str(dm) + " (" + str(maxi(0, int(m["hp"]))) + "/" + str(m["hp_max"]) + " HP).")
 	if int(m["hp"]) <= 0:
 		mob_die(m, str(n["name"]))
@@ -422,7 +436,10 @@ static func npc_hit_player(n: Dictionary) -> void:
 		return
 	n["player_aggressor"] = 1
 	fac_aggro_set(n["fac"])
-	var dodge_p := float(derived["dodge"]) + (10.0 if Skills.job_skill_id_of(h) == "swift" else 0.0)
+	var swift_bonus := 0.0
+	if Skills.job_skill_id_of(h) == "swift":
+		swift_bonus = 10.0
+	var dodge_p := float(derived["dodge"]) + swift_bonus
 	if STATE.rng.chance(dodge_p / 100.0):
 		LOG.log_line("You dodged the attack from " + fac_label(str(n["fac"])) + " " + str(n["name"]) + ".", "good")
 		return
@@ -486,8 +503,6 @@ static func npc_shoot_player(n: Dictionary) -> void:
 	LOG.log_line(fac_label(str(n["fac"])) + " " + str(n["name"]) + " shoots you for " + str(dm0) + " damage.", "bad")
 	hurt_hero(dm0, "", "a shot from " + fac_label(str(n["fac"])) + " " + str(n["name"]))
 
-# ---- Player ranged attack ----
-
 static func player_ranged_shot(target) -> void:
 	var h = STATE.hero()
 	var w = Hero.ranged_weapon_of(h)
@@ -535,8 +550,6 @@ static func player_ranged_shot(target) -> void:
 	Turn.end_turn()
 	SFX.play("shoot")
 
-# ---- Deaths ----
-
 static func ent_drop_inv(wx: int, wy: int, inv: Array) -> void:
 	for it in inv:
 		if it == null:
@@ -574,7 +587,9 @@ static func mob_corpse_name(m: Dictionary) -> Variant:
 	return "humanoid corpse"
 
 static func mob_die(m: Dictionary, killer: String = "") -> void:
-	var by := "player" if killer == "" else killer
+	var by := killer
+	if killer == "":
+		by = "player"
 	LOG.log_line("Died: " + str(m["name"]) + ". Killer: " + by + ".", "good")
 	Needs.fauna_witness_death(int(m["x"]), int(m["y"]), killer == "")
 	if killer == "":
@@ -622,7 +637,10 @@ static func npc_die(n: Dictionary, killer: String = "") -> void:
 		WORLD.world["npcs"].erase(n)
 		WORLD.world["ix_dirty"] = true
 		return
-	LOG.log_line("NPC died: " + fac_label(str(n["fac"])) + " " + str(n["name"]) + ". Killer: " + (killer if killer != "" else "unknown") + ".", "warn")
+	var by := killer
+	if killer == "":
+		by = "unknown"
+	LOG.log_line("NPC died: " + fac_label(str(n["fac"])) + " " + str(n["name"]) + ". Killer: " + by + ".", "warn")
 	if n.get("tn", "") != "":
 		if not STATE.state["dead_tn"].has(n["tn"]):
 			STATE.state["dead_tn"].append(n["tn"])
@@ -632,8 +650,6 @@ static func npc_die(n: Dictionary, killer: String = "") -> void:
 	WORLD.world["ground"].append({"kind": "item", "x": int(n["x"]), "y": int(n["y"]), "it": Items.gen_corpse("humanoid corpse")})
 	WORLD.world["npcs"].erase(n)
 	WORLD.world["ix_dirty"] = true
-
-# ---- Rift spawn / revive ----
 
 static func rift_spawn_tick() -> void:
 	var h = STATE.hero()

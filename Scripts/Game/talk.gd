@@ -1,16 +1,11 @@
 class_name Talk
 extends RefCounted
 
-# Port of talk.js + ui_talk essentials — NPC interaction: talk, trade, heal, quest, companion.
-
 static func interact_npc(n: Dictionary) -> void:
 	if STATE.state == null or STATE.state["phase"] != "play":
 		return
 	met_record(n)
-	var is_companion := false
-	for c in STATE.state["npcs"]["comps"]:
-		if int(c["ent_id"]) == int(n["id"]):
-			is_companion = true
+	var is_companion := Companion.is_companion(n)
 	UI.show_npc_panel(n, is_companion)
 
 static func met_record(n: Dictionary) -> void:
@@ -164,12 +159,71 @@ static func sell_to(n: Dictionary, bag_idx: int) -> void:
 	LOG.log_line("You sell " + str(unit["name"]) + " for " + str(price) + " gold.", "good")
 
 static func recruit(n: Dictionary) -> void:
-	var comps: Array = STATE.state["npcs"]["comps"]
-	if comps.size() >= 3:
-		LOG.notify("Your party is full.")
+	if Companion.recruit(n):
+		n["companion"] = 1
+
+static func talk_comp(n: Dictionary) -> void:
+	if Companion.record_of(n) == null:
+		if Companion.recruit(n):
+			n["companion"] = 1
 		return
-	if n.get("companion", 0):
+	Companion.bond_up(n)
+
+static func flirt(n: Dictionary) -> void:
+	if Companion.record_of(n) != null:
+		Companion.bond_up(n)
+
+static func love_of(n: Dictionary) -> Variant:
+	var rec: Variant = Companion.record_of(n)
+	if rec == null:
+		return null
+	if STATE.state["npcs"].get("love", null) == rec:
+		return rec
+	return null
+
+static func married() -> bool:
+	return int(STATE.state["npcs"].get("married", 0)) == 1
+
+static func propose_available(n: Dictionary) -> bool:
+	if married():
+		return false
+	var rec: Variant = love_of(n)
+	if rec == null:
+		return false
+	return int(rec.get("bond", 0)) >= Companion.BOND_MARRY
+
+static func propose(n: Dictionary) -> void:
+	if not propose_available(n):
 		return
-	n["companion"] = 1
-	comps.append({"ent_id": int(n["id"]), "name": str(n["name"]), "bond": int(n.get("bond", 0))})
-	LOG.log_line(str(n["name"]) + " joins you.", "good")
+	var rec: Variant = love_of(n)
+	STATE.state["npcs"]["married"] = 1
+	STATE.state["npcs"]["married_t"] = int(STATE.state["turn"])
+	LOG.log_line("Wedding: you and " + str(rec["name"]) + " wed beneath the open sky. The road keeps its witness.", "good")
+	LOG.log_line(str(rec["name"]) + " says: Where you go, I go. That was the deal — and now the vow.", "sys")
+	var rival: Variant = null
+	for c in STATE.state["npcs"]["comps"]:
+		if c == rec:
+			continue
+		if int(c.get("bond", 0)) >= 5:
+			rival = c
+	if rival != null:
+		STATE.state["npcs"]["rival"] = rival
+		LOG.log_line(str(rival["name"]) + " watches the vows with cold eyes. A rival is born.", "bad")
+	TownLife.spouse_housing(n)
+
+static func rival_of(n: Dictionary) -> Variant:
+	var rec: Variant = Companion.record_of(n)
+	if rec == null:
+		return null
+	if STATE.state["npcs"].get("rival", null) == rec:
+		return rec
+	return null
+
+static func rival_line(n: Dictionary) -> String:
+	if rival_of(n) != null:
+		return str(STATE.rng.pick([
+			"I taught you the road, and you wed another. Remember that, when the blades come out.",
+			"Congratulations. Truly. I am sure the two of you will be very happy.",
+			"Keep your vows. I keep score.",
+		]))
+	return ""

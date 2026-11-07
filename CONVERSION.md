@@ -72,21 +72,46 @@ Chunks are `{cx, cy, t: "CS*CS chars", seen: PackedByteArray, ...}` exactly like
   death/resolution/ending/dilemma modals, pause/settings, title + 5-mode creator.
 - Save slots (auto + numbered), encrypted optional, settings/achievements persisted.
 
+## Ported in wave 2 (2026-11-08)
+
+- Minimap + sector view (`render_sec*.js`) → `Scripts/Render/minimap.gd` (near/sector modes,
+  budgeted texture queue); toggle with N. Travel system (`travel.js`) → `Scripts/Game/travel.gd`
+  (routes, danger readout, halts, ambush events); movement/actions cancel travel.
+- Adventurer bands (`adventurer.js`) → `Scripts/Game/adventurer.gd` (schedule, dives, loot,
+  carry, leaders) ticked from `turn.gd` at JS cadence; companion follow + aid →
+  `Scripts/Game/companion.gd`; romance/rival/marriage arcs → `talk.gd` + `townlife.gd`
+  (proposal at bond 10, wedding, spouse housing, rival jealousy).
+- BGM composer (`bgm.js`) → `Scripts/Core/bgm.gd` autoload `BGM` (menu/game kinds, seeded
+  FNV per bar, 8-bit AudioStreamWAV rendering); positional falloff `SFX.play_at`; music
+  settings keys (`music_on`, `music_vol`).
+- Mods + forge + console (`mods.js`, `ui_mods.js`, `ui_forge.js`, `vfs.js`, `chat.js`) →
+  `Scripts/Game/mods.gd`, `Scripts/Core/vfs.gd`, `Scripts/UI/ui_mods.gd`, `Scripts/UI/ui_forge.gd`,
+  `Scripts/UI/console.gd` (F10; 15 dev commands; dev taint). Starter mod data at `res://mods/`.
+  Structure planning/stamping hooked into `plan.gd`/`worldgen.gd`.
+- Achievement perks + endings gallery + mode gating (`ACH`, `ui_ach.js`) → `ach.gd` rewrite +
+  `Scripts/UI/ui_ach.gd` (pause menu → Feats). Mode select honors unlocks. Camp quest stage
+  machine (explore/talk/fetch/descend tokens) → `quests.gd`; stage talk in NPC panels.
+- Thrown items/gold (`throw_at`, `throw_gold`) → `items.gd`; build targeting flow → `act.gd`;
+  inspect hold-panel → `Scripts/UI/ui_inspect.gd`; skill targeting arms → `skills.gd`;
+  tap routing + long-press inspect → `world_renderer.gd` input; overlays (build/skill/throw/
+  inspect) drawn as highlight states.
+- Performance overlay (F3 in Main) + `Tests/Profile.tscn` / `Tests/TurnMicro.tscn` harnesses
+  (frame/process/turn ms, memory, throttled runs via `--frame-delay`).
+
+## Renderer (GPU offload)
+
+- `world_renderer.gd` draws terrain + tile icons through `MultiMeshInstance2D` (one solid
+  quad batch + one batch per icon texture), rebuilt on a `WorkerThreadPool` task only when
+  the epoch changes (hero tile, turn, depth, tile edits); entities/objects/ground/overlays
+  stay immediate-mode (sparse). Uncapped frame time ≈ 0.5ms at 720p.
+
 ## Not yet ported (next steps)
 
-- Sector/LOD rough-map layer (`render_sec*.js`, rough reveal), minimap, zoom-out sector view.
-- Sector travel system (`travel.js` — chunk-by-chunk routed travel with danger readout).
-- Adventurer bands schedule (`adventurer.js`), companion follow AI, romance/rival arcs.
-- BGM composer (`bgm.js`), positional 2D SFX falloff, music settings.
-- Mods panel + structure forge (`mods.js`, `ui_forge.js`), starter mod loading.
-- Dev console/chat commands (`chat.js`), dev mode taint + Advanced settings tab.
-- Achievement perks UI panel, endings gallery, mode unlock gating.
-- Thrown items, build targeting mode, inspect hold-panel, skills targeting chips.
-- Performance overlay, throttle/memory watch (Godot side uses engine profilers instead).
 - Touch d-pad/joystick, pinch zoom (desktop-first for now).
-- Quest stage tokens (`camp_stage_tick` fetch/descend stages) — goals/ally/tribute work,
-  fetch/descend stage tokens pending.
-- Town immigration exists; child growth exists; marriage/love arc pending.
+- Sector rough-reveal generation side (`lod0` requests, `rough_reveal_area`) — minimap reads
+  proximity + `rough_known` instead.
+- JS `SHOOT_TGT` tile-shoot mode (Godot uses auto-target), `fx_say` floating text, mod-item
+  injection into item pools, adventurer rumor popups (rumors log via LOG lines).
 
 ## Conversion conventions
 

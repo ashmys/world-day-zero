@@ -1,8 +1,5 @@
 extends Node
 
-# Headless-style smoke test: boots a run, simulates turns, verifies systems.
-# Run: godot --path . res://Tests/Smoke.tscn
-
 var failures: int = 0
 
 func check(cond: bool, label: String) -> void:
@@ -84,4 +81,7 @@ func _ready() -> void:
 	check(int(h["gold"]) >= 25, "gold pickup")
 	Act.interact()
 	print("=== SMOKE DONE — failures: " + str(failures) + " ===")
-	get_tree().quit(1 if failures > 0 else 0)
+	var exit_code := 0
+	if failures > 0:
+		exit_code = 1
+	get_tree().quit(exit_code)

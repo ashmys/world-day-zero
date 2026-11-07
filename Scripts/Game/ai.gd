@@ -1,7 +1,8 @@
 class_name AI
 extends RefCounted
 
-# Port of combat.js AI half (mobs_act/npcs_act/step_toward) + world_live ticks.
+static var dbg_step_toward: int = 0
+static var dbg_chase_step: int = 0
 
 static func ent_sight_mul() -> float:
 	return clampf(float(SET.getv("ent_sight_mul")), 1.0, 3.0)
@@ -115,6 +116,7 @@ static func chase_stuck_track(ent: Dictionary, pos: Dictionary, d0: int) -> void
 		ent["chase_stuck"] = 0
 
 static func step_toward(ent: Dictionary, pos: Dictionary) -> void:
+	dbg_step_toward += 1
 	var far_step := Rng.dist(int(ent["x"]), int(ent["y"]), int(pos["x"]), int(pos["y"])) > 12
 	var cc = ent.get("chase_cc", null)
 	if cc != null and far_step == cc.get("far", false) and int(cc.get("tx", 0)) == int(pos["x"]) and int(cc.get("ty", 0)) == int(pos["y"]) and int(cc.get("left", 0)) > 0:
@@ -133,6 +135,7 @@ static func step_toward(ent: Dictionary, pos: Dictionary) -> void:
 				step_move_ent(ent, greedy)
 				chase_stuck_track(ent, pos, d0)
 				return
+		dbg_chase_step += 1
 		var stuck_step = Path.chase_step(int(ent["x"]), int(ent["y"]), int(pos["x"]), int(pos["y"]), mob_pass, 220)
 		if stuck_step != null and not chase_safe_blocked(ent, int(ent["x"]) + int(stuck_step[0]), int(ent["y"]) + int(stuck_step[1])):
 			ent["chase_cc"] = {"tx": int(pos["x"]), "ty": int(pos["y"]), "dx": int(stuck_step[0]), "dy": int(stuck_step[1]), "left": 2, "far": true}
@@ -163,8 +166,6 @@ static func wander_mob(m: Dictionary) -> void:
 		m["y"] = int(m["y"]) + dy
 		WORLD.world["ix_dirty"] = true
 		water_slow_apply(m)
-
-# ---- Grudges & foes ----
 
 static func grudge_foe(m: Dictionary) -> Variant:
 	if STATE.state == null:
@@ -198,42 +199,78 @@ static func grudge_foe(m: Dictionary) -> Variant:
 static func weak_foe(m: Dictionary) -> Variant:
 	var best: Variant = null
 	var h = STATE.hero()
-	var check := func(kind: String, ent) -> void:
-		if ent == null or not ent.has("hp") or not ent.has("hp_max"):
-			return
-		if int(ent["hp"]) <= 0 or int(ent["hp"]) >= int(float(ent["hp_max"]) * 0.35):
-			return
-		var pos := Combat.ent_pos(ent)
-		var dv := Rng.dist(int(m["x"]), int(m["y"]), int(pos["x"]), int(pos["y"]))
-		if dv > mob_sight(m):
-			return
-		if not can_see_foe(dv, int(pos["x"]), int(pos["y"])):
-			return
-		if best == null or float(ent["hp"]) / float(ent["hp_max"]) < float(best["ent"]["hp"]) / float(best["ent"]["hp_max"]):
-			best = {"kind": kind, "ent": ent, "pos": pos}
+	var sight := mob_sight(m)
+	var mfac := str(m["fac"])
+	var mx := int(m["x"])
+	var my := int(m["y"])
 	for other in WORLD.world["mobs"]:
-		if other != m and int(other["hp"]) > 0 and Combat.stance(str(m["fac"]), str(other["fac"])) < 0:
-			check.call("mob", other)
+		if other == m or int(other["hp"]) <= 0:
+			continue
+		if not other.has("hp") or not other.has("hp_max"):
+			continue
+		if int(other["hp"]) >= int(float(other["hp_max"]) * 0.35):
+			continue
+		var dx := mx - int(other["x"])
+		var dy := my - int(other["y"])
+		if absi(dx) > sight or absi(dy) > sight:
+			continue
+		if Combat.stance(mfac, str(other["fac"])) >= 0:
+			continue
+		var dv := Rng.dist(mx, my, int(other["x"]), int(other["y"]))
+		if dv > sight:
+			continue
+		if not can_see_foe(dv, int(other["x"]), int(other["y"])):
+			continue
+		if best == null or float(other["hp"]) / float(other["hp_max"]) < float(best["ent"]["hp"]) / float(best["ent"]["hp_max"]):
+			best = {"kind": "mob", "ent": other, "pos": {"x": int(other["x"]), "y": int(other["y"])}}
 	for n in WORLD.world["npcs"]:
-		if n.has("hp") and int(n["hp"]) > 0 and Combat.stance(str(m["fac"]), str(n["fac"])) < 0:
-			check.call("npc", n)
-	if Combat.stance(str(m["fac"]), "player") < 0:
-		check.call("player", h)
+		if not n.has("hp") or int(n["hp"]) <= 0:
+			continue
+		if not n.has("hp_max"):
+			continue
+		if int(n["hp"]) >= int(float(n["hp_max"]) * 0.35):
+			continue
+		var dnx := mx - int(n["x"])
+		var dny := my - int(n["y"])
+		if absi(dnx) > sight or absi(dny) > sight:
+			continue
+		if Combat.stance(mfac, str(n["fac"])) >= 0:
+			continue
+		var dn := Rng.dist(mx, my, int(n["x"]), int(n["y"]))
+		if dn > sight:
+			continue
+		if not can_see_foe(dn, int(n["x"]), int(n["y"])):
+			continue
+		if best == null or float(n["hp"]) / float(n["hp_max"]) < float(best["ent"]["hp"]) / float(best["ent"]["hp_max"]):
+			best = {"kind": "npc", "ent": n, "pos": Combat.ent_pos(n)}
+	if Combat.stance(mfac, "player") < 0:
+		if h.has("hp") and h.has("hp_max") and int(h["hp"]) > 0 and int(h["hp"]) < int(float(h["hp_max"]) * 0.35):
+			var pos := Combat.ent_pos(h)
+			var dv := Rng.dist(mx, my, int(pos["x"]), int(pos["y"]))
+			if dv <= sight and can_see_foe(dv, int(pos["x"]), int(pos["y"])):
+				best = {"kind": "player", "ent": h, "pos": pos}
 	return best
 
 static func nearest_foe(m: Dictionary) -> Variant:
 	var h = STATE.hero()
 	var best: Variant = null
 	var bd := 99999
-	if Combat.stance(str(m["fac"]), "player") < 0:
+	var mfac := str(m["fac"])
+	var mx := int(m["x"])
+	var my := int(m["y"])
+	if Combat.stance(mfac, "player") < 0:
 		best = {"kind": "player", "ent": h, "pos": h["pos"]}
-		bd = Rng.dist(int(m["x"]), int(m["y"]), int(h["pos"]["x"]), int(h["pos"]["y"]))
+		bd = Rng.dist(mx, my, int(h["pos"]["x"]), int(h["pos"]["y"]))
 	for n in WORLD.world["npcs"]:
 		if not n.get("wander", 0) or int(n["hp"]) <= 0:
 			continue
-		if Combat.stance(str(m["fac"]), str(n["fac"])) >= 0:
+		var dx := mx - int(n["x"])
+		var dy := my - int(n["y"])
+		if absi(dx) > bd or absi(dy) > bd:
 			continue
-		var d := Rng.dist(int(m["x"]), int(m["y"]), int(n["x"]), int(n["y"]))
+		if Combat.stance(mfac, str(n["fac"])) >= 0:
+			continue
+		var d := Rng.dist(mx, my, int(n["x"]), int(n["y"]))
 		if d < bd:
 			bd = d
 			best = {"kind": "npc", "ent": n, "pos": {"x": int(n["x"]), "y": int(n["y"])}}
@@ -285,49 +322,53 @@ static func guard_on_duty(n: Dictionary) -> bool:
 		return ph == "night" or ph == "dusk"
 	return ph == "day" or ph == "dawn"
 
-# ---- Mob turns ----
-
 static func mobs_act() -> void:
 	for m in WORLD.world["mobs"]:
-		if int(m["hp"]) > 0:
+		if int(m[&"hp"]) > 0:
 			Ents.job_turn_heal(m)
 	var h0 = STATE.hero()
 	for m in WORLD.world["mobs"]:
-		if int(m["hp"]) <= 0:
+		if int(m[&"hp"]) <= 0:
 			continue
-		if int(m.get("stun", 0)) > 0:
-			m["stun"] = int(m["stun"]) - 1
+		var stun_v := int(m.get(&"stun", 0))
+		if stun_v > 0:
+			m[&"stun"] = stun_v - 1
 			continue
-		if int(m.get("calm", 0)) > 0:
-			m["calm"] = int(m["calm"]) - 1
+		var calm_v := int(m.get(&"calm", 0))
+		if calm_v > 0:
+			m[&"calm"] = calm_v - 1
 			continue
-		if int(m.get("wet_slow", 0)) > 0:
-			m["wet_slow"] = int(m["wet_slow"]) - 1
+		var slow_v := int(m.get(&"wet_slow", 0))
+		if slow_v > 0:
+			m[&"wet_slow"] = slow_v - 1
 			continue
-		if int(m.get("asleep", 0)) > 0:
+		if int(m.get(&"asleep", 0)) > 0:
 			ent_sleep_tick(m)
 			continue
-		if m.get("poison_t", 0):
-			m["hp"] = int(m["hp"]) - int(m.get("poison_d", 2))
-			m["poison_t"] = int(m["poison_t"]) - 1
-			if int(m["poison_t"]) <= 0:
-				m["poison_t"] = 0
-			if int(m["hp"]) <= 0:
+		if m.get(&"poison_t", 0):
+			var php := int(m[&"hp"]) - int(m.get(&"poison_d", 2))
+			m[&"hp"] = php
+			var pt := int(m.get(&"poison_t", 0)) - 1
+			if pt <= 0:
+				pt = 0
+			m[&"poison_t"] = pt
+			if php <= 0:
 				Combat.mob_die(m, "poison")
 				continue
-		if m.get("prey", 0):
-			if int(m.get("panic", 0)) > 0:
-				m["panic"] = int(m["panic"]) - 1
+		if m.get(&"prey", 0):
+			var panic_v := int(m.get(&"panic", 0))
+			if panic_v > 0:
+				m[&"panic"] = panic_v - 1
 				Needs.fauna_flee(m)
 				continue
 			var shy = Needs.fauna_threat(m)
-			if shy != null and Rng.dist(int(m["x"]), int(m["y"]), int(shy["pos"]["x"]), int(shy["pos"]["y"])) <= 2:
+			if shy != null and Rng.dist(int(m[&"x"]), int(m[&"y"]), int(shy["pos"]["x"]), int(shy["pos"]["y"])) <= 2:
 				Needs.fauna_flee(m)
 				continue
 			if STATE.rng.chance(0.25):
 				wander_mob(m)
 			continue
-		if str(m["fac"]) == "beast" and not m.get("boss", false) and not m.get("rival_mob", false):
+		if str(m[&"fac"]) == "beast" and not m.get(&"boss", false) and not m.get(&"rival_mob", false):
 			var beast_foe = grudge_foe(m)
 			if beast_foe == null and int(m["hp"]) < int(float(m["hp_max"]) * 0.3):
 				Needs.fauna_flee(m)
@@ -428,8 +469,6 @@ static func _combat_mob_shoot_nonplayer(m: Dictionary, foe: Dictionary) -> void:
 		LOG.log_line(str(m["name"]) + " shoots " + str(t["name"]) + " for " + str(dm) + " damage.")
 		if int(t["hp"]) <= 0:
 			Combat.mob_die(t, str(m["name"]))
-
-# ---- NPC turns ----
 
 static func player_foe_near(n: Dictionary) -> Variant:
 	var h = STATE.hero()
@@ -532,6 +571,12 @@ static func npc_idle_move(n: Dictionary) -> void:
 			return
 		step_toward(n, n["move_tgt"])
 		return
+	if n.get("adv", 0):
+		Adventurer.adv_act(n)
+		return
+	if Companion.is_companion(n):
+		Companion.follow_step(n, STATE.hero())
+		return
 	if n.has("anchor"):
 		town_wander(n)
 	else:
@@ -568,7 +613,9 @@ static func npcs_act() -> void:
 				elif int(n.get("aid_cd", 0)) > 0:
 					n["aid_cd"] = int(n["aid_cd"]) - 1
 				elif not n.has("aid") or n["aid"] == null:
-					n["aid"] = 1 if STATE.rng.chance(npc_help_chance(n, pf["ent"])) else 0
+					n["aid"] = 0
+					if STATE.rng.chance(npc_help_chance(n, pf["ent"])):
+						n["aid"] = 1
 					if int(n["aid"]) == 1:
 						LOG.log_line(Combat.fac_label(str(n["fac"])) + " " + str(n["name"]) + " decides to help you.", "good")
 					else:
@@ -617,6 +664,7 @@ static func _combat_npc_shoot_mob(n: Dictionary, m: Dictionary) -> void:
 	m["mark"] = 8
 	Combat.taunt_set(m, "npc", int(n["id"]))
 	Needs.aid_rel_bump(n)
+	Companion.aid_bond(n)
 	LOG.log_line(Combat.fac_label(str(n["fac"])) + " " + str(n["name"]) + " shoots " + str(m["name"]) + " for " + str(dm) + " (" + str(maxi(0, int(m["hp"]))) + "/" + str(m["hp_max"]) + " HP).")
 	if int(m["hp"]) <= 0:
 		Combat.mob_die(m, str(n["name"]))

@@ -1,8 +1,6 @@
 class_name Towns
 extends RefCounted
 
-# Port of town.js + town_stamp.js + world_town.js (shape build, stamping, NPC slots).
-
 const TOWN_TIERS: Array = [
 	{"key": "village", "label": "Village", "mul": 0.72, "gate": 1, "guards": 5, "folks": 4, "jitter": 18},
 	{"key": "town", "label": "Town", "mul": 1.08, "gate": 2, "guards": 9, "folks": 7, "jitter": 14},
@@ -73,7 +71,10 @@ static func has_town(sx: int, sy: int) -> bool:
 					keep = false
 	if WorldGen.town_ok_cache.size() > 4096:
 		WorldGen.town_ok_cache = {}
-	WorldGen.town_ok_cache[key] = 1 if keep else 0
+	var ok_val := 0
+	if keep:
+		ok_val = 1
+	WorldGen.town_ok_cache[key] = ok_val
 	return keep
 
 static func town_pos(sx: int, sy: int) -> Dictionary:
@@ -146,8 +147,6 @@ static func town_district_rings(tier: int) -> Array:
 	if tier == 1:
 		return [0.62, 1.01]
 	return [0.3, 0.56, 0.78, 1.01]
-
-# ---- Shape build ----
 
 static func town_shape_build(sx: int, sy: int, scale: float, margin: int) -> Dictionary:
 	var rads := town_radii(sx, sy)
@@ -439,7 +438,10 @@ static func town_shape_build(sx: int, sy: int, scale: float, margin: int) -> Dic
 		if pockets.has(akey):
 			return false
 		if not apron_memo.has(akey):
-			apron_memo[akey] = 1 if apron_inside.call(dx, dy) else 0
+			var av := 0
+			if apron_inside.call(dx, dy):
+				av = 1
+			apron_memo[akey] = av
 		return apron_memo[akey] == 1
 
 	var area := 0
@@ -523,7 +525,10 @@ static func town_special_list(sx: int, sy: int) -> Array:
 	elif tier == 2:
 		out.append({"kind": "castle", "hw": 4, "hh": 4, "lo": 0.1, "hi": 0.26})
 		for sp in [["magic_tower", 0.34, 0.58], ["school", 0.5, 0.76], ["temple", 0.36, 0.62], ["library", 0.4, 0.66], ["barracks", 0.5, 0.78], ["inn", 0.52, 0.8], ["smith", 0.46, 0.74], ["shop", 0.46, 0.74], ["prison", 0.58, 0.86]]:
-			out.append({"kind": sp[0], "hw": 2 if sp[0] != "inn" else 3, "hh": 2, "lo": sp[1], "hi": sp[2]})
+			var sp_hw := 3
+			if sp[0] != "inn":
+				sp_hw = 2
+			out.append({"kind": sp[0], "hw": sp_hw, "hh": 2, "lo": sp[1], "hi": sp[2]})
 		for i in range(4):
 			out.append({"kind": "stall", "hw": 1, "hh": 0, "lo": 0.24, "hi": 0.54})
 	else:
@@ -561,7 +566,10 @@ static func town_spot_try(sh: Dictionary, out: Array, px: int, py: int, bx: int,
 static func town_place_special(sh: Dictionary, out: Array, px: int, py: int, sp: Dictionary, idx: int) -> Variant:
 	var rmax := float(sh["r_max"])
 	for att in range(30):
-		var ang: float = WorldGen.thash(sh["sx"], sh["sy"], 96, idx) * PI * 2.0 + (1.0 if att % 2 == 1 else -1.0) * 0.44 * ceil(float(att + 1) / 2.0)
+		var asgn := -1.0
+		if att % 2 == 1:
+			asgn = 1.0
+		var ang: float = WorldGen.thash(sh["sx"], sh["sy"], 96, idx) * PI * 2.0 + asgn * 0.44 * ceil(float(att + 1) / 2.0)
 		var lo := float(sp["lo"])
 		var hi := float(sp["hi"])
 		if att >= 14:
@@ -578,7 +586,9 @@ static func town_place_special(sh: Dictionary, out: Array, px: int, py: int, sp:
 	for li in range(lane.size()):
 		var cl: Dictionary = lane[(li * 7 + idx * 3) % lane.size()]
 		var offs := [3, 4, 5]
-		var side := 1 if WorldGen.thash(sh["sx"], sh["sy"], 98, idx * 31 + li) < 0.5 else -1
+		var side := -1
+		if WorldGen.thash(sh["sx"], sh["sy"], 98, idx * 31 + li) < 0.5:
+			side = 1
 		for oi in range(offs.size()):
 			for tries in [[side * offs[oi], -side * offs[oi]]]:
 				for ti in range(2):
@@ -591,7 +601,10 @@ static func town_place_special(sh: Dictionary, out: Array, px: int, py: int, sp:
 
 static func town_house_size(sx: int, sy: int, tier: int, dist: int, fill: int) -> Dictionary:
 	var hw := 2 + int(WorldGen.thash(sx, sy, 47, fill) * 2.0)
-	var hh := 2 + (int(WorldGen.thash(sx, sy, 46, fill) * 1.4) if (dist == 1 or dist == 0) else 0)
+	var hh_extra := 0
+	if dist == 1 or dist == 0:
+		hh_extra = int(WorldGen.thash(sx, sy, 46, fill) * 1.4)
+	var hh := 2 + hh_extra
 	hw = clampi(hw, 2, 3)
 	hh = clampi(hh, 2, 3)
 	return {"hw": hw, "hh": hh}
@@ -634,13 +647,18 @@ static func town_plan_houses(sh: Dictionary, out: Array, px: int, py: int) -> vo
 			break
 		var cl: Dictionary = lane[li]
 		var offs := [3, 4, 5]
-		var side := 1 if WorldGen.thash(sx, sy, 64, li) < 0.5 else -1
+		var side := -1
+		if WorldGen.thash(sx, sy, 64, li) < 0.5:
+			side = 1
 		for oi in range(offs.size()):
 			var placed := false
 			for ai in range(2):
 				if placed:
 					break
-				var off: int = side * offs[oi] * (1 if ai == 0 else -1)
+				var sgn := -1
+				if ai == 0:
+					sgn = 1
+				var off: int = side * offs[oi] * sgn
 				var bx: int = px + int(cl["x"]) + int(cl["perp"][0]) * off
 				var by: int = py + int(cl["y"]) + int(cl["perp"][1]) * off
 				var size := town_house_size(sx, sy, tier, int(sh["district"].call(int(cl["x"]), int(cl["y"]))), li * 4 + oi)
@@ -665,7 +683,10 @@ static func town_plan_houses(sh: Dictionary, out: Array, px: int, py: int) -> vo
 		for nd in range(10):
 			if spot2 != null:
 				break
-			var na: float = ang + (1.0 if nd % 2 == 1 else -1.0) * 0.31 * ceil(float(nd + 1) / 2.0)
+			var nsgn := -1.0
+			if nd % 2 == 1:
+				nsgn = 1.0
+			var na: float = ang + nsgn * 0.31 * ceil(float(nd + 1) / 2.0)
 			var nbx := px + int(round(cos(na) * lr * fr))
 			var nby := py + int(round(sin(na) * lr * fr))
 			spot2 = town_spot_try(sh, out, px, py, nbx, nby, size["hw"], size["hh"], int(sh["plaza_r"]), false)
@@ -681,27 +702,39 @@ static func town_pick_door(sh: Dictionary, hn: int, spot: Dictionary, px: int, p
 	var hh := int(spot["hh"])
 	var hcx := int(spot["x"])
 	var hcy := int(spot["y"])
+	var sx1 := -1
+	if hcx < px:
+		sx1 = 1
+	var sy1 := -1
+	if hcy < py:
+		sy1 = 1
 	var sides := []
 	if abs(hcx - px) > abs(hcy - py):
 		sides = [
-			[hcx + hw * (1 if hcx < px else -1), hcy],
-			[hcx + hw * (-1 if hcx < px else 1), hcy],
-			[hcx, hcy + hh * (1 if hcy < py else -1)],
-			[hcx, hcy + hh * (-1 if hcy < py else 1)],
+			[hcx + hw * sx1, hcy],
+			[hcx - hw * sx1, hcy],
+			[hcx, hcy + hh * sy1],
+			[hcx, hcy - hh * sy1],
 		]
 	else:
 		sides = [
-			[hcx, hcy + hh * (1 if hcy < py else -1)],
-			[hcx, hcy + hh * (-1 if hcy < py else 1)],
-			[hcx + hw * (1 if hcx < px else -1), hcy],
-			[hcx + hw * (-1 if hcx < px else 1), hcy],
+			[hcx, hcy + hh * sy1],
+			[hcx, hcy - hh * sy1],
+			[hcx + hw * sx1, hcy],
+			[hcx - hw * sx1, hcy],
 		]
 	for si in range(sides.size()):
 		var sdx: int = sides[si][0] - px
 		var sdy: int = sides[si][1] - py
 		var ok: bool = sh["roads"].has(str(sides[si][0]) + "," + str(sides[si][1]))
 		if not ok:
-			ok = sh["roads"].has(str(sides[si][0]) + "," + str(sides[si][1] + (-1 if sdy > 0 else 1))) or sh["roads"].has(str(sides[si][0] + (-1 if sdx > 0 else 1)) + "," + str(sides[si][1]))
+			var oy := 1
+			if sdy > 0:
+				oy = -1
+			var ox := 1
+			if sdx > 0:
+				ox = -1
+			ok = sh["roads"].has(str(sides[si][0]) + "," + str(sides[si][1] + oy)) or sh["roads"].has(str(sides[si][0] + ox) + "," + str(sides[si][1]))
 		if not ok and not sh["inside"].call(sdx, sdy):
 			ok = true
 		if ok:
@@ -786,9 +819,15 @@ static func town_spur_stamp(sh: Dictionary, spots: Array, px: int, py: int, hous
 					dy2 = int(pc["y"]) - int(path[pi - 1]["y"])
 				if dx2 == 0 and dy2 == 0:
 					if abs(int(pc["x"])) >= abs(int(pc["y"])):
-						dx2 = -1 if int(pc["x"]) > 0 else 1
+						if int(pc["x"]) > 0:
+							dx2 = -1
+						else:
+							dx2 = 1
 					else:
-						dy2 = -1 if int(pc["y"]) > 0 else 1
+						if int(pc["y"]) > 0:
+							dy2 = -1
+						else:
+							dy2 = 1
 				var perp := [-dy2, dx2]
 				for k2 in range(-1, 2):
 					var bx2: int = int(pc["x"]) + perp[0] * k2
@@ -809,9 +848,15 @@ static func town_spur_stamp(sh: Dictionary, spots: Array, px: int, py: int, hous
 			var dx3 := 0
 			var dy3 := 0
 			if abs(cx) >= abs(cy):
-				dx3 = -1 if cx > 0 else 1
+				if cx > 0:
+					dx3 = -1
+				else:
+					dx3 = 1
 			else:
-				dy3 = -1 if cy > 0 else 1
+				if cy > 0:
+					dy3 = -1
+				else:
+					dy3 = 1
 			var perp2 := [-dy3, dx3]
 			for k3 in range(-1, 2):
 				if not spot_hit(spots, cx + perp2[0] * k3, cy + perp2[1] * k3, px, py):
@@ -828,11 +873,13 @@ static func town_bld_door_spot(sl: Dictionary, outside: bool) -> Dictionary:
 		return {"x": int(sl["door"]["x"]), "y": int(sl["door"]["y"])}
 	var ox: int = int(sl["door"]["x"]) - bx
 	var oy: int = int(sl["door"]["y"]) - by
-	var wx := 0 if ox == 0 else ox / absi(ox)
-	var wy := 0 if oy == 0 else oy / absi(oy)
+	var wx := 0
+	if ox != 0:
+		wx = ox / absi(ox)
+	var wy := 0
+	if oy != 0:
+		wy = oy / absi(oy)
 	return {"x": int(sl["door"]["x"]) + wx, "y": int(sl["door"]["y"]) + wy}
-
-# ---- Stamping ----
 
 static func stamp_set(chunk: Dictionary, wx: int, wy: int, ch: String) -> void:
 	WORLD.set_chunk_tile(chunk, wx, wy, ch)
@@ -854,10 +901,16 @@ static func house_window_tile(sx: int, sy: int, hn: int, hw: int, hh: int, fx: i
 	var o1 := 0
 	var o2 := 0
 	if fy == -hh or fy == hh:
-		n1 = 0 if fy == -hh else 1
+		if fy == -hh:
+			n1 = 0
+		else:
+			n1 = 1
 		o1 = fx
 	if fx == -hw or fx == hw:
-		n2 = 2 if fx == -hw else 3
+		if fx == -hw:
+			n2 = 2
+		else:
+			n2 = 3
 		o2 = fy
 	if n1 >= 0 and wall_window(n1, o1, hw, door_wall, sx, sy, hn, win_p):
 		return true
@@ -887,15 +940,23 @@ static func stamp_town_house(chunk: Dictionary, sx: int, sy: int, px: int, py: i
 	var hcy := int(sl["y"])
 	var hw := int(sl["hw"])
 	var hh := int(sl["hh"])
-	var dist: int = sl["dist"] if sl.has("dist") else int(sh["district"].call(hcx - px, hcy - py))
+	var dist: int = 0
+	if sl.has("dist"):
+		dist = sl["dist"]
+	else:
+		dist = int(sh["district"].call(hcx - px, hcy - py))
 	var win_p: float = TOWN_DIST_WIN[dist]
 	var wall_ch := "H"
 	if dist == 0:
 		wall_ch = "b"
 	var door = sl.get("door", null)
-	var door_x: int = hcx if door == null else int(door["x"])
-	var door_y: int = hcy + hh if door == null else int(door["y"])
-	var door_wall: int = 1 if door == null else int(door["wall"])
+	var door_x: int = hcx
+	var door_y: int = hcy + hh
+	var door_wall: int = 1
+	if door != null:
+		door_x = int(door["x"])
+		door_y = int(door["y"])
+		door_wall = int(door["wall"])
 	for fy in range(-hh, hh + 1):
 		for fx in range(-hw, hw + 1):
 			var is_wall := fy == -hh or fy == hh or fx == -hw or fx == hw
@@ -945,7 +1006,10 @@ static func stamp_town_special(chunk: Dictionary, sx: int, sy: int, px: int, py:
 				var d2 := tx * tx + ty * ty
 				if d2 > 9:
 					continue
-				stamp_set(chunk, hcx + tx, hcy + ty, "b" if d2 > 7 else "F")
+				var tch := "F"
+				if d2 > 7:
+					tch = "b"
+				stamp_set(chunk, hcx + tx, hcy + ty, tch)
 		stamp_set(chunk, hcx, hcy, "u")
 		stamp_set(chunk, hcx, hcy + 3, "D")
 		return
@@ -1018,7 +1082,10 @@ static func stamp_town_special(chunk: Dictionary, sx: int, sy: int, px: int, py:
 			var chh := "F"
 			if is_wall:
 				chh = wall_ch
-				if house_window_tile(sx, sy, hn, hw, hh, fx, fy, int(door["wall"]) if door != null else -1, win_p):
+				var dwall := -1
+				if door != null:
+					dwall = int(door["wall"])
+				if house_window_tile(sx, sy, hn, hw, hh, fx, fy, dwall, win_p):
 					chh = "V"
 			stamp_set(chunk, hcx + fx, hcy + fy, chh)
 	if door != null:
@@ -1059,7 +1126,10 @@ static func town_stamp_extras(chunk: Dictionary, sh: Dictionary, px: int, py: in
 					continue
 				var crop := "g"
 				if j2 % 2 == 0:
-					crop = "F" if float(tmp_f["crop"]) < 0.55 else "t"
+					if float(tmp_f["crop"]) < 0.55:
+						crop = "F"
+					else:
+						crop = "t"
 				elif float(tmp_f["crop"]) < 0.55:
 					crop = "s"
 				stamp_set(chunk, wx3, wy3, crop)
@@ -1125,7 +1195,10 @@ static func stamp_town(chunk: Dictionary, sx: int, sy: int, reg: Dictionary) -> 
 				if out_n >= 2 or near_road:
 					ch = "b"
 				elif out_n == 1:
-					ch = "b" if tier >= 2 else "H"
+					if tier >= 2:
+						ch = "b"
+					else:
+						ch = "H"
 				else:
 					var d_here := int(sh["district"].call(dx, dy))
 					var d_min := d_here
@@ -1174,8 +1247,6 @@ static func stamp_town(chunk: Dictionary, sx: int, sy: int, reg: Dictionary) -> 
 		if slot["kind"] == "villager" and not WORLD.passable(int(slot["x"]), int(slot["y"])):
 			continue
 		WORLD.add_npc(town_npc_make(reg, slot))
-
-# ---- Town registration on chunk gen ----
 
 static func chunk_towns(chunk: Dictionary) -> void:
 	var s0 := WORLD.chunk_of_x(int(chunk["cx"]) * DATA.CS) - 1
@@ -1244,8 +1315,6 @@ static func npc_by_tn(tn: String) -> Variant:
 			return n
 	return null
 
-# ---- NPC slots & factories ----
-
 static func gate_spot(px: int, py: int, line: Dictionary, last_i: int, extra: int) -> Dictionary:
 	var dir: Array = line["dir"]
 	var base: Dictionary = line["cells"][last_i]
@@ -1301,10 +1370,15 @@ static func town_npc_slots(reg: Dictionary) -> Array:
 			pos = town_bld_door_spot(bld, not (role == "king" or role == "queen" or role == "maid"))
 		if pos == null:
 			pos = {"x": px + roll_off(sx, sy, idx, 5), "y": py + roll_off(sx, sy, idx, 11)}
+		var anchor_r := 0
+		if role == "king" or role == "queen":
+			anchor_r = 2
+		elif role == "maid":
+			anchor_r = 3
 		out.append({
 			"tn": str(sx) + "_" + str(sy) + "_s" + str(idx),
 			"kind": "spec", "role": role, "x": pos["x"], "y": pos["y"],
-			"anchor_r": 2 if (role == "king" or role == "queen") else (3 if role == "maid" else 0),
+			"anchor_r": anchor_r,
 		})
 	var guard_n: int = TOWN_TIERS[tier]["guards"]
 	var lines: Array = sh["road_lines"]
@@ -1415,7 +1489,9 @@ static func town_house_claim(reg: Dictionary, n: Dictionary) -> Variant:
 	for sl in houses:
 		if not taken.has(str(sl["x"]) + "," + str(sl["y"])):
 			free.append(sl)
-	var pick_from: Array = free if free.size() > 0 else houses
+	var pick_from: Array = houses
+	if free.size() > 0:
+		pick_from = free
 	var sl2 = pick_from[Rng.hash_str("hs" + str(n["id"])) % pick_from.size()]
 	claims[prefix + str(sl2["x"]) + "," + str(sl2["y"])] = {"id": n["id"], "tn": n.get("tn", "")}
 	return sl2

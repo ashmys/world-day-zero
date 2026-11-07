@@ -1,8 +1,6 @@
 class_name Items
 extends RefCounted
 
-# Port of gen.js item generation + items.js bag/gear logic + game_items.js helpers.
-
 static func item_slot(it: Dictionary) -> String:
 	if it.has("slot") and it["slot"] != null and str(it["slot"]) != "":
 		return str(it["slot"])
@@ -242,12 +240,13 @@ static func work_tool_for(ent: Dictionary, kind: String, allow_bag: bool) -> Var
 		return has_tool(ent, kind)
 	return null
 
-# ---- Generators ----
-
 static func gen_mat(name: String, n: int = 1) -> Dictionary:
+	var price := 3
+	if name == "wood":
+		price = 2
 	var it := {
 		"id": STATE.uid(), "kind": "mat", "name": name, "tier": 1, "rar": 1,
-		"n": n, "price": 2 if name == "wood" else 3,
+		"n": n, "price": price,
 	}
 	item_mass(it)
 	it["kg"] = snappedf(float(DATA.MASS_BY_NAME.get(name, 1.2)) * float(it.get("n", 1)), 0.001)
@@ -449,8 +448,6 @@ static func stock_gear_basic(kind: String, base: String, slot: String, tier: int
 	item_mass(it)
 	return it
 
-# ---- Weight & carry ----
-
 static func gear_cond_mul(it) -> float:
 	if it == null or not (it is Dictionary):
 		return 1.0
@@ -471,3 +468,116 @@ static func fmt_kg(val: float) -> String:
 	if val >= 100.0:
 		return str(int(round(val))) + " kg"
 	return "%.1f kg" % val
+
+static func throw_active() -> bool:
+	if WorldRenderer.mode_stale():
+		return false
+	return WorldRenderer.overlay_state.has("throw")
+
+static func throw_begin(idx: int) -> bool:
+	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+		return false
+	var h = STATE.hero()
+	if idx < 0 or idx >= (h["bag"] as Array).size():
+		return false
+	Walk.stop_walk()
+	WorldRenderer.overlay_state["throw"] = {"idx": idx}
+	WorldRenderer.mode_stamp()
+	LOG.notify("Pick a tile to throw the item — Esc or Cancel aborts.")
+	return true
+
+static func throw_gold_begin(amount: int) -> bool:
+	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+		return false
+	var h = STATE.hero()
+	var n: int = clampi(int(round(float(amount))), 1, int(h["gold"]))
+	if n <= 0:
+		LOG.log_line("Throw failed: not enough gold.", "warn")
+		return false
+	Walk.stop_walk()
+	WorldRenderer.overlay_state["throw"] = {"gold": n}
+	WorldRenderer.mode_stamp()
+	LOG.notify("Pick a tile to throw the gold — Esc or Cancel aborts.")
+	return true
+
+static func throw_cancel() -> void:
+	if not throw_active():
+		return
+	WorldRenderer.overlay_state.erase("throw")
+	LOG.notify("Throw cancelled.")
+
+static func throw_tap(wx: int, wy: int) -> void:
+	if not throw_active():
+		return
+	var armed: Dictionary = WorldRenderer.overlay_state["throw"]
+	WorldRenderer.overlay_state.erase("throw")
+	if armed.has("gold"):
+		var n: int = int(armed["gold"])
+		if int(STATE.hero()["gold"]) < n:
+			n = int(STATE.hero()["gold"])
+		throw_gold(n, wx, wy)
+		return
+	throw_item(int(armed["idx"]), wx, wy)
+
+static func throw_item(idx: int, wx: int, wy: int) -> bool:
+	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+		return false
+	var h = STATE.hero()
+	if idx < 0 or idx >= (h["bag"] as Array).size():
+		return false
+	var it: Dictionary = h["bag"][idx]
+	var dv := Rng.dist(wx, wy, int(h["pos"]["x"]), int(h["pos"]["y"]))
+	if dv < 1 or dv > 4:
+		LOG.log_line("Throw failed: pick a tile within 4 tiles.", "warn")
+		return false
+	if not Path.los_clear(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy):
+		LOG.log_line("Throw failed: no clear throwing line.", "warn")
+		return false
+	bag_take_one(h, it)
+	var tgt: Variant = WORLD.ent_any_at(wx, wy)
+	if tgt != null:
+		var dm := maxi(1, int(it.get("dmg", 1)))
+		tgt["hp"] = int(tgt["hp"]) - dm
+		tgt["mark"] = 8
+		Combat.taunt_set(tgt, "player", int(h["id"]))
+		if WORLD.npc_at(int(tgt["x"]), int(tgt["y"])) == tgt:
+			Combat.npc_player_aggro(tgt)
+		LOG.log_line("Item thrown: " + str(it["name"]) + " hits " + str(tgt["name"]) + " for " + str(dm) + " damage.", "good")
+		Combat.ent_slain(tgt, "player")
+	else:
+		if str(it.get("kind", "")) != "use":
+			WORLD.world["ground"].append({"kind": "item", "x": wx, "y": wy, "it": it})
+		LOG.log_line("Item thrown: " + str(it["name"]) + " lands on the ground.")
+	Turn.end_turn()
+	return true
+
+static func throw_gold(amount: int, wx: int, wy: int) -> bool:
+	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+		return false
+	var h = STATE.hero()
+	var n: int = clampi(int(round(float(amount))), 0, int(h["gold"]))
+	if n <= 0:
+		LOG.log_line("Throw failed: not enough gold.", "warn")
+		return false
+	var dv := Rng.dist(wx, wy, int(h["pos"]["x"]), int(h["pos"]["y"]))
+	if dv < 1 or dv > 4:
+		LOG.log_line("Throw failed: pick a tile within 4 tiles.", "warn")
+		return false
+	if not Path.los_clear(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy):
+		LOG.log_line("Throw failed: no clear throwing line.", "warn")
+		return false
+	h["gold"] = int(h["gold"]) - n
+	var tgt: Variant = WORLD.mob_at(wx, wy)
+	if tgt != null:
+		var dm := maxi(1, int(round(float(n) / 40.0)))
+		tgt["hp"] = int(tgt["hp"]) - dm
+		tgt["mark"] = 8
+		LOG.log_line("Gold thrown: " + str(n) + " coins hit " + str(tgt["name"]) + " for " + str(dm) + " damage.", "good")
+		if int(tgt["hp"]) <= 0:
+			Combat.mob_die(tgt, "")
+		WORLD.world["ground"].append({"kind": "gold", "x": wx, "y": wy, "n": n})
+	else:
+		WORLD.world["ground"].append({"kind": "gold", "x": wx, "y": wy, "n": n})
+		LOG.log_line("Gold thrown: " + str(n) + " coins scatter on the ground.")
+	Turn.end_turn()
+	return true

@@ -1,8 +1,6 @@
 class_name Main
 extends Node2D
 
-# Main scene: camera, input, frame loop (walk steps, sleep batches).
-
 const TILE: int = 24
 
 @onready var renderer: WorldRenderer = $WorldRenderer
@@ -12,18 +10,110 @@ var walk_path_arr: Array = []
 var walk_tgt: Variant = null
 var walk_paused: bool = false
 var walk_accum: float = 0.0
+var capture_every: int = 0
+var capture_left: int = 0
+var capture_dir: String = ""
+var capture_frame: int = 0
+var auto_run: bool = false
+var perf_layer: CanvasLayer = null
+var perf_label: Label = null
+var perf_frame_ticks: int = 0
+var perf_frame_ms: float = 0.0
+var minimap: Minimap = null
 
 func _ready() -> void:
 	STATE.node = self
 	renderer.setup()
 	camera.make_current()
+	_read_capture_args()
+	_build_perf_overlay()
+	minimap = Minimap.new()
+	var map_layer := CanvasLayer.new()
+	map_layer.layer = 1
+	map_layer.add_child(minimap)
+	add_child(map_layer)
+	Mods.load_mods()
+	var console := DevConsole.new()
+	add_child(console)
 	if STATE.state != null and STATE.state["phase"] == "play":
 		UI.enter_game()
 		_snap_camera()
 	else:
 		UI.show_title()
+	if auto_run and STATE.state == null:
+		Store.start_run({"mode": "normal", "origin": "reborn", "cls": "sword", "race": "human", "ex": {}, "seed": "shot-seed"})
+		if UI.modal_open():
+			UI.close_modal()
+		UI.enter_game()
+		_snap_camera()
+	perf_frame_ticks = Time.get_ticks_usec()
+
+func _read_capture_args() -> void:
+	for arg in OS.get_cmdline_user_args():
+		var parts := str(arg).split("=", true, 1)
+		var key := parts[0]
+		var val := ""
+		if parts.size() > 1:
+			val = parts[1]
+		if key == "--capture":
+			capture_left = maxi(1, int(val))
+			capture_every = maxi(1, capture_left)
+		elif key == "--capture-every":
+			capture_every = maxi(1, int(val))
+		elif key == "--capture-dir":
+			capture_dir = val
+		elif key == "--auto-run":
+			auto_run = true
+
+func _build_perf_overlay() -> void:
+	perf_layer = CanvasLayer.new()
+	perf_label = Label.new()
+	perf_label.add_theme_font_size_override("font_size", 13)
+	perf_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	perf_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	perf_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	perf_label.offset_left = -420.0
+	perf_label.offset_top = -26.0
+	perf_label.offset_right = -8.0
+	perf_label.offset_bottom = -6.0
+	perf_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	perf_label.visible = false
+	perf_layer.add_child(perf_label)
+	add_child(perf_layer)
+
+func _perf_overlay_update() -> void:
+	if perf_label == null or not perf_label.visible:
+		return
+	var now := Time.get_ticks_usec()
+	perf_frame_ms = float(now - perf_frame_ticks) / 1000.0
+	perf_frame_ticks = now
+	var fps := Performance.get_monitor(Performance.TIME_FPS)
+	var proc_ms := Performance.get_monitor(Performance.TIME_PROCESS)
+	var mem_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	var objs := Performance.get_monitor(Performance.OBJECT_COUNT)
+	perf_label.text = "fps %d | frame %.1fms | proc %.2fms | mem %.0fMB | objs %d" % [fps, perf_frame_ms, proc_ms, mem_mb, objs]
+
+func _capture_maybe() -> void:
+	if capture_left <= 0:
+		return
+	capture_frame += 1
+	if capture_frame % capture_every != 0:
+		return
+	var img := get_viewport().get_texture().get_image()
+	var dir := capture_dir
+	if dir == "":
+		dir = OS.get_user_data_dir() + "/shots"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir + "/shot_%04d.png" % capture_frame
+	img.save_png(path)
+	capture_left -= 1
+	print("[capture] " + path)
+	if capture_left <= 0:
+		get_tree().quit()
 
 func _process(delta: float) -> void:
+	_capture_maybe()
+	_perf_overlay_update()
 	if STATE.state == null:
 		return
 	if STATE.state.get("sleep", null) != null:
@@ -37,6 +127,9 @@ func _process(delta: float) -> void:
 		if Walk.map_active():
 			Walk.walk_step(self)
 			UI.refresh()
+	if Travel.active():
+		Travel.step_batch()
+		UI.refresh()
 
 func _follow_camera(delta: float) -> void:
 	var h = STATE.hero()
@@ -51,7 +144,6 @@ func _snap_camera() -> void:
 		return
 	camera.position = Vector2(float(int(h["pos"]["x"]) * TILE + TILE / 2), float(int(h["pos"]["y"]) * TILE + TILE / 2))
 
-# ---- Walk state (used by Walk class) ----
 
 func walk_set(path: Array, tgt) -> void:
 	walk_path_arr = path
@@ -75,10 +167,12 @@ func walk_path_get() -> Array:
 func walk_target() -> Variant:
 	return walk_tgt
 
-# ---- Action dispatcher (UI buttons) ----
 
 static func act(kind: String) -> void:
 	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+		return
+	if Travel.cancel_if_active("Travel cancelled."):
+		UI.refresh()
 		return
 	var h = STATE.hero()
 	match kind:
@@ -131,14 +225,7 @@ static func _swap_action() -> void:
 	LOG.log_line("Swap failed: no friendly or calm creature next to you.")
 
 static func _build_action() -> void:
-	var h = STATE.hero()
-	var px := int(h["pos"]["x"])
-	var py := int(h["pos"]["y"])
-	if WORLD.tile_at(px, py) in ["g", "s", "t", "R"]:
-		if Tilework.build_place("campfire", px, py):
-			Turn.end_turn()
-			return
-	LOG.notify("Build: stand on clear ground and have wood (campfire = 2 wood).")
+	Act.build_begin("campfire")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if STATE.state == null:
@@ -160,6 +247,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := (event as InputEventKey).keycode
+		if key == KEY_F3:
+			perf_label.visible = not perf_label.visible
+			return
+		if key == KEY_N:
+			if minimap != null:
+				minimap.toggle_mode()
+			return
 		if STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
 			if key == KEY_ESCAPE and UI.modal_open():
 				UI.close_modal()
@@ -170,6 +264,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var h = STATE.hero()
 		var moved := false
+		if key in [KEY_W, KEY_UP, KEY_S, KEY_DOWN, KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT, KEY_Q, KEY_E, KEY_Z, KEY_C]:
+			if Travel.cancel_if_active("Travel cancelled."):
+				UI.refresh()
+				return
 		match key:
 			KEY_W, KEY_UP:
 				moved = Act.move_player(0, -1)

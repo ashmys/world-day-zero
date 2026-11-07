@@ -24,6 +24,7 @@ Ach="*res://Scripts/Core/ach.gd"
 STATE="*res://Scripts/Core/state.gd"
 WORLD="*res://Scripts/Core/world_store.gd"
 SFX="*res://Scripts/Core/sfx.gd"
+BGM="*res://Scripts/Core/bgm.gd"
 UI="*res://Scripts/UI/ui.gd"
 MCPRuntimeServer="*res://addons/godot_mcp_toolkit/runtime/mcp_runtime_server.gd"
 

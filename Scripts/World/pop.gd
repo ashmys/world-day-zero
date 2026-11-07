@@ -1,8 +1,6 @@
 class_name Pop
 extends RefCounted
 
-# Port of world_live.js chunk_pop + gen_fauna.js — entity & plant population of a fresh chunk.
-
 static func local_towns(chunk: Dictionary) -> Array:
 	var out := []
 	var s0 := WORLD.chunk_of_x(int(chunk["cx"]) * DATA.CS) - 1
@@ -81,8 +79,6 @@ static func chunk_pop(chunk: Dictionary) -> void:
 				if rng.chance(plant_p):
 					WORLD.world["ground"].append({"kind": "plant", "x": wx, "y": wy, "it": Items.gen_food_item(ch)})
 	animal_pop(int(chunk["cx"]), int(chunk["cy"]), ["g", "f", "h", "n"])
-
-# ---- Fauna ----
 
 static func fauna_for_tile(ch: String) -> Array:
 	var biome_name: String = DATA.FAUNA_TILE_BIOMES.get(ch, "")

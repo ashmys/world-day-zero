@@ -1,9 +1,6 @@
 class_name Ents
 extends RefCounted
 
-# Port of gen.js entity generation (gen_mob/gen_npc/gen_npc_wander/ent_job_init)
-# plus gen_stock.js merchant stock filling.
-
 const STOCK_RESTOCK: Dictionary = {1: 180, 2: 420, 3: 900, 4: 1800}
 const JOB_STOCKS: Dictionary = {
 	"farmer": [["use", "ration", 2, 1], ["use", "water flask", 2, 1], ["use", "berry pouch", 3, 1]],
@@ -25,18 +22,27 @@ const TOWN_WAGE_CAP: int = 400
 
 static func gen_mob(danger: int, boss: bool, name_override: String = "") -> Dictionary:
 	danger = clampi(int(round(float(danger))), 1, 20)
-	var dial := STATE.eff_mob() if STATE.state != null else 1.0
-	var flav := STATE.flavor_key() if STATE.state != null else "fan"
+	var dial := 1.0
+	if STATE.state != null:
+		dial = STATE.eff_mob()
+	var flav := "fan"
+	if STATE.state != null:
+		flav = STATE.flavor_key()
 	var name := name_override
 	if name == "":
 		name = STATE.rng.pick(DATA.mobs["species"][flav])
 	var bp = DATA.bp_get("mob", name)
 	if bp == null:
-		var ranged_new: int = 3 if DATA.mobs["ranged"].has(name) else 0
+		var ranged_new: int = 0
+		if DATA.mobs["ranged"].has(name):
+			ranged_new = 3
+		var loot_ammo := 0
+		if ranged_new > 0:
+			loot_ammo = 1
 		DATA.bp_def("mob", name, {
 			"icon": DATA.mob_icon_for(name), "fac": DATA.mob_fac_for(name), "ranged": ranged_new,
 			"comps": {"sight": 6, "stun": 0, "calm": 0, "mark": 0, "inv": []},
-			"loot": {"food": 0.4, "ammo": 1 if ranged_new > 0 else 0, "trinket": 0.22},
+			"loot": {"food": 0.4, "ammo": loot_ammo, "trinket": 0.22},
 		})
 		bp = DATA.bp_get("mob", name)
 	var sc := DATA.mob_scale(danger, boss, dial)
@@ -56,14 +62,20 @@ static func gen_mob(danger: int, boss: bool, name_override: String = "") -> Dict
 	var gold: int = STATE.rng.roll(2, 6) + int(float(danger) * 3.0 * float(sc["gold_mul"]))
 	var range_v: int = int(bp.get("ranged", 0))
 	var ranged: bool = range_v > 0
+	var sex := "male"
+	if STATE.rng.chance(0.5):
+		sex = "female"
+	var ammo_start := 0
+	if ranged:
+		ammo_start = STATE.rng.roll(6, 14)
 	var m: Dictionary = DATA.bp_spawn("mob", bp["id"], {
 		"id": STATE.uid(), "x": 0, "y": 0,
 		"name": title_prefix + name + personal,
 		"fac": bp["fac"],
-		"sex": "female" if STATE.rng.chance(0.5) else "male",
+		"sex": sex,
 		"hp": hp, "hp_max": hp, "atk": atk, "def": int(sc["def"]), "xp": int(sc["xp"]),
 		"gold": gold, "danger": danger, "range": range_v,
-		"ammo": STATE.rng.roll(6, 14) if ranged else 0,
+		"ammo": ammo_start,
 		"boss": boss, "icon": bp["icon"],
 		"age": 2 + Rng.hash_str("am" + str(STATE.uid())) % 38,
 		"lifespan": 70 + Rng.hash_str("lf" + str(STATE.uid())) % 31,
@@ -95,13 +107,19 @@ static func gen_mob(danger: int, boss: bool, name_override: String = "") -> Dict
 	return m
 
 static func gen_npc(role: String, wx: int, wy: int) -> Dictionary:
-	var act := int(STATE.state["act"]) if STATE.state != null else 1
+	var act := 1
+	if STATE.state != null:
+		act = int(STATE.state["act"])
 	var bp = DATA.bp_get("npc", role)
 	if bp == null:
 		bp = DATA.bp_get("npc", "villager")
+	var ent_name := STATE.gen_name()
+	var sex := "male"
+	if STATE.rng.chance(0.5):
+		sex = "female"
 	var n: Dictionary = DATA.bp_spawn("npc", bp["id"], {
 		"id": STATE.uid(), "role": role, "fac": "town", "x": wx, "y": wy,
-		"name": STATE.gen_name(), "sex": "female" if STATE.rng.chance(0.5) else "male",
+		"name": ent_name, "sex": sex,
 		"act": act,
 		"age": 18 + Rng.hash_str("an" + str(STATE.uid())) % 50,
 		"lifespan": 70 + Rng.hash_str("lf" + str(STATE.uid())) % 31,
@@ -152,12 +170,19 @@ static func gen_npc_wander(role: String, wx: int, wy: int) -> Dictionary:
 	if bp == null:
 		bp = DATA.bp_get("npc", "traveler")
 	var st: Dictionary = bp["stats"]
+	var ent_name := STATE.gen_name()
+	var sex := "male"
+	if STATE.rng.chance(0.5):
+		sex = "female"
+	var ammo_start := 0
+	if int(st["ammo"]) > 0:
+		ammo_start = STATE.rng.roll(int(st["ammo"]), int(st["ammo"]) + 5)
 	var n: Dictionary = DATA.bp_spawn("npc", bp["id"], {
 		"id": STATE.uid(), "role": role, "fac": bp["fac"], "wander": 1, "x": wx, "y": wy,
-		"name": STATE.gen_name(), "sex": "female" if STATE.rng.chance(0.5) else "male",
+		"name": ent_name, "sex": sex,
 		"hp": int(round(float(st["hp"]) * s)), "atk": int(round(float(st["atk"]) * s)),
 		"def": int(st["def"]), "sight": int(st["sight"]), "range": int(st["range"]),
-		"ammo": STATE.rng.roll(int(st["ammo"]), int(st["ammo"]) + 5) if int(st["ammo"]) > 0 else 0,
+		"ammo": ammo_start,
 	})
 	if bp.has("ranged_chance") and STATE.rng.chance(float(bp["ranged_chance"])):
 		n["range"] = 3
@@ -191,8 +216,6 @@ static func npc_stat_fill(n: Dictionary, bp) -> void:
 	if not n.has("sight"):
 		n["sight"] = int(st.get("sight", 5))
 	n["hp_max"] = n["hp"]
-
-# ---- Jobs & skills ----
 
 static func ent_job_init(ent: Dictionary) -> String:
 	if ent.has("job") and str(ent["job"]) != "":
@@ -318,8 +341,6 @@ static func ent_skill_roll(ent: Dictionary) -> void:
 		if ent.has("def"):
 			ent["def"] = int(ent["def"]) + 1
 
-# ---- Merchant stock ----
-
 static func npc_gold_boost(n: Dictionary) -> void:
 	if n.get("gold_boosted", 0):
 		return
@@ -356,7 +377,10 @@ static func stock_has_slot(stock: Array, slot: String) -> bool:
 static func smith_stock_guarantee(n: Dictionary) -> void:
 	if not n.has("stock"):
 		n["stock"] = []
-	var tier := clampi(int(STATE.state["act"]) if STATE.state != null else 1, 1, 3)
+	var act_v := 1
+	if STATE.state != null:
+		act_v = int(STATE.state["act"])
+	var tier := clampi(act_v, 1, 3)
 	var add := []
 	for base in DATA.items["base"]["weapon"]:
 		if stock_has_base(n["stock"], base):

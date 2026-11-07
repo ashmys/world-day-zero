@@ -1,7 +1,61 @@
 class_name TownLife
 extends RefCounted
 
-# Port of world_town.js town growth — arrivals, births, owned chests.
+const LOVE_TICK_CHANCE: float = 0.5
+
+static func spouse_housing(n: Dictionary) -> void:
+	if n.get("wed_bed", "") != "":
+		return
+	var love: Variant = STATE.state["npcs"].get("love", null)
+	if love == null:
+		return
+	var h = STATE.hero()
+	var reg: Variant = null
+	var bd := 99999
+	for t in WORLD.world["towns"]:
+		var d := Rng.dist(int(t["x"]), int(t["y"]), int(h["pos"]["x"]), int(h["pos"]["y"]))
+		if d < bd:
+			bd = d
+			reg = t
+	if reg == null:
+		LOG.log_line("You and " + str(love["name"]) + " have no town to wed-settle in — the road is your house for now.", "sys")
+		return
+	var free_beds := town_free_beds(reg)
+	if free_beds.is_empty():
+		LOG.log_line("No free bed in " + str(reg["name"]) + " — you and " + str(love["name"]) + " keep house on the road for now.", "sys")
+		return
+	var bed: Dictionary = free_beds[0]
+	STATE.state["bed_claims"][bed["key"]] = int(n["id"])
+	n["wed_bed"] = str(bed["key"])
+	n["anchor"] = {"x": int(bed["x"]), "y": int(bed["y"])}
+	n["anchor_r"] = 3
+	n["move_tgt"] = {"x": int(bed["x"]), "y": int(bed["y"])}
+	n["wed_town"] = str(reg["name"])
+	town_chest_place(n)
+	LOG.log_line("You and " + str(love["name"]) + " settle into a home in " + str(reg["name"]) + " — the townfolk call it the hero's house.", "good")
+
+static func marriage_love_tick() -> void:
+	var npcs: Dictionary = STATE.state["npcs"]
+	if int(npcs.get("married", 0)) != 1:
+		return
+	var love: Variant = npcs.get("love", null)
+	if love == null:
+		return
+	var spouse: Variant = Companion.ent_of(love)
+	if spouse == null:
+		return
+	if spouse.has("hp") and int(spouse["hp"]) <= 0:
+		return
+	if int(love.get("bond", 0)) < Companion.BOND_CAP and STATE.rng.chance(LOVE_TICK_CHANCE):
+		love["bond"] = int(love.get("bond", 0)) + 1
+	if int(love.get("bond", 0)) >= Companion.BOND_CAP and WORLD.vis_has(int(spouse["x"]), int(spouse["y"])):
+		LOG.log_line(str(love["name"]) + " sits beside you at the fire — a quiet, settled happiness.", "sys")
+	var wed_t := int(npcs.get("married_t", 0))
+	var wed_len := int(STATE.state["turn"]) - wed_t
+	if wed_len > 0 and wed_len % 1440 == 0:
+		LOG.log_line("You and " + str(love["name"]) + " have been wed " + str(int(wed_len / 1440)) + " day(s) now.", "sys")
+	if str(spouse.get("wed_bed", "")) == "":
+		spouse_housing(spouse)
 
 static func town_food_count(reg: Dictionary) -> int:
 	var count := 0
@@ -102,8 +156,14 @@ static func town_birth_tick(reg: Dictionary) -> void:
 	for count in range(12):
 		if spot != null:
 			break
-		var px: int = (anchor["x"] if anchor != null else int(reg["x"])) + STATE.rng.roll(-2, 2)
-		var py: int = (anchor["y"] if anchor != null else int(reg["y"])) + STATE.rng.roll(-2, 2)
+		var ax: int = int(reg["x"])
+		if anchor != null:
+			ax = int(anchor["x"])
+		var px: int = ax + STATE.rng.roll(-2, 2)
+		var ay: int = int(reg["y"])
+		if anchor != null:
+			ay = int(anchor["y"])
+		var py: int = ay + STATE.rng.roll(-2, 2)
 		if not WORLD.passable(px, py) or WORLD.mob_at(px, py) != null or WORLD.npc_at(px, py) != null:
 			continue
 		spot = {"x": px, "y": py}
@@ -114,7 +174,9 @@ static func town_birth_tick(reg: Dictionary) -> void:
 	child["age"] = 4 + Rng.hash_str("cb" + str(child["id"])) % 9
 	child["fac"] = "town"
 	child["tn"] = prefix + "b" + str(STATE.state["turn"])
-	child["anchor"] = anchor if anchor != null else spot
+	child["anchor"] = spot
+	if anchor != null:
+		child["anchor"] = anchor
 	child["anchor_r"] = 5
 	WORLD.add_npc(child)
 	if WORLD.vis_has(int(spot["x"]), int(spot["y"])):
@@ -137,8 +199,12 @@ static func town_chest_spot(n: Dictionary) -> Variant:
 				in_spots.append({"x": hx, "y": hy})
 		if not in_spots.is_empty():
 			return in_spots[Rng.hash_str("tc" + str(n["id"])) % in_spots.size()]
-	var ox: int = int(n["anchor"]["x"]) if n.has("anchor") and n["anchor"] != null else int(n["x"])
-	var oy: int = int(n["anchor"]["y"]) if n.has("anchor") and n["anchor"] != null else int(n["y"])
+	var ox: int = int(n["x"])
+	if n.has("anchor") and n["anchor"] != null:
+		ox = int(n["anchor"]["x"])
+	var oy: int = int(n["y"])
+	if n.has("anchor") and n["anchor"] != null:
+		oy = int(n["anchor"]["y"])
 	var spots := []
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):

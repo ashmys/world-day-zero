@@ -1,7 +1,5 @@
 extends CanvasLayer
 
-# UI autoload — HUD, log strip, action bar, panel sheet, modals, title & creation flow.
-
 var root: Control
 var hud_box: VBoxContainer
 var bars: Dictionary = {}
@@ -33,8 +31,6 @@ func _ready() -> void:
 	LOG.line_added.connect(func(_t, _c): _refresh_log())
 	_refresh_log()
 	refresh()
-
-# ---- Style helpers ----
 
 func _panel_style(bg: Color = Color(0.08, 0.08, 0.1, 0.92)) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -83,8 +79,6 @@ func _make_bar(label: String, col: Color) -> ProgressBar:
 	bars[label] = bar
 	hud_box.add_child(box)
 	return bar
-
-# ---- HUD build ----
 
 func _build_hud() -> void:
 	hud_box = VBoxContainer.new()
@@ -163,8 +157,6 @@ func _rebuild_act_bar() -> void:
 		open_sheet("equip")))
 	act_bar.add_child(_btn("Menu [Esc]", func():
 		show_pause()))
-
-# ---- Sheet (tabbed panel) ----
 
 func _build_sheet() -> void:
 	sheet = PanelContainer.new()
@@ -272,7 +264,13 @@ func _tab_equip(v: VBoxContainer, hero: Dictionary) -> void:
 	_row(v, "GEAR", Color(1.0, 0.9, 0.6))
 	for slot in DATA.GEAR_SLOTS:
 		var it = hero["gear"].get(slot, null)
-		var txt := Items.slot_label(slot) + ": " + (str(it["name"]) + " (atk " + str(it.get("atk", 0)) + " def " + str(it.get("def", 0)) + (", cond " + str(int(it["cond"])) + "%" if it.has("cond") else "") + ")" if it != null else "—")
+		var item_desc := "—"
+		if it != null:
+			item_desc = str(it["name"]) + " (atk " + str(it.get("atk", 0)) + " def " + str(it.get("def", 0))
+			if it.has("cond"):
+				item_desc += ", cond " + str(int(it["cond"])) + "%"
+			item_desc += ")"
+		var txt := Items.slot_label(slot) + ": " + item_desc
 		var row := HBoxContainer.new()
 		v.add_child(row)
 		var l := _label(txt, 13)
@@ -286,7 +284,10 @@ func _tab_equip(v: VBoxContainer, hero: Dictionary) -> void:
 	for it in hero["bag"]:
 		var bag_idx := idx
 		var n: int = int(it.get("n", 1))
-		var txt := str(it["name"]) + (" x" + str(n) if n > 1 else "") + " (" + Items.fmt_kg(float(it.get("kg", 0))) + ")"
+		var count_suffix := ""
+		if n > 1:
+			count_suffix = " x" + str(n)
+		var txt := str(it["name"]) + count_suffix + " (" + Items.fmt_kg(float(it.get("kg", 0))) + ")"
 		var row := HBoxContainer.new()
 		v.add_child(row)
 		var l := _label(txt, 12)
@@ -301,6 +302,11 @@ func _tab_equip(v: VBoxContainer, hero: Dictionary) -> void:
 			row.add_child(_btn("Use", func():
 				Act.use_item(bag_idx)
 				_render_tab()))
+		if kind != "ammo":
+			row.add_child(_btn("Throw", func():
+				Items.throw_begin(bag_idx)
+				close_sheet()
+				LOG.notify("Throw armed — click a tile within 4.")))
 		row.add_child(_btn("Drop", func():
 			var g = WORLD.ground_at(int(hero["pos"]["x"]), int(hero["pos"]["y"]))
 			Items.bag_take_one(hero, it)
@@ -320,7 +326,7 @@ func _tab_skills(v: VBoxContainer, hero: Dictionary) -> void:
 		var row := HBoxContainer.new()
 		v.add_child(row)
 		row.add_child(_btn("Use", func():
-			Skills.use_skill(str(sid), _skill_target(str(sid)))))
+			Skills.use_skill(str(sid), null)))
 	_row(v, "LEARN TREE", Color(1.0, 0.9, 0.6))
 	for cat in DATA.tree["tree"]["cats"]:
 		_row(v, str(cat["name"]), Color(0.7, 0.85, 0.7))
@@ -349,6 +355,10 @@ func _skill_target(sid: String) -> Dictionary:
 
 func _tab_quests(v: VBoxContainer, hero: Dictionary) -> void:
 	_row(v, "MAIN GOAL — Act " + str(STATE.state["act"]) + "/" + str(STATE.state["size"]), Color(1.0, 0.9, 0.6))
+	var stage: Variant = Quests.camp_stage_cur()
+	if stage != null:
+		_row(v, "STAGE: " + Quests.camp_stage_title(stage), Color(0.9, 0.85, 0.6))
+		_row(v, Quests.camp_stage_text(stage), Color(0.75, 0.8, 0.65))
 	_row(v, Quests.goal_text())
 	var site = Quests.site_for()
 	if site != null:
@@ -370,14 +380,25 @@ func _tab_folks(v: VBoxContainer, hero: Dictionary) -> void:
 	for fac in DATA.world["factions"].keys():
 		var s := Combat.stance("player", str(fac))
 		var known: bool = STATE.state["rel_known"].has(Combat.rel_key("player", str(fac)))
-		var col := Color(0.85, 0.5, 0.4) if s < 0 else (Color(0.5, 0.85, 0.5) if s > 0 else Color(0.85, 0.8, 0.55))
-		_row(v, str(DATA.world["fac_names"][fac]) + (": " + Combat.stance_desc(s) if known else ": unknown"), col)
+		var col := Color(0.85, 0.8, 0.55)
+		if s < 0:
+			col = Color(0.85, 0.5, 0.4)
+		elif s > 0:
+			col = Color(0.5, 0.85, 0.5)
+		var stance_txt := ": unknown"
+		if known:
+			stance_txt = ": " + Combat.stance_desc(s)
+		_row(v, str(DATA.world["fac_names"][fac]) + stance_txt, col)
 		_row(v, str(DATA.world["fac_desc"][fac]), Color(0.62, 0.62, 0.58))
 	_row(v, "COMPANIONS", Color(1.0, 0.9, 0.6))
 	if (STATE.state["npcs"]["comps"] as Array).is_empty():
 		_row(v, "No companions yet — win the trust of a companion NPC in towns.", Color(0.6, 0.6, 0.55))
 	for c in STATE.state["npcs"]["comps"]:
-		_row(v, str(c["name"]) + " (bond " + str(c["bond"]) + ")")
+		_row(v, str(c["name"]) + " (bond " + str(c["bond"]) + "/10)")
+	if int(STATE.state["npcs"].get("married", 0)) == 1:
+		_row(v, "Married: " + str(STATE.state["npcs"].get("love", "")), Color(0.9, 0.75, 0.8))
+	if STATE.state["npcs"].get("rival", null) != null:
+		_row(v, "Rival: " + str(STATE.state["npcs"]["rival"]), Color(0.85, 0.6, 0.55))
 
 func _tab_others(v: VBoxContainer, hero: Dictionary) -> void:
 	_row(v, "HISTORY", Color(1.0, 0.9, 0.6))
@@ -386,8 +407,6 @@ func _tab_others(v: VBoxContainer, hero: Dictionary) -> void:
 		if int(l.get("n", 1)) > 1:
 			n += " (x" + str(l["n"]) + ")"
 		_row(v, n, Color(0.75, 0.75, 0.7))
-
-# ---- Log & HUD refresh ----
 
 func _refresh_log() -> void:
 	if log_label == null:
@@ -447,8 +466,6 @@ func _process(delta: float) -> void:
 func _refresh_toasts() -> void:
 	pass
 
-# ---- Modals ----
-
 func _modal_base(title: String) -> Dictionary:
 	var mask := ColorRect.new()
 	mask.color = Color(0, 0, 0, 0.6)
@@ -501,7 +518,10 @@ func show_death() -> void:
 		STATE.state["dying"] = 0
 		STATE.state["phase"] = "menu"
 		show_title()])
-	_show_simple("YOU DIED", ["Cause: " + cause, "Day " + str(STATE.state["day"]) + ", turn " + str(STATE.state["turn"]) + "."] if not permadeath else ["Permadeath — this life is over.", "Cause: " + cause], buttons)
+	var lines: Array = ["Permadeath — this life is over.", "Cause: " + cause]
+	if not permadeath:
+		lines = ["Cause: " + cause, "Day " + str(STATE.state["day"]) + ", turn " + str(STATE.state["turn"]) + "."]
+	_show_simple("YOU DIED", lines, buttons)
 
 func show_resolution() -> void:
 	var m := _modal_base("THE THREAT FALLS")
@@ -539,6 +559,12 @@ func show_pause() -> void:
 		return
 	var m := _modal_base("Paused")
 	m["v"].add_child(_btn("Resume", func(): close_modal()))
+	m["v"].add_child(_btn("Mods", func():
+		close_modal()
+		UiMods.open_panel()))
+	m["v"].add_child(_btn("Feats", func():
+		close_modal()
+		UiAch.open_panel()))
 	m["v"].add_child(_btn("Save now", func():
 		Store.auto_save()
 		LOG.notify("Saved to auto slot.")))
@@ -573,20 +599,22 @@ func show_settings() -> void:
 			SET.setv(key[0], int(v))
 			lbl.text = str(key[1]) + ": " + str(int(v)))
 		row.add_child(s)
-	var auto := _btn("Auto-eat: " + ("ON" if bool(SET.getv("auto_eat")) else "OFF"), func():
+	var auto_label := "OFF"
+	if bool(SET.getv("auto_eat")):
+		auto_label = "ON"
+	var auto := _btn("Auto-eat: " + auto_label, func():
 		SET.setv("auto_eat", not bool(SET.getv("auto_eat")))
 		close_modal()
 		show_settings())
 	m["v"].add_child(auto)
 	m["v"].add_child(_btn("Close", func(): close_modal()))
 
-# ---- NPC panel ----
-
 func show_npc_panel(n: Dictionary, is_companion: bool) -> void:
 	if modal_open():
 		close_modal()
 	var m := _modal_base(str(n["name"]) + " — " + str(DATA.world["fac_names"].get(str(n["fac"]), str(n["fac"]))))
 	Talk.met_record(n)
+	Quests.campaign_stage_talk(n)
 	_row(m["v"], Talk.talk_line(n), Color(0.85, 0.9, 0.8))
 	_row(m["v"], "Mood " + str(int(n.get("mood", 50))) + " · HP " + str(n.get("hp", "?")) + "/" + str(n.get("hp_max", "?")), Color(0.6, 0.6, 0.55))
 	m["v"].add_child(_btn("Talk more", func():
@@ -609,6 +637,24 @@ func show_npc_panel(n: Dictionary, is_companion: bool) -> void:
 			Talk.recruit(n)
 			close_modal()
 			refresh()))
+	if is_companion:
+		m["v"].add_child(_btn("Fight beside me", func():
+			Talk.talk_comp(n)
+			close_modal()
+			refresh()))
+	if Talk.love_of(n) != null:
+		m["v"].add_child(_btn("Flirt", func():
+			Talk.flirt(n)
+			close_modal()
+			refresh()))
+	if Talk.propose_available(n):
+		m["v"].add_child(_btn("Propose", func():
+			Talk.propose(n)
+			close_modal()
+			refresh()))
+	if Talk.rival_of(n) != null:
+		m["v"].add_child(_btn("Rival", func():
+			_row(m["v"], Talk.rival_line(n), Color(0.85, 0.6, 0.55))))
 	var q = Quests.quest_offer_for(n)
 	if q != null:
 		_row(m["v"], str(q), Color(0.9, 0.85, 0.6))
@@ -628,7 +674,13 @@ func show_trade(n: Dictionary) -> void:
 		var sold: bool = it.get("sold_t", 0) != 0
 		var row := HBoxContainer.new()
 		m["v"].add_child(row)
-		var l := _label(str(it["name"]) + (" x" + str(it.get("n", 1)) if int(it.get("n", 1)) > 1 else "") + " — " + str(price) + "g" + (" (sold out)" if sold else ""), 12)
+		var count_suffix := ""
+		if int(it.get("n", 1)) > 1:
+			count_suffix = " x" + str(it.get("n", 1))
+		var sold_suffix := ""
+		if sold:
+			sold_suffix = " (sold out)"
+		var l := _label(str(it["name"]) + count_suffix + " — " + str(price) + "g" + sold_suffix, 12)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		if not sold:
@@ -657,13 +709,12 @@ func show_trade(n: Dictionary) -> void:
 		close_modal()
 		refresh()))
 
-# ---- Title & character creation ----
-
 func show_title() -> void:
 	if STATE.state != null and STATE.state["phase"] == "play":
 		STATE.state["phase"] = "menu"
 	if modal_open():
 		close_modal()
+	BGM.set_kind("menu")
 	var m := _modal_base("WORLD DAY ZERO")
 	_row(m["v"], "You die on Earth and wake up somewhere else. Nobody explains the rules.", Color(0.8, 0.8, 0.75))
 	m["v"].add_child(_btn("New Run", func():
@@ -710,7 +761,11 @@ func show_mode_select() -> void:
 	]
 	for mode in modes:
 		var mid: String = mode[0]
-		m["v"].add_child(_btn(str(mode[1]), func(): _pick_mode(mid)))
+		var lock: Variant = Ach.mode_locked(mid)
+		if lock == null:
+			m["v"].add_child(_btn(str(mode[1]), func(): _pick_mode(mid)))
+		else:
+			m["v"].add_child(_label(str(mode[1]) + " — locked: " + Ach.mode_lock_txt(mid), 12, Color(0.6, 0.6, 0.55)))
 	var seed_row := HBoxContainer.new()
 	m["v"].add_child(seed_row)
 	seed_row.add_child(_label("Seed (optional): ", 12))
@@ -784,4 +839,5 @@ func enter_game() -> void:
 	refresh()
 	_rebuild_act_bar()
 	WORLD.fov()
+	BGM.set_kind("game")
 	refresh()

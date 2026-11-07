@@ -1,8 +1,6 @@
 class_name Needs
 extends RefCounted
 
-# Port of needs.js + fauna.js — hunger/thirst, regen, aging, illness, animal behavior.
-
 const NEED_RATE_FEED: float = 0.04
 const NEED_RATE_HYDR: float = 0.08
 const NEED_EAT_AT: int = 55
@@ -86,7 +84,10 @@ static func needs_warn(h: Dictionary, key: String, lines: Dictionary) -> void:
 	if m != wm:
 		h["warn_" + key] = m
 		if lines.has(m):
-			LOG.log_line(str(lines[m]), "bad" if m <= 25 else "warn")
+			var cat := "warn"
+			if m <= 25:
+				cat = "bad"
+			LOG.log_line(str(lines[m]), cat)
 	if v >= 55.0 and wm != 100:
 		h["warn_" + key] = 100
 
@@ -100,13 +101,16 @@ static func auto_eat_drink() -> void:
 		return
 	var pick_food: bool = need_food and (not need_drink or float(h["feed"]) <= float(h["hydr"]))
 	var best: Variant = null
+	var feed_key := "hydr"
+	if pick_food:
+		feed_key = "feed"
 	for it in h["bag"]:
 		if not Items.is_food(it):
 			continue
-		var val := float(it.get("feed" if pick_food else "hydr", 0))
+		var val := float(it.get(feed_key, 0))
 		if val <= 0.0:
 			continue
-		if best == null or val > float(best.get("feed" if pick_food else "hydr", 0)):
+		if best == null or val > float(best.get(feed_key, 0)):
 			best = it
 	if best == null:
 		return
@@ -142,8 +146,6 @@ static func needs_hero_tick() -> void:
 	if float(h["hydr"]) <= 0.0 and turn % clampi(int(round(12.0 / maxf(0.5, dial))), 4, 24) == 0 and int(h["hp"]) > 3:
 		Combat.hero_cause("Died of thirst.")
 		Combat.add_hp(-1, "Thirst saps you: 1 damage.")
-
-# ---- Entity needs ----
 
 static func needs_ent_init(ent: Dictionary) -> void:
 	if not ent.has("feed"):
@@ -242,7 +244,10 @@ static func needs_ent_drink_here(ent: Dictionary) -> bool:
 		return false
 	ent["hydr"] = minf(100.0, float(ent["hydr"]) + float(best_gain))
 	if WORLD.vis_has(int(ent["x"]), int(ent["y"])) and int(STATE.state["turn"]) % 6 == 0:
-		LOG.log_line(str(ent["name"]) + (" drinks from the well." if best == "W" else " drinks from the open water."), "sys")
+		var drink_msg := " drinks from the open water."
+		if best == "W":
+			drink_msg = " drinks from the well."
+		LOG.log_line(str(ent["name"]) + drink_msg, "sys")
 	return true
 
 static func needs_ent_scan_tile(ent: Dictionary, chars: String, rad: int) -> Variant:
@@ -440,7 +445,9 @@ static func needs_entities_tick() -> void:
 		if Rng.dist(int(n["x"]), int(n["y"]), int(h["pos"]["x"]), int(h["pos"]["y"])) > 40:
 			continue
 		needs_ent_init(n)
-		var rate := 0.5 if n.get("wander", 0) else 0.25
+		var rate := 0.25
+		if n.get("wander", 0):
+			rate = 0.5
 		n["feed"] = maxf(float(needs_ent_floor(n)), float(n["feed"]) - NEED_RATE_FEED * rate)
 		n["hydr"] = maxf(float(needs_ent_floor(n)), float(n["hydr"]) - NEED_RATE_HYDR * rate)
 		if needs_ent_drip(n, 2) and WORLD.vis_has(int(n["x"]), int(n["y"])):
@@ -489,8 +496,6 @@ static func aid_rel_bump(ent: Dictionary) -> void:
 	ent["aid_t"] = int(STATE.state["turn"])
 	STATE.state["npc_rel"][str(ent["id"])] = mini(5, int(STATE.state["npc_rel"].get(str(ent["id"]), 0)) + 1)
 	LOG.log_line(str(ent["name"]) + " fights beside you — bond grows (+1).", "good")
-
-# ---- Aging & illness ----
 
 static func ent_age_init(ent: Dictionary) -> void:
 	if ent.has("age"):
@@ -626,8 +631,6 @@ static func cure_ill(ent: Dictionary) -> bool:
 	elif WORLD.vis_has(int(ent["x"]), int(ent["y"])):
 		LOG.log_line(str(ent["name"]) + " recovers from the illness.", "good")
 	return true
-
-# ---- Fauna (animals) ----
 
 static func fauna_step_away(m: Dictionary, threat_pos: Dictionary) -> bool:
 	var best: Variant = null

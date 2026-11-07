@@ -1,9 +1,6 @@
 class_name Rng
 extends RefCounted
 
-# Seeded RNG port of scripts/core/rng.js (mulberry32 + FNV-1a string hash).
-# All values are kept as unsigned 32-bit (0..4294967295) so the stream matches JS exactly.
-
 var seed_n: int = 1
 var seed_text: String = "start"
 
@@ -101,7 +98,6 @@ func rand_seed_text() -> String:
 	var seed_num: int = 100 + randi() % 900
 	return seed_word + "-" + str(100 + (seed_num + randi() % 899) % 900)
 
-# Snapshot/restore the stream around a deterministic sub-run (with_rng port).
 func with_rng(tmp_seed: String, fn: Callable) -> void:
 	var old_n: int = seed_n
 	var old_t: String = seed_text

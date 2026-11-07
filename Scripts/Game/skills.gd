@@ -1,8 +1,6 @@
 class_name Skills
 extends RefCounted
 
-# Port of skills.js — passive fx, tree arts, skill casting, tree learning.
-
 const PASSIVE_FX: Dictionary = {
 	"font": {"mp": 4},
 	"edge": {"crit": 5},
@@ -148,7 +146,10 @@ static func tree_learn(id: String) -> void:
 		for req in node["req"]:
 			if int(h["tree"].get(req, 0)) <= 0:
 				var rq = tree_node(req)
-				LOG.notify("Requires " + (str(rq["name"]) if rq != null else req) + " first.")
+				var rq_name := str(req)
+				if rq != null:
+					rq_name = str(rq["name"])
+				LOG.notify("Requires " + rq_name + " first.")
 				return
 	h["skill_pts"] = int(h["skill_pts"]) - 1
 	h["tree"][id] = cur + 1
@@ -159,8 +160,6 @@ static func tree_learn(id: String) -> void:
 	if int(h["mp"]) > int(derived["mp_max"]):
 		h["mp"] = int(derived["mp_max"])
 	STATE.state_changed.emit()
-
-# ---- Casting ----
 
 static func use_skill(id: String, target = null) -> void:
 	if STATE.state == null or STATE.state["phase"] != "play":
@@ -189,7 +188,131 @@ static func use_skill(id: String, target = null) -> void:
 	if target != null:
 		cast_skill(id, target)
 		return
-	LOG.log_line(str(sk["name"]) + ": pick a target tile first (tap a foe in range).", "sys")
+	tgt_begin(id)
+
+static func tgt_active() -> bool:
+	if WorldRenderer.mode_stale():
+		return false
+	return WorldRenderer.overlay_state.has("tgt")
+
+static func tgt_begin(id: String) -> void:
+	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+		return
+	var sk = skill_def(id)
+	if sk == null:
+		return
+	var h = STATE.hero()
+	if not tree_art_ok(h, id):
+		LOG.log_line("Skill cast failed: not enough stamina, HP or MP.", "warn")
+		return
+	if int(h["mp"]) < int(sk["mp"]):
+		LOG.log_line("Skill cast failed: MP too low (need " + str(sk["mp"]) + ").", "warn")
+		return
+	Walk.stop_walk()
+	var sp := skill_shape(id)
+	WorldRenderer.overlay_state["tgt"] = {"id": id, "shape": str(sp["shape"]), "reach": int(sp["reach"])}
+	WorldRenderer.mode_stamp()
+	LOG.notify(str(sk["name"]) + ": pick a highlighted tile — Esc or Cancel aborts.")
+
+static func tgt_cancel() -> void:
+	if not tgt_active():
+		return
+	WorldRenderer.overlay_state.erase("tgt")
+	LOG.notify("Targeting cancelled.")
+
+static func tgt_tap(wx: int, wy: int) -> void:
+	if not tgt_active():
+		return
+	var id := str(WorldRenderer.overlay_state["tgt"]["id"])
+	var tiles: Variant = tgt_tiles(id, wx, wy)
+	if tiles == null:
+		LOG.notify("No valid target there — pick a highlighted tile, or Cancel.")
+		return
+	WorldRenderer.overlay_state.erase("tgt")
+	use_skill(id, {"x": wx, "y": wy})
+
+static func ranged_spot_block(wx: int, wy: int) -> bool:
+	if WORLD.door_state_closed(wx, wy):
+		return true
+	var o = WORLD.obj_at(wx, wy)
+	if o != null:
+		var d: Dictionary = DATA.world["objs"][o["k"]]
+		if int(d.get("block", 0)) != 0 or int(d.get("solid", 0)) != 0:
+			return true
+	var td = WORLD.tile_def(WORLD.tile_at(wx, wy))
+	if td != null and int(td.get("pass", 1)) == 0 and int(td.get("swim", 0)) == 0:
+		return true
+	return false
+
+static func tgt_tiles(id: String, wx: int, wy: int) -> Variant:
+	var h = STATE.hero()
+	var sp := skill_shape(id)
+	var dv := Rng.dist(wx, wy, int(h["pos"]["x"]), int(h["pos"]["y"]))
+	if dv > int(sp["reach"]):
+		return null
+	if str(sp["shape"]) == "teleport":
+		if not WORLD.passable(wx, wy) or WORLD.mob_at(wx, wy) != null or WORLD.npc_at(wx, wy) != null:
+			return null
+		return [[wx, wy]]
+	if int(sp["reach"]) <= 1:
+		if not Path.melee_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy):
+			return null
+		if str(sp["shape"]) == "single":
+			if WORLD.ent_any_at(wx, wy) == null:
+				return null
+			return [[wx, wy]]
+	elif not Path.attack_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy) and not ranged_spot_block(wx, wy):
+		return null
+	if str(sp["shape"]) == "single":
+		if WORLD.ent_any_at(wx, wy) == null and not ranged_spot_block(wx, wy):
+			return null
+		return [[wx, wy]]
+	if str(sp["shape"]) == "line":
+		var dx := Rng.sgn(wx - int(h["pos"]["x"]))
+		var dy := Rng.sgn(wy - int(h["pos"]["y"]))
+		if dx == 0 and dy == 0:
+			return null
+		var out := []
+		for idx in range(1, 4):
+			out.append([int(h["pos"]["x"]) + dx * idx, int(h["pos"]["y"]) + dy * idx])
+		return out
+	if str(sp["shape"]) == "burst":
+		var out2 := []
+		for oy in range(-1, 2):
+			for ox in range(-1, 2):
+				out2.append([wx + ox, wy + oy])
+		return out2
+	return null
+
+static func tgt_valid_tiles(id: String) -> Array:
+	var h = STATE.hero()
+	var sp := skill_shape(id)
+	var reach := int(sp["reach"])
+	var out := []
+	for dy in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			if dx == 0 and dy == 0:
+				continue
+			var wx := int(h["pos"]["x"]) + dx
+			var wy := int(h["pos"]["y"]) + dy
+			if str(sp["shape"]) == "teleport":
+				if WORLD.passable(wx, wy) and WORLD.mob_at(wx, wy) == null and WORLD.npc_at(wx, wy) == null:
+					out.append([wx, wy])
+				continue
+			if int(sp["reach"]) > 1 and not Path.attack_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy) and not ranged_spot_block(wx, wy):
+				continue
+			if int(sp["reach"]) <= 1 and not Path.melee_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy):
+				continue
+			out.append([wx, wy])
+	return out
+
+static func tgt_hot_tiles(id: String) -> Array:
+	var sp := skill_shape(id)
+	var out := []
+	for t in tgt_valid_tiles(id):
+		if WORLD.ent_any_at(int(t[0]), int(t[1])) != null or (int(sp["reach"]) > 1 and ranged_spot_block(int(t[0]), int(t[1]))):
+			out.append(t)
+	return out
 
 static func cast_skill(id: String, tgt) -> void:
 	var h = STATE.hero()
@@ -282,7 +405,13 @@ static func _skill_hit_adjacent(id: String, h: Dictionary, derived: Dictionary, 
 	if foes.is_empty():
 		LOG.log_line("No foe beside you.", "warn")
 		return
-	var mul := 1.8 if id == "strike" else 1.5 if id == "pounce" else 1.6 if id == "rampage" else 1.0
+	var mul := 1.0
+	if id == "strike":
+		mul = 1.8
+	elif id == "pounce":
+		mul = 1.5
+	elif id == "rampage":
+		mul = 1.6
 	var def_ignore := id in ["soulpalm", "insight", "hammerblow"]
 	Combat.swing_skill(foes[0], h, derived, mul, def_ignore, poison)
 	if id == "sickle":
@@ -318,7 +447,9 @@ static func _skill_burst(id: String, h: Dictionary, derived: Dictionary, tgt) ->
 		return
 	var tx := int(tgt.get("x", 0))
 	var ty := int(tgt.get("y", 0))
-	var dmg := 16 if id == "fireball" else 12
+	var dmg := 12
+	if id == "fireball":
+		dmg = 16
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			var e = WORLD.ent_any_at(tx + dx, ty + dy)
@@ -329,7 +460,9 @@ static func _skill_burst(id: String, h: Dictionary, derived: Dictionary, tgt) ->
 	LOG.log_line("The " + str(skill_def(id)["name"]) + " bursts.", "good")
 
 static func _skill_line(id: String, h: Dictionary, derived: Dictionary, tgt) -> void:
-	var reach := 4 if id == "flamewave" else 3
+	var reach := 3
+	if id == "flamewave":
+		reach = 4
 	var dx := 0
 	var dy := 0
 	if tgt != null:
@@ -355,7 +488,9 @@ static func _skill_adjacent_all(id: String, h: Dictionary, derived: Dictionary) 
 			f["mark"] = 8
 
 static func _skill_guard(id: String, h: Dictionary, derived: Dictionary) -> void:
-	var turns := 5 if id == "guard" else 4
+	var turns := 4
+	if id == "guard":
+		turns = 5
 	var val := 4 + int(round(float(derived["def"]) * 0.1))
 	if id == "decree":
 		val = 6
@@ -394,7 +529,9 @@ static func _skill_drain(h: Dictionary, derived: Dictionary, tgt) -> void:
 	h["hp"] = mini(int(derived["hp_max"]), int(h["hp"]) + dmg / 2)
 
 static func _skill_blink(id: String, h: Dictionary, tgt) -> void:
-	var reach := 3 if id == "shadow" else 8
+	var reach := 8
+	if id == "shadow":
+		reach = 3
 	var pos: Dictionary = h["pos"]
 	var tx := int(pos["x"])
 	var ty := int(pos["y"])
@@ -422,7 +559,10 @@ static func _skill_forage() -> void:
 	var h = STATE.hero()
 	var ch := WORLD.tile_at(int(h["pos"]["x"]), int(h["pos"]["y"]))
 	if DATA.WILD_FOOD_TILES.has(ch) or ch in ["g", "f", "m", "h"]:
-		var it := Items.gen_food_item(ch if DATA.WILD_FOOD_TILES.has(ch) else "g")
+		var forage_ch := "g"
+		if DATA.WILD_FOOD_TILES.has(ch):
+			forage_ch = ch
+		var it := Items.gen_food_item(forage_ch)
 		Items.bag_add(h, it)
 		LOG.log_line("You forage " + str(it["name"]) + ".", "good")
 	else:
@@ -443,4 +583,6 @@ static func skill_auto_tick() -> void:
 
 static func skill_display_name(id: String) -> String:
 	var sk = skill_def(id)
-	return str(sk["name"]) if sk != null else id
+	if sk != null:
+		return str(sk["name"])
+	return id

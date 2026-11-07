@@ -1,8 +1,6 @@
 class_name Turn
 extends RefCounted
 
-# Port of game_act.js end_turn + combat_life.js sleep + periodic world ticks.
-
 const SLEEP_TURNS: int = 480
 
 static func tick_buffs() -> void:
@@ -153,7 +151,10 @@ static func end_turn() -> void:
 		comp["bond"] = int(comp.get("bond", 0)) + 1
 		if int(comp["bond"]) >= 5:
 			Ach.ach_earn("bond5")
+	if int(STATE.state["turn"]) % 40 == 0:
+		TownLife.marriage_love_tick()
 	if WORLD.z() < 1:
+		Adventurer.adv_stash_tick()
 		if int(STATE.state["turn"]) % 10 == 0:
 			town_npc_tick()
 		if int(STATE.state["turn"]) % 40 == 0:
@@ -164,6 +165,8 @@ static func end_turn() -> void:
 			npc_stock_tick()
 		if int(STATE.state["turn"]) % 120 == 0:
 			Pop.fauna_spawn_tick()
+		if int(STATE.state["turn"]) % 180 == 0:
+			Adventurer.adv_spawn_tick()
 	if int(STATE.state["turn"]) % 720 == 0:
 		Needs.needs_ill_roll_tick()
 	Needs.needs_ill_drip_tick()
@@ -178,8 +181,6 @@ static func end_turn() -> void:
 		Tilework.terrain_growth_tick()
 	WORLD.ground_clean()
 	Ach.ach_count()
-
-# ---- Sleep ----
 
 static func sleep_regen_pct(kind: String) -> float:
 	if kind == "bed":
@@ -206,7 +207,6 @@ static func sleep_begin(kind: String) -> bool:
 	LOG.log_line("You settle down " + sleep_where_txt(kind) + " — eight hours of drifting off. Any wound snaps you awake.", "sys")
 	return true
 
-# Runs a bounded chunk of sleep turns (called from the frame loop).
 static func sleep_process(budget_turns: int = 8) -> bool:
 	if STATE.state == null or STATE.state.get("sleep", null) == null:
 		return false
@@ -240,7 +240,9 @@ static func danger_now() -> int:
 	return WORLD.danger_at(int(h["pos"]["x"]), int(h["pos"]["y"]))
 
 static func sleep_interrupt() -> void:
-	var kind: String = str(STATE.state["sleep"]["kind"]) if STATE.state.get("sleep", null) != null else "camp"
+	var kind: String = "camp"
+	if STATE.state.get("sleep", null) != null:
+		kind = str(STATE.state["sleep"]["kind"])
 	STATE.state["sleep"] = null
 	LOG.log_line("Pain tears you out of your sleep — you are awake, and it found you.", "bad")
 	LOG.notify("Sleep interrupted")
@@ -251,8 +253,12 @@ static func sleep_interrupt() -> void:
 	WORLD.fov()
 
 static func sleep_finish() -> void:
-	var kind: String = str(STATE.state["sleep"]["kind"]) if STATE.state.get("sleep", null) != null else "camp"
-	var hours := int(round(float(STATE.state["sleep"]["done"]) / 60.0)) if STATE.state.get("sleep", null) != null else 8
+	var kind: String = "camp"
+	if STATE.state.get("sleep", null) != null:
+		kind = str(STATE.state["sleep"]["kind"])
+	var hours := 8
+	if STATE.state.get("sleep", null) != null:
+		hours = int(round(float(STATE.state["sleep"]["done"]) / 60.0))
 	STATE.state["sleep"] = null
 	var h = STATE.hero()
 	var derived := Hero.calc_derived(h)

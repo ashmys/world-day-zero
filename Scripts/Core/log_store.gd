@@ -1,7 +1,5 @@
 extends Node
 
-# LOG autoload — merged message log (port of core.js log/log_cat/log_find_merge).
-
 const LOG_MERGE_WINDOW: int = 25
 const LOG_MAX: int = 240
 
@@ -34,14 +32,18 @@ func log_cat(msg: String, cls: String) -> String:
 
 func _find_merge(msg: String, cat: String, safe_cls: String) -> Variant:
 	for idx in range(lines.size() - 1, maxi(-1, lines.size() - LOG_MERGE_WINDOW - 1), -1):
-		var l: Dictionary = lines[idx] if idx < lines.size() else {}
+		var l: Dictionary = {}
+		if idx < lines.size():
+			l = lines[idx]
 		if l["base"] == msg and l["c"] == safe_cls and l.get("cat", "world") == cat:
 			return l
 	return null
 
 func log_line(msg: String, cls: String = "", cat_override: String = "") -> void:
 	var safe_cls := cls
-	var cat := cat_override if cat_override != "" else log_cat(msg, safe_cls)
+	var cat := log_cat(msg, safe_cls)
+	if cat_override != "":
+		cat = cat_override
 	var turn_v := 0
 	if STATE.state != null:
 		turn_v = int(STATE.state["turn"])
