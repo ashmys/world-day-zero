@@ -1,0 +1,350 @@
+{
+ "mobs": {
+  "species": {
+   "fan": [
+    "goblin scrapper",
+    "starved wolf",
+    "bandit cutthroat",
+    "marsh wraith",
+    "harpy",
+    "ogre breaker",
+    "troll of the ford",
+    "dark knight",
+    "wyvern hatchling",
+    "hollow zealot",
+    "iron legionnaire"
+   ],
+   "grim": [
+    "iron-fang wolf",
+    "hedge warlock",
+    "mist specter",
+    "grave spider swarm",
+    "cursed berserker",
+    "blood cultist",
+    "hellhound",
+    "ghost of the bone road",
+    "ancient serpent",
+    "ashen witch",
+    "rust legionary"
+   ],
+   "sys": [
+    "rust crawler",
+    "error wisp",
+    "glitch hound",
+    "protocol enforcer",
+    "null knight",
+    "data leech",
+    "crimson daemon",
+    "rogue frame",
+    "corrupted sentinel",
+    "hollow acolyte",
+    "legion hoplite"
+   ]
+  },
+  "ranged": [
+   "mist specter",
+   "harpy",
+   "error wisp",
+   "hedge warlock",
+   "protocol enforcer",
+   "wyvern hatchling",
+   "blood cultist",
+   "hollow zealot",
+   "ashen witch",
+   "hollow acolyte"
+  ],
+  "titles": [
+   "",
+   "wandering ",
+   "starved ",
+   "battle-scarred ",
+   "cursed ",
+   "elite ",
+   "ancient ",
+   "nightmare "
+  ],
+  "rare_titles": [
+   "dread ",
+   "elder ",
+   "warlord ",
+   "graveborn ",
+   "famine-touched ",
+   "dusk-marked ",
+   "hollow-crowned ",
+   "the Unbowed ",
+   "the Ninefold ",
+   "the Last "
+  ],
+  "boss_names": [
+   "the Ash Sovereign",
+   "the Pale Empress",
+   "Wolf-Father Grum",
+   "Abbot Vesper",
+   "the Null King",
+   "Mad Queen Ravel",
+   "the Hungering Star",
+   "Warden of the Gate"
+  ],
+  "fauna": [
+   "sheep",
+   "cow",
+   "chicken",
+   "elk",
+   "goat"
+  ]
+ },
+ "mob_icons": [
+  [
+   {},
+   "mage"
+  ],
+  [
+   {},
+   "sheep"
+  ],
+  [
+   {},
+   "cow"
+  ],
+  [
+   {},
+   "chicken"
+  ],
+  [
+   {},
+   "fang"
+  ],
+  [
+   {},
+   "spider"
+  ],
+  [
+   {},
+   "serpent"
+  ],
+  [
+   {},
+   "ghost"
+  ],
+  [
+   {},
+   "machine"
+  ],
+  [
+   {},
+   "bird"
+  ],
+  [
+   {},
+   "ogre"
+  ],
+  [
+   {},
+   "hood"
+  ],
+  [
+   {},
+   "imp"
+  ],
+  [
+   {},
+   "dragon"
+  ],
+  [
+   {},
+   "coinpile"
+  ]
+ ],
+ "mob_fac_rules": [
+  [
+   {},
+   "undead"
+  ],
+  [
+   {},
+   "legion"
+  ],
+  [
+   {},
+   "riftspawn"
+  ],
+  [
+   {},
+   "cult"
+  ],
+  [
+   {},
+   "undead"
+  ],
+  [
+   {},
+   "beast"
+  ],
+  [
+   {},
+   "beast"
+  ],
+  [
+   {},
+   "bandit"
+  ]
+ ],
+ "mob_desc_rules": [
+  [
+   {},
+   "A squat, sharp-eyed goblin. It fights dirty and loots faster than it fights."
+  ],
+  [
+   {},
+   "A lean wild wolf. Hunts by smell, tests the weak, and remembers who hurt the pack."
+  ],
+  [
+   {},
+   "A black hound out of old stories. Its bite burns and it does not bark twice."
+  ],
+  [
+   {},
+   "A bandit of the wild roads. Takes what packs shine, and travels in rough company."
+  ],
+  [
+   {},
+   "A marsh wraith — a drowned grudge wearing fog. Cold spreads wherever it drifts."
+  ],
+  [
+   {},
+   "A ghost still walking its old road. Weapons pass through more than it likes to admit."
+  ],
+  [
+   {},
+   "A shrieking harpy. It circles out of reach and dives when arms are full."
+  ],
+  [
+   {},
+   "An ogre breaker — all appetite and shoulder. Walls are suggestions; doors are snacks."
+  ],
+  [
+   {},
+   "A troll of the ford. Slow, stubborn, and knits its hide back together if you let it."
+  ],
+  [
+   {},
+   "A knight in blackened plate. Old vows or older masters still set its pace."
+  ],
+  [
+   {},
+   "A wyvern hatchling — young, vain and venomous. Its wings carry it well past bowshot."
+  ],
+  [
+   {},
+   "A hollow zealot. Preaches to the rifts and throws fire where the sermon fails."
+  ],
+  [
+   {},
+   "An acolyte of the hollow cult. Studies the wounds in the world by making new ones."
+  ],
+  [
+   {},
+   "A soldier of the rust legion. Marches in step, fights in formation, rusts on nothing."
+  ],
+  [
+   {},
+   "A hedge warlock. Learned magic from a book that was already cursed."
+  ],
+  [
+   {},
+   "An ashen witch. Her cures and her curses come from the same pouch."
+  ],
+  [
+   {},
+   "A mist specter. Hard to hit, harder to outrun, easiest to regret."
+  ],
+  [
+   {},
+   "A grave spider swarm — many legs, one hunger. Where they cross, webs follow."
+  ],
+  [
+   {},
+   "A cursed berserker. Pain is a rumor; the curse is not."
+  ],
+  [
+   {},
+   "A blood cultist. The knife is for the ritual; the ritual is for everything else."
+  ],
+  [
+   {},
+   "An ancient serpent. Old enough to be patient, long enough to be a fence."
+  ],
+  [
+   {},
+   "A rust crawler — a skittering machine that eats metal and spits sparks."
+  ],
+  [
+   {},
+   "An error wisp — a floating flaw in the world's rules. Do not touch it. It touches back."
+  ],
+  [
+   {},
+   "A glitch hound. Runs like a wolf, stutters like a bad memory."
+  ],
+  [
+   {},
+   "A protocol enforcer. It cites a law nobody wrote, then enforces it at range."
+  ],
+  [
+   {},
+   "A null knight — plate armor with a hole where the wearer used to be."
+  ],
+  [
+   {},
+   "A data leech. Drains what knows things, leaves husks that know less."
+  ],
+  [
+   {},
+   "A crimson daemon — a bargain that walks. Every wound it takes is invoiced later."
+  ],
+  [
+   {},
+   "A rogue frame — a war chassis that deserted its makers and kept the weapons."
+  ],
+  [
+   {},
+   "A corrupted sentinel. Still guards its post; the post's meaning rotted away."
+  ],
+  [
+   {},
+   "A sheep. Grazes, bleats, and exists one bad day at a time."
+  ],
+  [
+   {},
+   "A cow. Calm, heavy, and the reason most farms sleep well."
+  ],
+  [
+   {},
+   "A chicken. Loud, brave in groups, and very aware of seeds."
+  ],
+  [
+   {},
+   "A wild elk. Antlers first, questions later."
+  ],
+  [
+   {},
+   "A goat. Eats what you built, climbs where you cannot."
+  ],
+  [
+   {},
+   "An undead mage. The spellbook outlived its reader and still turns its pages."
+  ],
+  [
+   {},
+   "An undead warlock — a tomb-keeper who never stopped keeping. Its wards are not for the living."
+  ],
+  [
+   {},
+   "An arcane warden — a construct left by the megastructure's builders. It still holds the gate."
+  ],
+  [
+   {},
+   "A hoarder — a fat brute that sleeps on what it stole. Its pile is your quest."
+  ]
+ ]
+}

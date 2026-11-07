@@ -27,11 +27,11 @@ MUST follow these 5 rules to avoid loops and failures:
 ```json
 {
   "mcpServers": {
-    "godot-mcp": {
-      "command": "cmd",
-      "args": ["/c", "npx", "-y", "@npgamedev/godot-mcp-server@1.1.2"],
-      "env": { "GODOT_MCP_CONFIG_VERSION": "1", "npm_config_prefer_offline": "true" }
-    }
+	"godot-mcp": {
+	  "command": "cmd",
+	  "args": ["/c", "npx", "-y", "@npgamedev/godot-mcp-server@1.1.2"],
+	  "env": { "GODOT_MCP_CONFIG_VERSION": "1", "npm_config_prefer_offline": "true" }
+	}
   }
 }
 ```

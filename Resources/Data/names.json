@@ -1,0 +1,406 @@
+{
+ "names": {
+  "fan": {
+   "first": [
+    "Aelric",
+    "Bryn",
+    "Cael",
+    "Dain",
+    "Eira",
+    "Fenwick",
+    "Galen",
+    "Isolde",
+    "Jorund",
+    "Kaelin",
+    "Lyra",
+    "Merrick",
+    "Nyssa",
+    "Orin",
+    "Rowan",
+    "Sable",
+    "Thorne",
+    "Vesper",
+    "Wren",
+    "Yorick",
+    "Alaric",
+    "Brissa",
+    "Corvin",
+    "Delia",
+    "Errol",
+    "Fiora",
+    "Gareth",
+    "Hessa",
+    "Ivo",
+    "Jessa",
+    "Kelric",
+    "Lunet",
+    "Mace",
+    "Nerra",
+    "Osric",
+    "Perrin",
+    "Quilla",
+    "Rook",
+    "Sylvie",
+    "Tamsin",
+    "Ulric",
+    "Vaya",
+    "Willem",
+    "Xander",
+    "Ysolt",
+    "Zarek"
+   ],
+   "epi": [
+    "the Unbroken",
+    "of the Vale",
+    "Emberborn",
+    "the Quiet",
+    "Stormtouched",
+    "of Nine Banners",
+    "the Lost",
+    "Dawnsworn",
+    "the Hollow",
+    "Winterbound",
+    "the Barehanded",
+    "of the Long Road",
+    "Duskwalker",
+    "the Kind",
+    "Ironhearth",
+    "of the Green Chapel",
+    "the Twice-Crowned",
+    "Fenstrider",
+    "the Less",
+    "Marrowborn"
+   ],
+   "rare": [
+    "Aurelia the Golden, Last of the Choir",
+    "Vael the Ash-Walker",
+    "Ser Odric of the Falling Tower",
+    "Mira of a Hundred Doors",
+    "the Pale Son of Morning",
+    "Halvard Second-Sun",
+    "Wrenna of the Root and Ruin",
+    "the Lantern Knight",
+    "Corvane the Unwritten",
+    "Elowen Starfall"
+   ]
+  },
+  "grim": {
+   "first": [
+    "Rowena",
+    "Corvin",
+    "Iselda",
+    "Aldric",
+    "Morrigan",
+    "Bertrand",
+    "Serah",
+    "Edric",
+    "Giselle",
+    "Osric",
+    "Lucan",
+    "Mirabel",
+    "Godfrey",
+    "Rosamund",
+    "Ulric",
+    "Adela",
+    "Hedda",
+    "Vesper",
+    "Craven",
+    "Maud",
+    "Nero",
+    "Petra",
+    "Silas",
+    "Tove",
+    "Vane",
+    "Ysolde",
+    "Grimm",
+    "Harrow",
+    "Ligeia",
+    "Mercy",
+    "Nox",
+    "Rooke"
+   ],
+   "epi": [
+    "the Pale",
+    "of the Blackwood",
+    "Wolfsbane",
+    "the Gloomy",
+    "of Raven Hall",
+    "Ashenveil",
+    "the Graveward",
+    "Ironwrought",
+    "of the Misty Vale",
+    "the Unsung",
+    "the Flayed",
+    "of the Drowned Nave",
+    "Gallowsborn",
+    "the Widowmaker",
+    "Thornheart",
+    "of No Grave",
+    "the Last Confessed",
+    "Mournfed",
+    "the Hollow-Eyed",
+    "Pestborn"
+   ],
+   "rare": [
+    "Mother Hollow of the Blackwood",
+    "Ulfric the Unburied",
+    "Saint Agony of the Nave",
+    "the Gravewife of Raven Hall",
+    "Corvus Halfmoon, the Last Confessor",
+    "the Thing That Wears Rosamund",
+    "Draven Mourn-Sired",
+    "the Bellringer of the Drowned",
+    "Asenka of the Nine Funerals",
+    "Grimm the Widowfather"
+   ]
+  },
+  "sys": {
+   "first": [
+    "Unit-07",
+    "Rin",
+    "Kaz",
+    "Nova",
+    "Subject 12",
+    "Echo",
+    "Vex",
+    "Ari",
+    "Null",
+    "Sable",
+    "Rho",
+    "Jin",
+    "Iris",
+    "Kane",
+    "Byte",
+    "Delta-3",
+    "Ferro",
+    "Halo",
+    "Iota",
+    "Juno",
+    "Kilo-9",
+    "Lux",
+    "Muse",
+    "Nyx",
+    "Onyx",
+    "Pax",
+    "Quark",
+    "Rune",
+    "Sigma",
+    "Tess"
+   ],
+   "epi": [
+    "the Operator",
+    "of Sector 9",
+    "Error-Born",
+    "the Admin",
+    "Lv.1 Again",
+    "of the Mainframe",
+    "the Glitched",
+    "Protocol Zero",
+    "the Cursed Save",
+    "of the Endless Load",
+    "Respawned",
+    "of the Broken Queue",
+    "Ping-locked",
+    "the Patched",
+    "of the Last Login",
+    "Kernel-Touched",
+    "the Unthrottled",
+    "Hard-Coded",
+    "of the Deep Cache",
+    "Softlocked"
+   ],
+   "rare": [
+    "ADMIN // Root of Sector Zero",
+    "the Unlogged One",
+    "Subject Zero, First to Wake",
+    "Null-Prime of the Dead Server",
+    "the Ghost in the Load Balancer",
+    "Echo-Actual of the Lost Convoy",
+    "the Last True Save File",
+    "Warden of the Kernel Gate",
+    "the 404 Knight",
+    "Prime Vessel of the Mainframe"
+   ]
+  },
+  "earth": {
+   "first": [
+    "Alex",
+    "Jordan",
+    "Casey",
+    "Riley",
+    "Morgan",
+    "Quinn",
+    "Taylor",
+    "Avery",
+    "Robin",
+    "Skyler",
+    "Devon",
+    "Emery",
+    "Finley",
+    "Harper",
+    "Jesse",
+    "Kendall",
+    "Lane",
+    "Marlow",
+    "Noel",
+    "Parker"
+   ],
+   "epi": [
+    "the Office Worker",
+    "Late Shift",
+    "of the Small Apartment",
+    "the Commuter",
+    "Rent Overdue",
+    "the Grad Student",
+    "Night Shift",
+    "of the 6AM Train",
+    "the Freelancer",
+    "of the Dead Mall",
+    "Third-Shift",
+    "the Bike Courier",
+    "of Suburbia",
+    "the Barista",
+    "Two Weeks Notice"
+   ],
+   "rare": [
+    "the Manager of Everything",
+    "Keyholder of the Late Empire",
+    "the Last Employee of Store 44",
+    "Overdue Alex, Bane of Collections",
+    "the Commuter Eternal",
+    "Jordan of the Corner Office",
+    "the Overnight Stocker Supreme",
+    "Keeper of the Break-Room Key"
+   ]
+  }
+ },
+ "worlds": {
+  "pat": [
+   "{a}{b}",
+   "{a} of {c} Lands",
+   "The {c} {b}"
+  ],
+  "a": [
+   "Vel",
+   "Ash",
+   "Yue",
+   "Kae",
+   "Mor",
+   "Thal",
+   "Nia",
+   "Zar",
+   "Ish",
+   "Dun"
+  ],
+  "b": [
+   "mar",
+   "dor",
+   "heim",
+   "gard",
+   "zhou",
+   "ran",
+   "vale",
+   "reach",
+   "mere",
+   "crest"
+  ],
+  "c": [
+   "Whispering",
+   "Broken",
+   "Endless",
+   "Pale",
+   "Gilded",
+   "Sundered",
+   "Sleeping",
+   "Burning",
+   "Hollow",
+   "Starlit"
+  ]
+ },
+ "towns": [
+  "Wolden",
+  "Ashford",
+  "Oakhollow",
+  "Nine Bells",
+  "Saltmere",
+  "Dun Hollow",
+  "Glim",
+  "Veytown",
+  "Last Lamp",
+  "Redgate"
+ ],
+ "races": [
+  {
+   "id": "human",
+   "name": "Human",
+   "mods": {
+    "vit": 1,
+    "luk": 1
+   },
+   "txt": "Adaptable and stubborn"
+  },
+  {
+   "id": "elf",
+   "name": "Elf",
+   "mods": {
+    "agi": 2,
+    "int": 1
+   },
+   "txt": "Graceful, sharp-eyed"
+  },
+  {
+   "id": "dwarf",
+   "name": "Dwarf",
+   "mods": {
+    "vit": 2,
+    "str": 1
+   },
+   "txt": "Stout and unyielding"
+  },
+  {
+   "id": "beast",
+   "name": "Beastkin",
+   "mods": {
+    "str": 1,
+    "agi": 1
+   },
+   "txt": "Wild instinct"
+  },
+  {
+   "id": "dragon",
+   "name": "Dragonblood",
+   "mods": {
+    "str": 2,
+    "vit": 1
+   },
+   "txt": "A lineage of fire"
+  },
+  {
+   "id": "sprite",
+   "name": "Sprite",
+   "mods": {
+    "int": 2,
+    "agi": 1
+   },
+   "txt": "Small, quick, arcane"
+  },
+  {
+   "id": "forge",
+   "name": "Forged",
+   "mods": {
+    "vit": 2,
+    "def": 1
+   },
+   "txt": "A clockwork body"
+  },
+  {
+   "id": "reven",
+   "name": "Revenant",
+   "mods": {
+    "str": 1,
+    "int": 1
+   },
+   "txt": "Back from the dead, again"
+  }
+ ]
+}

@@ -1,22 +1,13 @@
-[gd_scene format=3 uid="uid://b82e18k2h27p0"]
+[gd_scene format=3 uid="uid://do71nybk8y8uw"]
 
-[ext_resource type="Script" uid="uid://dcqq7vvixtdl4" path="res://Scripts/Main.gd" id="1_main"]
-[ext_resource type="Script" uid="uid://kxdsbbopskkg" path="res://Scripts/World/WorldGrid.gd" id="2_grid"]
-[ext_resource type="Script" uid="uid://b700mcchdrkmh" path="res://Scripts/Render/WorldRenderer.gd" id="3_renderer"]
-[ext_resource type="PackedScene" uid="uid://c6hu8d21xpmq0" path="res://Scenes/UI/HUD.tscn" id="4_hud"]
+[ext_resource type="Script" uid="uid://cjeu3j7wx1pm2" path="res://Scripts/Main.gd" id="1"]
+[ext_resource type="Script" uid="uid://bq5xnc1ss6n58" path="res://Scripts/Render/world_renderer.gd" id="2"]
 
-[node name="Main" type="Node2D" unique_id=1208968465]
-script = ExtResource("1_main")
+[node name="Main" type="Node2D" unique_id=563465234]
+script = ExtResource("1")
 
-[node name="WorldGrid" type="Node2D" parent="." unique_id=434679684]
-script = ExtResource("2_grid")
+[node name="WorldRenderer" type="Node2D" parent="." unique_id=1770146796]
+script = ExtResource("2")
 
-[node name="WorldRenderer" type="Node2D" parent="." unique_id=2075496696]
-script = ExtResource("3_renderer")
-
-[node name="Camera2D" type="Camera2D" parent="." unique_id=1977353760]
-zoom = Vector2(1.5, 1.5)
-
-[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1090536241]
-
-[node name="HUD" parent="CanvasLayer" unique_id=1916072437 instance=ExtResource("4_hud")]
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1205053491]
+zoom = Vector2(1.6, 1.6)

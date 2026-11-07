@@ -1,0 +1,178 @@
+{
+ "achs": [
+  {
+   "id": "run1",
+   "name": "First Step",
+   "desc": "Begin a run"
+  },
+  {
+   "id": "slay10",
+   "name": "Blooded",
+   "desc": "Slay 10 enemies",
+   "perk": {
+    "gold": 30
+   }
+  },
+  {
+   "id": "slay50",
+   "name": "Road Worn",
+   "desc": "Slay 50 enemies",
+   "perk": {
+    "potion": 1
+   }
+  },
+  {
+   "id": "slay200",
+   "name": "Legend Engine",
+   "desc": "Slay 200 enemies",
+   "perk": {
+    "gear": 1
+   }
+  },
+  {
+   "id": "boss5",
+   "name": "Champion",
+   "desc": "Slay 5 bosses",
+   "perk": {
+    "vit": 1
+   }
+  },
+  {
+   "id": "rich",
+   "name": "Deep Pockets",
+   "desc": "Hold 500 gold",
+   "perk": {
+    "gold": 60
+   }
+  },
+  {
+   "id": "trader",
+   "name": "Haggler",
+   "desc": "Buy 10 items",
+   "perk": {
+    "gold": 40
+   }
+  },
+  {
+   "id": "seeds3",
+   "name": "World Walker",
+   "desc": "Play 3 different seeds",
+   "perk": {
+    "luk": 1
+   }
+  },
+  {
+   "id": "walk1k",
+   "name": "Thousand Steps",
+   "desc": "Walk 1000 tiles",
+   "perk": {
+    "vit": 1
+   }
+  },
+  {
+   "id": "town5",
+   "name": "Known Face",
+   "desc": "Visit 5 towns",
+   "perk": {
+    "gold": 30
+   }
+  },
+  {
+   "id": "lair3",
+   "name": "Lair Breaker",
+   "desc": "Clear 3 lairs",
+   "perk": {
+    "gear": 1
+   }
+  },
+  {
+   "id": "deep10",
+   "name": "Rift Diver",
+   "desc": "Reach rift floor 10",
+   "perk": {
+    "luk": 1
+   }
+  },
+  {
+   "id": "surv100",
+   "name": "Still Standing",
+   "desc": "Live 100 turns in one run"
+  },
+  {
+   "id": "bond5",
+   "name": "Trusted",
+   "desc": "Raise a companion bond to 5",
+   "perk": {
+    "bond": 1
+   }
+  },
+  {
+   "id": "love1",
+   "name": "Slow Burn",
+   "desc": "Start a romance"
+  },
+  {
+   "id": "act5",
+   "name": "Long Road",
+   "desc": "Reach act 5"
+  },
+  {
+   "id": "act8",
+   "name": "Epic Span",
+   "desc": "Reach act 8"
+  },
+  {
+   "id": "win1",
+   "name": "World Saved",
+   "desc": "Finish a run"
+  },
+  {
+   "id": "end3",
+   "name": "Many Lives",
+   "desc": "See 3 different endings",
+   "perk": {
+    "skill": 1
+   }
+  },
+  {
+   "id": "end8",
+   "name": "Completionist",
+   "desc": "See 8 different endings"
+  },
+  {
+   "id": "hard1",
+   "name": "No Cushions",
+   "desc": "Win on hard"
+  },
+  {
+   "id": "chaos1",
+   "name": "Dice God's Favorite",
+   "desc": "Win on random mode"
+  },
+  {
+   "id": "mod1",
+   "name": "Reality Editor",
+   "desc": "Add a mod"
+  },
+  {
+   "id": "loaded",
+   "name": "Parallel Self",
+   "desc": "Import a save"
+  },
+  {
+   "id": "death1",
+   "name": "Death, Briefly",
+   "desc": "Die once"
+  },
+  {
+   "id": "flat",
+   "name": "Instant Karma",
+   "desc": "Die before turn 10"
+  },
+  {
+   "id": "cart",
+   "name": "Pack Mule",
+   "desc": "Hold 10 items at once"
+  }
+ ]
+}
