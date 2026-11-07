@@ -139,6 +139,7 @@ static func adv_enter_depth(n: Dictionary) -> void:
 	var lay := adv_stash_layer(1)
 	WORLD.ix_zap(n)
 	WORLD.world["npcs"].erase(n)
+	WORLD.ent_pack_epoch += 1
 	lay["npcs"].append(n)
 	n["adv_z"] = 1
 	n["adv_state"] = "dive"
@@ -178,6 +179,7 @@ static func adv_stash_tick() -> void:
 		for n in out:
 			lay["npcs"].erase(n)
 			WORLD.world["npcs"].append(n)
+			WORLD.ent_pack_epoch += 1
 		WORLD.world["ix_dirty"] = true
 
 static func adv_exit_depth(n: Dictionary) -> void:
@@ -189,6 +191,7 @@ static func adv_exit_depth(n: Dictionary) -> void:
 	n["adv_state"] = "return"
 	if not WORLD.world["npcs"].has(n):
 		WORLD.world["npcs"].append(n)
+		WORLD.ent_pack_epoch += 1
 	WORLD.world["ix_dirty"] = true
 	if WORLD.vis_has(int(site["x"]), int(site["y"])):
 		var loot_names := ""

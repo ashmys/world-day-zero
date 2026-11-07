@@ -242,16 +242,18 @@ func _job_step(budget: int) -> void:
 		if stop >= n:
 			job_phase = 1
 			job_qpos = 0
-			job_bytes.resize(n)
+			job_bytes.resize(n * 2)
 	else:
 		var qstep := maxi(budget, 8000)
 		var qstop := mini(job_qpos + qstep, n)
 		for i in range(job_qpos, qstop):
-			job_bytes[i] = int(clampf(job_buf[i], -1.0, 1.0) * 127.0) + 128
+			var v := int(clampf(job_buf[i], -1.0, 1.0) * 32767.0)
+			job_bytes[i * 2] = v & 0xFF
+			job_bytes[i * 2 + 1] = (v >> 8) & 0xFF
 		job_qpos = qstop
 		if qstop >= n:
 			var stream := AudioStreamWAV.new()
-			stream.format = AudioStreamWAV.FORMAT_8_BITS
+			stream.format = AudioStreamWAV.FORMAT_16_BITS
 			stream.mix_rate = SAMPLE_RATE
 			stream.data = job_bytes
 			if job_prerender:
@@ -317,7 +319,7 @@ func _stop_sched() -> void:
 func _apply_vol() -> void:
 	var db := -80.0
 	if bool(SET.getv("music_on")):
-		var mv := mus_vol_now()
+		var mv := mus_vol_now() * SFX.master_dial()
 		if mv > 0.0001:
 			db = linear_to_db(mv)
 	for p in players:

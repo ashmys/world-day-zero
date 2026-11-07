@@ -34,8 +34,9 @@ const DEFAULTS: Dictionary = {
 	"zoom": 26,
 	"mus": 1,
 	"music_on": true,
-	"music_vol": 70,
+	"music_vol": 55,
 	"vol": 1,
+	"vol_master": 1,
 	"ui_scale": 1,
 }
 

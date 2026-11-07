@@ -50,7 +50,8 @@ godot --path . --resolution 1280x720 res://Tests/Profile.tscn -- --profile-frame
 godot --path . --frame-delay 18 --print-fps res://Tests/Profile.tscn   # 10x CPU throttle
 ```
 - Test scenes: `Smoke`, `TestTravel`, `TestBgm`, `TestMods`, `TestAdv`, `TestInteract`,
-  `LoadAll` (compile check), `Profile`/`TurnMicro` (budgets).
+  `LoadAll` (compile check), `Profile`/`TurnMicro` (budgets), `UiTour` (windowed UI walkthrough
+  via `-- --tour --tour-dir=<dir>`).
 - After adding new scripts/SVGs run the import command (refreshes global class cache).
 - Budgets: per-frame `_process` 1-3ms target; memory growth < 256MB per soak.
 

@@ -22,7 +22,7 @@ func _ready() -> void:
 	check(not str(STATE.state["world"]["name"]).is_empty(), "world named")
 	var h = STATE.hero()
 	check(WORLD.chunk_ready(int(h["pos"]["x"]), int(h["pos"]["y"])), "hero chunk ready")
-	check(not WORLD.vis.is_empty(), "fov computed")
+	check(WORLD.vis_has(int(h["pos"]["x"]), int(h["pos"]["y"])), "fov computed")
 	check((WORLD.world["npcs"] as Array).size() > 0, "town npcs placed")
 	var terrains := {}
 	for dy in range(-24, 25):

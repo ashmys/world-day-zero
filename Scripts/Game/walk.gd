@@ -17,13 +17,13 @@ static func map_active() -> bool:
 
 static func start_walk_to(tx: int, ty: int, job: Variant = null) -> void:
 	var h = STATE.hero()
-	if STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+	if STATE.state[&"phase"] != "play" or STATE.state.get(&"dying", 0):
 		return
-	if job == null and Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), tx, ty) <= 1:
+	if job == null and Rng.dist(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), tx, ty) <= 1:
 		Act.interact_at(tx, ty)
 		return
-	if job != null and Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), tx, ty) <= 1:
-		if Act.move_player(tx - int(h["pos"]["x"]), ty - int(h["pos"]["y"])):
+	if job != null and Rng.dist(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), tx, ty) <= 1:
+		if Act.move_player(tx - int(h[&"pos"][&"x"]), ty - int(h[&"pos"][&"y"])):
 			Act.build_arrive(job)
 		else:
 			LOG.notify("No path there.")
@@ -35,18 +35,18 @@ static func start_walk_to(tx: int, ty: int, job: Variant = null) -> void:
 			return false
 		return true
 	var target_clear := WORLD.walkable(tx, ty) and WORLD.mob_at(tx, ty) == null and WORLD.npc_at(tx, ty) == null
-	var path = Path.path_find(int(h["pos"]["x"]), int(h["pos"]["y"]), tx, ty, pass_fn, 16000)
+	var path = Path.path_find(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), tx, ty, pass_fn, 16000)
 	if path == null or path.is_empty():
 		if not target_clear:
 			var near = walkable_near(tx, ty)
 			if near != null:
-				path = Path.path_find(int(h["pos"]["x"]), int(h["pos"]["y"]), int(near["x"]), int(near["y"]), pass_fn, 16000)
+				path = Path.path_find(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), int(near[&"x"]), int(near[&"y"]), pass_fn, 16000)
 		if path == null or path.is_empty():
 			LOG.notify("No path there.")
 			return
 	var tgt := {"x": tx, "y": ty}
 	if job != null:
-		tgt["then_build"] = job
+		tgt[&"then_build"] = job
 	STATE.node.walk_set(path, tgt)
 	LOG.notify("Walking — any input stops you.")
 
@@ -67,8 +67,8 @@ static func walk_step(node) -> void:
 		return
 	var h = STATE.hero()
 	var hostile := false
-	for m in WORLD.world["mobs"]:
-		if int(m["hp"]) > 0 and Combat.ent_hostile(m) and Rng.dist(int(m["x"]), int(m["y"]), int(h["pos"]["x"]), int(h["pos"]["y"])) <= 6:
+	for m in WORLD.world[&"mobs"]:
+		if int(m[&"hp"]) > 0 and Combat.ent_hostile(m) and Rng.dist(int(m[&"x"]), int(m[&"y"]), int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"])) <= 6:
 			hostile = true
 			break
 	if hostile:
@@ -80,7 +80,7 @@ static func walk_step(node) -> void:
 		node.walk_clear()
 		return
 	var step: Array = path.pop_front()
-	var moved := Act.move_player(int(step[0]) - int(h["pos"]["x"]), int(step[1]) - int(h["pos"]["y"]))
+	var moved := Act.move_player(int(step[0]) - int(h[&"pos"][&"x"]), int(step[1]) - int(h[&"pos"][&"y"]))
 	if not moved:
 		LOG.notify("The way is blocked — walk stopped.")
 		node.walk_clear()
@@ -88,20 +88,20 @@ static func walk_step(node) -> void:
 	Turn.end_turn()
 	var tgt = node.walk_target()
 	if path.is_empty() and tgt != null:
-		var g = WORLD.ground_at(int(tgt["x"]), int(tgt["y"]))
+		var g = WORLD.ground_at(int(tgt[&"x"]), int(tgt[&"y"]))
 		if g != null:
-			Act.pickup_at(int(tgt["x"]), int(tgt["y"]))
-		if WORLD.obj_at(int(tgt["x"]), int(tgt["y"])) != null or WORKABLE_TILES.find(WORLD.tile_at(int(tgt["x"]), int(tgt["y"]))) >= 0:
-			Tilework.work_tile(int(tgt["x"]), int(tgt["y"]))
+			Act.pickup_at(int(tgt[&"x"]), int(tgt[&"y"]))
+		if WORLD.obj_at(int(tgt[&"x"]), int(tgt[&"y"])) != null or WORKABLE_TILES.find(WORLD.tile_at(int(tgt[&"x"]), int(tgt[&"y"]))) >= 0:
+			Tilework.work_tile(int(tgt[&"x"]), int(tgt[&"y"]))
 			Turn.end_turn()
-		if tgt is Dictionary and tgt.has("then_build"):
-			Act.build_arrive(tgt["then_build"])
+		if tgt is Dictionary and tgt.has(&"then_build"):
+			Act.build_arrive(tgt[&"then_build"])
 		node.walk_clear()
 
 const WORKABLE_TILES: String = "gshnmaRKtFKQq"
 
 static func tap_action(wx: int, wy: int) -> void:
-	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+	if STATE.state == null or STATE.state[&"phase"] != "play" or STATE.state.get(&"dying", 0):
 		return
 	if Act.build_active():
 		Act.build_tap(wx, wy)
@@ -113,7 +113,7 @@ static func tap_action(wx: int, wy: int) -> void:
 		Skills.tgt_tap(wx, wy)
 		return
 	var h = STATE.hero()
-	var d := Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy)
+	var d := Rng.dist(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), wx, wy)
 	if d == 0:
 		var g0 = WORLD.ground_at(wx, wy)
 		if g0 != null:
@@ -131,7 +131,7 @@ static func tap_action(wx: int, wy: int) -> void:
 	tap_far(wx, wy)
 
 static func tile_interact_or_wait() -> bool:
-	if Act.tile_interactable(int(STATE.hero()["pos"]["x"]), int(STATE.hero()["pos"]["y"])):
+	if Act.tile_interactable(int(STATE.hero()[&"pos"][&"x"]), int(STATE.hero()[&"pos"][&"y"])):
 		if Act.interact():
 			Turn.end_turn()
 			return true
@@ -142,22 +142,22 @@ static func tap_adjacent(wx: int, wy: int) -> void:
 	var m = WORLD.mob_at(wx, wy)
 	if m != null:
 		if Combat.ent_hostile(m):
-			if Path.melee_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy):
+			if Path.melee_line(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), wx, wy):
 				Combat.swing(m)
 				Turn.end_turn()
 			else:
-				LOG.log_line("No clear line to strike " + str(m["name"]) + ".")
+				LOG.log_line("No clear line to strike " + str(m[&"name"]) + ".")
 		else:
 			Needs.shoo_mob(m)
 		return
 	var n = WORLD.npc_at(wx, wy)
 	if n != null:
 		if Combat.ent_hostile(n):
-			if Path.melee_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy):
+			if Path.melee_line(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), wx, wy):
 				Combat.swing_npc(n)
 				Turn.end_turn()
 			else:
-				LOG.log_line("No clear line to strike " + str(n["name"]) + ".")
+				LOG.log_line("No clear line to strike " + str(n[&"name"]) + ".")
 		else:
 			Talk.interact_npc(n)
 		return
@@ -175,13 +175,13 @@ static func tap_adjacent(wx: int, wy: int) -> void:
 		if Tilework.work_tile(wx, wy):
 			Turn.end_turn()
 			return
-	if not Act.move_player(wx - int(h["pos"]["x"]), wy - int(h["pos"]["y"])):
+	if not Act.move_player(wx - int(h[&"pos"][&"x"]), wy - int(h[&"pos"][&"y"])):
 		if Act.tile_interactable(wx, wy):
 			Act.interact_at(wx, wy)
 			Turn.end_turn()
 		else:
-			Act.move_player(wx - int(h["pos"]["x"]), wy - int(h["pos"]["y"]))
-			if int(h["pos"]["x"]) != wx or int(h["pos"]["y"]) != wy:
+			Act.move_player(wx - int(h[&"pos"][&"x"]), wy - int(h[&"pos"][&"y"]))
+			if int(h[&"pos"][&"x"]) != wx or int(h[&"pos"][&"y"]) != wy:
 				pass
 			else:
 				Turn.end_turn()

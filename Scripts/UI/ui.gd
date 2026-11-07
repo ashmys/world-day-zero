@@ -11,6 +11,7 @@ var sheet: PanelContainer
 var sheet_tabs: HBoxContainer
 var sheet_body: ScrollContainer
 var current_tab: String = ""
+var last_sheet_sig: int = -1
 var modal_stack: Array = []
 var toasts_box: VBoxContainer
 var toast_list: Array = []
@@ -161,6 +162,7 @@ func _rebuild_act_bar() -> void:
 func _build_sheet() -> void:
 	sheet = PanelContainer.new()
 	sheet.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	sheet.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	sheet.offset_left = -360
 	sheet.offset_top = 8
 	sheet.offset_bottom = -146
@@ -191,9 +193,18 @@ func _rebuild_tabs() -> void:
 			b.disabled = true
 		sheet_tabs.add_child(b)
 
+func sheet_open() -> bool:
+	return sheet.visible
+
+func _sheet_sig(hero: Dictionary) -> int:
+	var sig := int(hero[&"gold"]) + (hero[&"bag"] as Array).size() * 977 + int(hero[&"lvl"]) * 31
+	sig += int(hero.get(&"skill_pts", 0)) * 7 + int(hero.get(&"stat_pts", 0)) * 13
+	return sig
+
 func open_sheet(tab: String) -> void:
 	current_tab = tab
 	sheet.visible = true
+	last_sheet_sig = -1
 	_rebuild_tabs()
 	_render_tab()
 
@@ -453,7 +464,10 @@ func refresh() -> void:
 		depth_txt = "  · depth " + str(depth)
 	clock_line.text = "Day " + str(STATE.state["day"]) + "  " + STATE.day_time_text() + "  (" + STATE.day_phase() + ", moon " + STATE.moon_name() + ")" + depth_txt
 	if sheet.visible:
-		_render_tab()
+		var sig := _sheet_sig(hero)
+		if sig != last_sheet_sig:
+			last_sheet_sig = sig
+			_render_tab()
 
 func _process(delta: float) -> void:
 	for t in toast_list.duplicate():
@@ -554,6 +568,8 @@ func show_dilemma(ev: Dictionary) -> void:
 		idx += 1
 
 func show_pause() -> void:
+	if sheet.visible:
+		close_sheet()
 	if modal_open():
 		close_modal()
 		return
@@ -761,8 +777,7 @@ func show_mode_select() -> void:
 	]
 	for mode in modes:
 		var mid: String = mode[0]
-		var lock: Variant = Ach.mode_locked(mid)
-		if lock == null:
+		if Ach.mode_unlocked(mid):
 			m["v"].add_child(_btn(str(mode[1]), func(): _pick_mode(mid)))
 		else:
 			m["v"].add_child(_label(str(mode[1]) + " — locked: " + Ach.mode_lock_txt(mid), 12, Color(0.6, 0.6, 0.55)))

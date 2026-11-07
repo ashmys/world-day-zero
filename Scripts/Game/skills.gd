@@ -90,26 +90,26 @@ static func job_skill_id_of(ent) -> String:
 	return Ents.job_skill_id(ent)
 
 static func start_skill_def(id: String) -> Variant:
-	for s in DATA.tree["start_skills"]:
-		if s["id"] == id:
+	for s in DATA.tree[&"start_skills"]:
+		if s[&"id"] == id:
 			return s
 	return null
 
 static func tree_node(id: String) -> Variant:
-	for cat in DATA.tree["tree"]["cats"]:
-		for node in cat["nodes"]:
-			if node["id"] == id:
+	for cat in DATA.tree[&"tree"][&"cats"]:
+		for node in cat[&"nodes"]:
+			if node[&"id"] == id:
 				return node
 	return null
 
 static func skill_def(id: String) -> Variant:
-	for cc in DATA.classes["classes"]:
-		for sk in cc["skills"]:
-			if sk["id"] == id:
+	for cc in DATA.classes[&"classes"]:
+		for sk in cc[&"skills"]:
+			if sk[&"id"] == id:
 				return sk
 	var art = TREE_ARTS.get(id, null)
 	if art != null:
-		return {"id": id, "name": art["name"], "mp": art["mp"], "txt": art["txt"], "art": 1}
+		return {"id": id, "name": art[&"name"], "mp": art[&"mp"], "txt": art[&"txt"], "art": 1}
 	return null
 
 static func skill_shape(id: String) -> Dictionary:
@@ -119,70 +119,70 @@ static func tree_art_ok(h: Dictionary, id: String) -> bool:
 	var art = TREE_ARTS.get(id, null)
 	if art == null:
 		return true
-	if int(h.get("mp", 0)) < int(art["mp"]):
+	if int(h.get(&"mp", 0)) < int(art[&"mp"]):
 		return false
-	if art.has("stam") and int(h.get("stam", 0)) < int(art["stam"]):
+	if art.has(&"stam") and int(h.get(&"stam", 0)) < int(art[&"stam"]):
 		return false
-	if art.has("hp") and int(h.get("hp", 0)) <= int(art["hp"]):
+	if art.has(&"hp") and int(h.get(&"hp", 0)) <= int(art[&"hp"]):
 		return false
 	return true
 
 static func tree_learn(id: String) -> void:
-	if STATE.state == null or STATE.state["phase"] != "play":
+	if STATE.state == null or STATE.state[&"phase"] != "play":
 		return
 	var h = STATE.hero()
 	var node = tree_node(id)
 	if node == null:
 		return
-	h["tree"] = h.get("tree", {})
-	var cur := int(h["tree"].get(id, 0))
-	if cur >= int(node.get("max", 1)):
+	h[&"tree"] = h.get(&"tree", {})
+	var cur := int(h[&"tree"].get(id, 0))
+	if cur >= int(node.get(&"max", 1)):
 		LOG.notify("Already mastered.")
 		return
-	if int(h.get("skill_pts", 0)) <= 0:
+	if int(h.get(&"skill_pts", 0)) <= 0:
 		LOG.notify("No skill points left. Level up to earn more.")
 		return
-	if node.has("req"):
-		for req in node["req"]:
-			if int(h["tree"].get(req, 0)) <= 0:
+	if node.has(&"req"):
+		for req in node[&"req"]:
+			if int(h[&"tree"].get(req, 0)) <= 0:
 				var rq = tree_node(req)
 				var rq_name := str(req)
 				if rq != null:
-					rq_name = str(rq["name"])
+					rq_name = str(rq[&"name"])
 				LOG.notify("Requires " + rq_name + " first.")
 				return
-	h["skill_pts"] = int(h["skill_pts"]) - 1
-	h["tree"][id] = cur + 1
-	LOG.log_line("Skill learned: " + str(node["name"]) + " (rank " + str(h["tree"][id]) + ").", "good")
+	h[&"skill_pts"] = int(h[&"skill_pts"]) - 1
+	h[&"tree"][id] = cur + 1
+	LOG.log_line("Skill learned: " + str(node[&"name"]) + " (rank " + str(h[&"tree"][id]) + ").", "good")
 	var derived := Hero.calc_derived(h)
-	if int(h["hp"]) > int(derived["hp_max"]):
-		h["hp"] = int(derived["hp_max"])
-	if int(h["mp"]) > int(derived["mp_max"]):
-		h["mp"] = int(derived["mp_max"])
+	if int(h[&"hp"]) > int(derived[&"hp_max"]):
+		h[&"hp"] = int(derived[&"hp_max"])
+	if int(h[&"mp"]) > int(derived[&"mp_max"]):
+		h[&"mp"] = int(derived[&"mp_max"])
 	STATE.state_changed.emit()
 
 static func use_skill(id: String, target = null) -> void:
-	if STATE.state == null or STATE.state["phase"] != "play":
+	if STATE.state == null or STATE.state[&"phase"] != "play":
 		return
 	var h = STATE.hero()
 	var sk = skill_def(id)
 	if sk == null:
 		return
 	if TREE_ARTS.has(id):
-		if int(h["tree"].get(id, 0)) <= 0:
-			LOG.log_line("Art locked: learn " + str(sk["name"]) + " in the skill tree first.", "warn")
+		if int(h[&"tree"].get(id, 0)) <= 0:
+			LOG.log_line("Art locked: learn " + str(sk[&"name"]) + " in the skill tree first.", "warn")
 			return
-	elif not h["skill_ids"].has(id):
+	elif not h[&"skill_ids"].has(id):
 		return
 	var derived := Hero.calc_derived(h)
 	if not tree_art_ok(h, id):
 		LOG.log_line("Skill cast failed: not enough stamina, HP or MP.", "warn")
 		return
-	if int(h["mp"]) < int(sk["mp"]):
-		LOG.log_line("Skill cast failed: MP too low (need " + str(sk["mp"]) + ").", "warn")
+	if int(h[&"mp"]) < int(sk[&"mp"]):
+		LOG.log_line("Skill cast failed: MP too low (need " + str(sk[&"mp"]) + ").", "warn")
 		return
 	var sp := skill_shape(id)
-	if sp["shape"] == "self" or sp["shape"] == "adjacent":
+	if sp[&"shape"] == "self" or sp[&"shape"] == "adjacent":
 		cast_skill(id, null)
 		return
 	if target != null:
@@ -193,10 +193,10 @@ static func use_skill(id: String, target = null) -> void:
 static func tgt_active() -> bool:
 	if WorldRenderer.mode_stale():
 		return false
-	return WorldRenderer.overlay_state.has("tgt")
+	return WorldRenderer.overlay_state.has(&"tgt")
 
 static func tgt_begin(id: String) -> void:
-	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+	if STATE.state == null or STATE.state[&"phase"] != "play" or STATE.state.get(&"dying", 0):
 		return
 	var sk = skill_def(id)
 	if sk == null:
@@ -205,30 +205,30 @@ static func tgt_begin(id: String) -> void:
 	if not tree_art_ok(h, id):
 		LOG.log_line("Skill cast failed: not enough stamina, HP or MP.", "warn")
 		return
-	if int(h["mp"]) < int(sk["mp"]):
-		LOG.log_line("Skill cast failed: MP too low (need " + str(sk["mp"]) + ").", "warn")
+	if int(h[&"mp"]) < int(sk[&"mp"]):
+		LOG.log_line("Skill cast failed: MP too low (need " + str(sk[&"mp"]) + ").", "warn")
 		return
 	Walk.stop_walk()
 	var sp := skill_shape(id)
-	WorldRenderer.overlay_state["tgt"] = {"id": id, "shape": str(sp["shape"]), "reach": int(sp["reach"])}
+	WorldRenderer.overlay_state[&"tgt"] = {"id": id, "shape": str(sp[&"shape"]), "reach": int(sp[&"reach"])}
 	WorldRenderer.mode_stamp()
-	LOG.notify(str(sk["name"]) + ": pick a highlighted tile — Esc or Cancel aborts.")
+	LOG.notify(str(sk[&"name"]) + ": pick a highlighted tile — Esc or Cancel aborts.")
 
 static func tgt_cancel() -> void:
 	if not tgt_active():
 		return
-	WorldRenderer.overlay_state.erase("tgt")
+	WorldRenderer.overlay_state.erase(&"tgt")
 	LOG.notify("Targeting cancelled.")
 
 static func tgt_tap(wx: int, wy: int) -> void:
 	if not tgt_active():
 		return
-	var id := str(WorldRenderer.overlay_state["tgt"]["id"])
+	var id := str(WorldRenderer.overlay_state[&"tgt"][&"id"])
 	var tiles: Variant = tgt_tiles(id, wx, wy)
 	if tiles == null:
 		LOG.notify("No valid target there — pick a highlighted tile, or Cancel.")
 		return
-	WorldRenderer.overlay_state.erase("tgt")
+	WorldRenderer.overlay_state.erase(&"tgt")
 	use_skill(id, {"x": wx, "y": wy})
 
 static func ranged_spot_block(wx: int, wy: int) -> bool:
@@ -236,47 +236,47 @@ static func ranged_spot_block(wx: int, wy: int) -> bool:
 		return true
 	var o = WORLD.obj_at(wx, wy)
 	if o != null:
-		var d: Dictionary = DATA.world["objs"][o["k"]]
-		if int(d.get("block", 0)) != 0 or int(d.get("solid", 0)) != 0:
+		var d: Dictionary = DATA.world[&"objs"][o[&"k"]]
+		if int(d.get(&"block", 0)) != 0 or int(d.get(&"solid", 0)) != 0:
 			return true
 	var td = WORLD.tile_def(WORLD.tile_at(wx, wy))
-	if td != null and int(td.get("pass", 1)) == 0 and int(td.get("swim", 0)) == 0:
+	if td != null and int(td.get(&"pass", 1)) == 0 and int(td.get(&"swim", 0)) == 0:
 		return true
 	return false
 
 static func tgt_tiles(id: String, wx: int, wy: int) -> Variant:
 	var h = STATE.hero()
 	var sp := skill_shape(id)
-	var dv := Rng.dist(wx, wy, int(h["pos"]["x"]), int(h["pos"]["y"]))
-	if dv > int(sp["reach"]):
+	var dv := Rng.dist(wx, wy, int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]))
+	if dv > int(sp[&"reach"]):
 		return null
-	if str(sp["shape"]) == "teleport":
+	if str(sp[&"shape"]) == "teleport":
 		if not WORLD.passable(wx, wy) or WORLD.mob_at(wx, wy) != null or WORLD.npc_at(wx, wy) != null:
 			return null
 		return [[wx, wy]]
-	if int(sp["reach"]) <= 1:
-		if not Path.melee_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy):
+	if int(sp[&"reach"]) <= 1:
+		if not Path.melee_line(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), wx, wy):
 			return null
-		if str(sp["shape"]) == "single":
+		if str(sp[&"shape"]) == "single":
 			if WORLD.ent_any_at(wx, wy) == null:
 				return null
 			return [[wx, wy]]
-	elif not Path.attack_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy) and not ranged_spot_block(wx, wy):
+	elif not Path.attack_line(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), wx, wy) and not ranged_spot_block(wx, wy):
 		return null
-	if str(sp["shape"]) == "single":
+	if str(sp[&"shape"]) == "single":
 		if WORLD.ent_any_at(wx, wy) == null and not ranged_spot_block(wx, wy):
 			return null
 		return [[wx, wy]]
-	if str(sp["shape"]) == "line":
-		var dx := Rng.sgn(wx - int(h["pos"]["x"]))
-		var dy := Rng.sgn(wy - int(h["pos"]["y"]))
+	if str(sp[&"shape"]) == "line":
+		var dx := Rng.sgn(wx - int(h[&"pos"][&"x"]))
+		var dy := Rng.sgn(wy - int(h[&"pos"][&"y"]))
 		if dx == 0 and dy == 0:
 			return null
 		var out := []
 		for idx in range(1, 4):
-			out.append([int(h["pos"]["x"]) + dx * idx, int(h["pos"]["y"]) + dy * idx])
+			out.append([int(h[&"pos"][&"x"]) + dx * idx, int(h[&"pos"][&"y"]) + dy * idx])
 		return out
-	if str(sp["shape"]) == "burst":
+	if str(sp[&"shape"]) == "burst":
 		var out2 := []
 		for oy in range(-1, 2):
 			for ox in range(-1, 2):
@@ -287,21 +287,21 @@ static func tgt_tiles(id: String, wx: int, wy: int) -> Variant:
 static func tgt_valid_tiles(id: String) -> Array:
 	var h = STATE.hero()
 	var sp := skill_shape(id)
-	var reach := int(sp["reach"])
+	var reach := int(sp[&"reach"])
 	var out := []
 	for dy in range(-reach, reach + 1):
 		for dx in range(-reach, reach + 1):
 			if dx == 0 and dy == 0:
 				continue
-			var wx := int(h["pos"]["x"]) + dx
-			var wy := int(h["pos"]["y"]) + dy
-			if str(sp["shape"]) == "teleport":
+			var wx := int(h[&"pos"][&"x"]) + dx
+			var wy := int(h[&"pos"][&"y"]) + dy
+			if str(sp[&"shape"]) == "teleport":
 				if WORLD.passable(wx, wy) and WORLD.mob_at(wx, wy) == null and WORLD.npc_at(wx, wy) == null:
 					out.append([wx, wy])
 				continue
-			if int(sp["reach"]) > 1 and not Path.attack_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy) and not ranged_spot_block(wx, wy):
+			if int(sp[&"reach"]) > 1 and not Path.attack_line(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), wx, wy) and not ranged_spot_block(wx, wy):
 				continue
-			if int(sp["reach"]) <= 1 and not Path.melee_line(int(h["pos"]["x"]), int(h["pos"]["y"]), wx, wy):
+			if int(sp[&"reach"]) <= 1 and not Path.melee_line(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), wx, wy):
 				continue
 			out.append([wx, wy])
 	return out
@@ -310,7 +310,7 @@ static func tgt_hot_tiles(id: String) -> Array:
 	var sp := skill_shape(id)
 	var out := []
 	for t in tgt_valid_tiles(id):
-		if WORLD.ent_any_at(int(t[0]), int(t[1])) != null or (int(sp["reach"]) > 1 and ranged_spot_block(int(t[0]), int(t[1]))):
+		if WORLD.ent_any_at(int(t[0]), int(t[1])) != null or (int(sp[&"reach"]) > 1 and ranged_spot_block(int(t[0]), int(t[1]))):
 			out.append(t)
 	return out
 
@@ -318,14 +318,14 @@ static func cast_skill(id: String, tgt) -> void:
 	var h = STATE.hero()
 	var sk = skill_def(id)
 	var art = TREE_ARTS.get(id, null)
-	var cost := int(sk["mp"])
-	if art != null and int(art.get("stam", 0)) > 0:
-		h["stam"] = int(h["stam"]) - int(art["stam"])
-	if art != null and int(art.get("hp", 0)) > 0:
-		h["hp"] = int(h["hp"]) - int(art["hp"])
-	h["mp"] = int(h["mp"]) - cost
+	var cost := int(sk[&"mp"])
+	if art != null and int(art.get(&"stam", 0)) > 0:
+		h[&"stam"] = int(h[&"stam"]) - int(art[&"stam"])
+	if art != null and int(art.get(&"hp", 0)) > 0:
+		h[&"hp"] = int(h[&"hp"]) - int(art[&"hp"])
+	h[&"mp"] = int(h[&"mp"]) - cost
 	var derived := Hero.calc_derived(h)
-	var pos: Dictionary = h["pos"]
+	var pos: Dictionary = h[&"pos"]
 	match id:
 		"strike", "sickle", "hammerblow", "pounce", "rampage", "palm", "soulpalm", "insight", "smite", "plunder":
 			_skill_hit_adjacent(id, h, derived)
@@ -342,15 +342,15 @@ static func cast_skill(id: String, tgt) -> void:
 		"guard", "decree", "drill", "shieldbash", "trample", "wardtale":
 			_skill_guard(id, h, derived)
 		"ward":
-			h["buff"]["shield"] = {"v": 12, "t": 3}
+			h[&"buff"][&"shield"] = {"v": 12, "t": 3}
 			LOG.log_line("A mana ward shimmer into being around you.", "good")
 		"meditate":
-			h["buff"]["mp_regen"] = {"t": 6}
+			h[&"buff"][&"mp_regen"] = {"t": 6}
 			LOG.log_line("You steady your breath; mana gathers each turn.", "good")
 		"calm", "salve", "mend", "sanctify", "healart":
 			_skill_heal(id, h, derived)
 		"echo":
-			h["buff"]["echo"] = {"t": 4}
+			h[&"buff"][&"echo"] = {"t": 4}
 			LOG.log_line("An echo spirit splits from you — it will strike for 4 turns.", "good")
 		"drain":
 			_skill_drain(h, derived, tgt)
@@ -359,33 +359,33 @@ static func cast_skill(id: String, tgt) -> void:
 		"track":
 			_skill_track()
 		"focus1":
-			h["poison"] = null
-			h["mp"] = mini(int(derived["mp_max"]), int(h["mp"]) + 4)
+			h[&"poison"] = null
+			h[&"mp"] = mini(int(derived[&"mp_max"]), int(h[&"mp"]) + 4)
 			LOG.log_line("Your mind clears; the poison burns away.", "good")
 		"lungs1":
-			h["stam"] = int(derived["stam_max"])
+			h[&"stam"] = int(derived[&"stam_max"])
 			LOG.log_line("Second wind — your breath returns.", "good")
 		"camp1":
-			h["hp"] = mini(int(derived["hp_max"]), int(h["hp"]) + int(round(float(derived["hp_max"]) * 0.1)))
+			h[&"hp"] = mini(int(derived[&"hp_max"]), int(h[&"hp"]) + int(round(float(derived[&"hp_max"]) * 0.1)))
 			LOG.log_line("You patch your wounds with field craft.", "good")
 		"forage1":
 			_skill_forage()
 		"wall1":
-			h["buff"]["def"] = {"v": 6, "t": 3}
+			h[&"buff"][&"def"] = {"v": 6, "t": 3}
 			LOG.log_line("You brace: defense +6 for 3 turns.", "good")
 		"wall2":
-			if int(h["hp"]) < int(derived["hp_max"]) / 2:
-				h["hp"] = mini(int(derived["hp_max"]), int(h["hp"]) + int(round(float(derived["hp_max"]) * 0.2)))
-				h["buff"]["def"] = {"v": 8, "t": 2}
+			if int(h[&"hp"]) < int(derived[&"hp_max"]) / 2:
+				h[&"hp"] = mini(int(derived[&"hp_max"]), int(h[&"hp"]) + int(round(float(derived[&"hp_max"]) * 0.2)))
+				h[&"buff"][&"def"] = {"v": 8, "t": 2}
 			else:
-				h["buff"]["def"] = {"v": 4, "t": 3}
+				h[&"buff"][&"def"] = {"v": 4, "t": 3}
 			LOG.log_line("Last stand!", "good")
 		"font1":
-			h["mp"] = mini(int(derived["mp_max"]), int(h["mp"]) + 6)
+			h[&"mp"] = mini(int(derived[&"mp_max"]), int(h[&"mp"]) + 6)
 		"font2":
-			h["mp"] = mini(int(derived["mp_max"]), int(h["mp"]) + 16)
+			h[&"mp"] = mini(int(derived[&"mp_max"]), int(h[&"mp"]) + 16)
 		_:
-			LOG.log_line("You call on " + str(sk["name"]) + ".", "sys")
+			LOG.log_line("You call on " + str(sk[&"name"]) + ".", "sys")
 	Turn.end_turn()
 
 static func _adj_hostiles() -> Array:
@@ -395,7 +395,7 @@ static func _adj_hostiles() -> Array:
 		for dx in range(-1, 2):
 			if dx == 0 and dy == 0:
 				continue
-			var e = WORLD.ent_any_at(int(h["pos"]["x"]) + dx, int(h["pos"]["y"]) + dy)
+			var e = WORLD.ent_any_at(int(h[&"pos"][&"x"]) + dx, int(h[&"pos"][&"y"]) + dy)
 			if e != null and Combat.ent_hostile(e):
 				out.append(e)
 	return out
@@ -415,7 +415,7 @@ static func _skill_hit_adjacent(id: String, h: Dictionary, derived: Dictionary, 
 	var def_ignore := id in ["soulpalm", "insight", "hammerblow"]
 	Combat.swing_skill(foes[0], h, derived, mul, def_ignore, poison)
 	if id == "sickle":
-		h["hp"] = mini(int(derived["hp_max"]), int(h["hp"]) + 2)
+		h[&"hp"] = mini(int(derived[&"hp_max"]), int(h[&"hp"]) + 2)
 
 static func _skill_hit_at(id: String, h: Dictionary, derived: Dictionary, tgt) -> void:
 	if tgt == null:
@@ -424,19 +424,19 @@ static func _skill_hit_at(id: String, h: Dictionary, derived: Dictionary, tgt) -
 	var tx: int
 	var ty: int
 	if tgt is Dictionary:
-		tx = int(tgt.get("x", 0))
-		ty = int(tgt.get("y", 0))
+		tx = int(tgt.get(&"x", 0))
+		ty = int(tgt.get(&"y", 0))
 	else:
 		return
 	var e = WORLD.ent_any_at(tx, ty)
-	var dmg_base := float(derived["atk"]) * 0.9
+	var dmg_base := float(derived[&"atk"]) * 0.9
 	var max_d: int = 4
 	if id == "aim":
 		max_d = 5
 	if id == "coinshot":
 		dmg_base = 14.0
-		h["gold"] = maxi(0, int(h["gold"]) - 3)
-	if e == null or Rng.dist(int(h["pos"]["x"]), int(h["pos"]["y"]), tx, ty) > max_d:
+		h[&"gold"] = maxi(0, int(h[&"gold"]) - 3)
+	if e == null or Rng.dist(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), tx, ty) > max_d:
 		LOG.log_line("Out of range or empty ground.", "warn")
 		return
 	Combat.deal_player_damage(e, int(round(dmg_base * (0.85 + STATE.rng.rnd() * 0.3))), str(skill_display_name(id)))
@@ -445,8 +445,8 @@ static func _skill_burst(id: String, h: Dictionary, derived: Dictionary, tgt) ->
 	if tgt == null:
 		LOG.log_line("No target picked.", "warn")
 		return
-	var tx := int(tgt.get("x", 0))
-	var ty := int(tgt.get("y", 0))
+	var tx := int(tgt.get(&"x", 0))
+	var ty := int(tgt.get(&"y", 0))
 	var dmg := 12
 	if id == "fireball":
 		dmg = 16
@@ -454,10 +454,10 @@ static func _skill_burst(id: String, h: Dictionary, derived: Dictionary, tgt) ->
 		for dx in range(-1, 2):
 			var e = WORLD.ent_any_at(tx + dx, ty + dy)
 			if e != null and Combat.ent_hostile(e):
-				Combat.deal_player_damage(e, dmg, str(skill_def(id)["name"]))
+				Combat.deal_player_damage(e, dmg, str(skill_def(id)[&"name"]))
 				if id == "iceball":
-					e["stun"] = 2
-	LOG.log_line("The " + str(skill_def(id)["name"]) + " bursts.", "good")
+					e[&"stun"] = 2
+	LOG.log_line("The " + str(skill_def(id)[&"name"]) + " bursts.", "good")
 
 static func _skill_line(id: String, h: Dictionary, derived: Dictionary, tgt) -> void:
 	var reach := 3
@@ -466,16 +466,16 @@ static func _skill_line(id: String, h: Dictionary, derived: Dictionary, tgt) -> 
 	var dx := 0
 	var dy := 0
 	if tgt != null:
-		var ddx: int = int(tgt.get("x", 0)) - int(h["pos"]["x"])
-		var ddy: int = int(tgt.get("y", 0)) - int(h["pos"]["y"])
+		var ddx: int = int(tgt.get(&"x", 0)) - int(h[&"pos"][&"x"])
+		var ddy: int = int(tgt.get(&"y", 0)) - int(h[&"pos"][&"y"])
 		dx = Rng.sgn(ddx)
 		dy = Rng.sgn(ddy)
 	for step in range(1, reach + 1):
-		var wx: int = int(h["pos"]["x"]) + dx * step
-		var wy: int = int(h["pos"]["y"]) + dy * step
+		var wx: int = int(h[&"pos"][&"x"]) + dx * step
+		var wy: int = int(h[&"pos"][&"y"]) + dy * step
 		var e = WORLD.ent_any_at(wx, wy)
 		if e != null:
-			Combat.deal_player_damage(e, 12, str(skill_def(id)["name"]))
+			Combat.deal_player_damage(e, 12, str(skill_def(id)[&"name"]))
 
 static func _skill_adjacent_all(id: String, h: Dictionary, derived: Dictionary) -> void:
 	var foes := _adj_hostiles()
@@ -483,88 +483,88 @@ static func _skill_adjacent_all(id: String, h: Dictionary, derived: Dictionary) 
 		LOG.log_line("No foes beside you.", "warn")
 		return
 	for f in foes:
-		Combat.deal_player_damage(f, maxi(1, int(round(float(derived["atk"]) * 0.6))), str(skill_def(id)["name"]))
+		Combat.deal_player_damage(f, maxi(1, int(round(float(derived[&"atk"]) * 0.6))), str(skill_def(id)[&"name"]))
 		if id == "howl" and f is Dictionary:
-			f["mark"] = 8
+			f[&"mark"] = 8
 
 static func _skill_guard(id: String, h: Dictionary, derived: Dictionary) -> void:
 	var turns := 4
 	if id == "guard":
 		turns = 5
-	var val := 4 + int(round(float(derived["def"]) * 0.1))
+	var val := 4 + int(round(float(derived[&"def"]) * 0.1))
 	if id == "decree":
 		val = 6
 	if id == "drill":
 		val = 5
-	h["buff"]["def"] = {"v": val, "t": turns}
+	h[&"buff"][&"def"] = {"v": val, "t": turns}
 	LOG.log_line("You brace: defense +" + str(val) + " for " + str(turns) + " turns.", "good")
 
 static func _skill_heal(id: String, h: Dictionary, derived: Dictionary) -> void:
-	var amount := 18 + int(derived["int"])
+	var amount := 18 + int(derived[&"int"])
 	if id == "salve":
-		amount = 10 + int(derived["int"])
+		amount = 10 + int(derived[&"int"])
 	if id == "healart":
-		amount = 14 + int(derived["int"]) * int(Hero.tree_rank(h, "healart") + 1)
+		amount = 14 + int(derived[&"int"]) * int(Hero.tree_rank(h, "healart") + 1)
 	if id == "calm":
 		amount = 6
 	if id == "sanctify":
-		amount = 12 + int(derived["int"])
-		h["poison"] = null
-	var healed := mini(int(derived["hp_max"]), int(h["hp"]) + amount) - int(h["hp"])
-	h["hp"] = int(h["hp"]) + healed
+		amount = 12 + int(derived[&"int"])
+		h[&"poison"] = null
+	var healed := mini(int(derived[&"hp_max"]), int(h[&"hp"]) + amount) - int(h[&"hp"])
+	h[&"hp"] = int(h[&"hp"]) + healed
 	LOG.log_line("Warmth spreads: you recover " + str(healed) + " HP.", "good")
 
 static func _skill_drain(h: Dictionary, derived: Dictionary, tgt) -> void:
-	var e = WORLD.ent_any_at(int(h["pos"]["x"]) + 1, int(h["pos"]["y"]))
+	var e = WORLD.ent_any_at(int(h[&"pos"][&"x"]) + 1, int(h[&"pos"][&"y"]))
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			if e != null:
 				break
-			e = WORLD.ent_any_at(int(h["pos"]["x"]) + dx, int(h["pos"]["y"]) + dy)
+			e = WORLD.ent_any_at(int(h[&"pos"][&"x"]) + dx, int(h[&"pos"][&"y"]) + dy)
 	if e == null:
 		LOG.log_line("No foe beside you to siphon.", "warn")
 		return
-	var dmg := maxi(1, int(round(float(derived["atk"]) * 0.8)))
+	var dmg := maxi(1, int(round(float(derived[&"atk"]) * 0.8)))
 	Combat.deal_player_damage(e, dmg, "Siphon")
-	h["hp"] = mini(int(derived["hp_max"]), int(h["hp"]) + dmg / 2)
+	h[&"hp"] = mini(int(derived[&"hp_max"]), int(h[&"hp"]) + dmg / 2)
 
 static func _skill_blink(id: String, h: Dictionary, tgt) -> void:
 	var reach := 8
 	if id == "shadow":
 		reach = 3
-	var pos: Dictionary = h["pos"]
-	var tx := int(pos["x"])
-	var ty := int(pos["y"])
+	var pos: Dictionary = h[&"pos"]
+	var tx := int(pos[&"x"])
+	var ty := int(pos[&"y"])
 	if tgt != null:
-		tx = int(tgt.get("x", tx))
-		ty = int(tgt.get("y", ty))
-	if Rng.dist(int(pos["x"]), int(pos["y"]), tx, ty) > reach or not WORLD.passable(tx, ty):
+		tx = int(tgt.get(&"x", tx))
+		ty = int(tgt.get(&"y", ty))
+	if Rng.dist(int(pos[&"x"]), int(pos[&"y"]), tx, ty) > reach or not WORLD.passable(tx, ty):
 		LOG.log_line("No valid tile in reach.", "warn")
 		return
-	h["pos"]["x"] = tx
-	h["pos"]["y"] = ty
+	h[&"pos"][&"x"] = tx
+	h[&"pos"][&"y"] = ty
 	WORLD.fov()
 	LOG.log_line("You step through shadow and appear elsewhere.", "good")
 
 static func _skill_track() -> void:
 	var h = STATE.hero()
 	var found := 0
-	for m in WORLD.world["mobs"]:
-		if int(m["hp"]) > 0 and Rng.dist(int(m["x"]), int(m["y"]), int(h["pos"]["x"]), int(h["pos"]["y"])) <= 10:
-			m["mark"] = 8
+	for m in WORLD.world[&"mobs"]:
+		if int(m[&"hp"]) > 0 and Rng.dist(int(m[&"x"]), int(m[&"y"]), int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"])) <= 10:
+			m[&"mark"] = 8
 			found += 1
 	LOG.log_line("You mark " + str(found) + " creatures nearby.", "sys")
 
 static func _skill_forage() -> void:
 	var h = STATE.hero()
-	var ch := WORLD.tile_at(int(h["pos"]["x"]), int(h["pos"]["y"]))
+	var ch := WORLD.tile_at(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]))
 	if DATA.WILD_FOOD_TILES.has(ch) or ch in ["g", "f", "m", "h"]:
 		var forage_ch := "g"
 		if DATA.WILD_FOOD_TILES.has(ch):
 			forage_ch = ch
 		var it := Items.gen_food_item(forage_ch)
 		Items.bag_add(h, it)
-		LOG.log_line("You forage " + str(it["name"]) + ".", "good")
+		LOG.log_line("You forage " + str(it[&"name"]) + ".", "good")
 	else:
 		LOG.log_line("Nothing edible grows here.", "sys")
 
@@ -573,16 +573,16 @@ static func skill_auto_tick() -> void:
 		return
 	var h = STATE.hero()
 	var derived := Hero.calc_derived(h)
-	if int(h["hp"]) < int(derived["hp_max"]) * 0.35 and not h.get("auto_heal_cd", 0):
+	if int(h[&"hp"]) < int(derived[&"hp_max"]) * 0.35 and not h.get(&"auto_heal_cd", 0):
 		var foes := _adj_hostiles()
 		if not foes.is_empty():
-			h["buff"]["def"] = {"v": 4 + int(round(float(derived["def"]) * 0.1)), "t": 2}
-			h["auto_heal_cd"] = 8
-	if h.has("auto_heal_cd") and int(h["auto_heal_cd"]) > 0:
-		h["auto_heal_cd"] = int(h["auto_heal_cd"]) - 1
+			h[&"buff"][&"def"] = {"v": 4 + int(round(float(derived[&"def"]) * 0.1)), "t": 2}
+			h[&"auto_heal_cd"] = 8
+	if h.has(&"auto_heal_cd") and int(h[&"auto_heal_cd"]) > 0:
+		h[&"auto_heal_cd"] = int(h[&"auto_heal_cd"]) - 1
 
 static func skill_display_name(id: String) -> String:
 	var sk = skill_def(id)
 	if sk != null:
-		return str(sk["name"])
+		return str(sk[&"name"])
 	return id

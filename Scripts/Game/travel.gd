@@ -25,7 +25,7 @@ static func travel_char_open(ch: String) -> bool:
 	var ent: Variant = DATA.tile_idx.get(ch, null)
 	if ent == null:
 		return false
-	if int(ent.get("pass", 0)) == 1 or int(ent.get("swim", 0)) == 1:
+	if int(ent.get(&"pass", 0)) == 1 or int(ent.get(&"swim", 0)) == 1:
 		return true
 	return false
 
@@ -40,20 +40,20 @@ static func chunk_town_near(cx: int, cy: int) -> bool:
 				continue
 			var tp := Towns.town_pos(sx, sy)
 			var sh := Towns.town_shape(sx, sy)
-			var marg: int = int(ceil(float(sh["r_max"]))) + 4
-			if int(tp["x"]) + marg < cx * DATA.CS:
+			var marg: int = int(ceil(float(sh[&"r_max"]))) + 4
+			if int(tp[&"x"]) + marg < cx * DATA.CS:
 				continue
-			if int(tp["x"]) - marg >= cx * DATA.CS + DATA.CS:
+			if int(tp[&"x"]) - marg >= cx * DATA.CS + DATA.CS:
 				continue
-			if int(tp["y"]) + marg < cy * DATA.CS:
+			if int(tp[&"y"]) + marg < cy * DATA.CS:
 				continue
-			if int(tp["y"]) - marg >= cy * DATA.CS + DATA.CS:
+			if int(tp[&"y"]) - marg >= cy * DATA.CS + DATA.CS:
 				continue
 			return true
 	return false
 
 static func chunk_probe(cx: int, cy: int) -> Dictionary:
-	var key := str(WORLD.z()) + "|" + str(STATE.state["seed_text"]) + "|" + str(cx) + "," + str(cy)
+	var key := str(WORLD.z()) + "|" + str(STATE.state[&"seed_text"]) + "|" + str(cx) + "," + str(cy)
 	var hit: Variant = chunk_cache.get(key, null)
 	if hit != null:
 		return hit
@@ -125,24 +125,24 @@ static func chunk_impassable(cx: int, cy: int) -> bool:
 	if WORLD.z() < 1 and chunk_town_near(cx, cy):
 		return false
 	var pr := chunk_probe(cx, cy)
-	if int(pr["water"]) >= 16:
+	if int(pr[&"water"]) >= 16:
 		return true
-	if int(pr["blocked"]) >= 14 and int(pr["blocked"]) * 2 >= int(pr["natural"]):
+	if int(pr[&"blocked"]) >= 14 and int(pr[&"blocked"]) * 2 >= int(pr[&"natural"]):
 		return true
-	if int(pr["sides_closed"]) >= 4:
+	if int(pr[&"sides_closed"]) >= 4:
 		return true
 	return false
 
 static func chunk_step_cost(cx: int, cy: int) -> float:
 	var pr := chunk_probe(cx, cy)
 	var cost := 0.75
-	if str(pr["ch"]) == "M":
+	if str(pr[&"ch"]) == "M":
 		cost = 1.05
-	elif str(pr["ch"]) == "h" or str(pr["ch"]) == "m":
+	elif str(pr[&"ch"]) == "h" or str(pr[&"ch"]) == "m":
 		cost = 0.9
-	if int(pr["water"]) >= 10:
+	if int(pr[&"water"]) >= 10:
 		cost = 1.35
-	elif str(pr["ch"]) == "w":
+	elif str(pr[&"ch"]) == "w":
 		cost = 1.25
 	cost += float(chunk_danger(cx, cy)) * 0.03
 	return cost
@@ -157,15 +157,15 @@ static func chunk_route(cx0: int, cy0: int, cx1: int, cy1: int) -> Variant:
 		guard += 1
 		var best_i := 0
 		for idx in range(1, open_list.size()):
-			if float(open_list[idx]["f"]) < float(open_list[best_i]["f"]):
+			if float(open_list[idx][&"f"]) < float(open_list[best_i][&"f"]):
 				best_i = idx
-			elif float(open_list[idx]["f"]) == float(open_list[best_i]["f"]) and float(open_list[idx]["e"]) < float(open_list[best_i]["e"]):
+			elif float(open_list[idx][&"f"]) == float(open_list[best_i][&"f"]) and float(open_list[idx][&"e"]) < float(open_list[best_i][&"e"]):
 				best_i = idx
 		var cur: Dictionary = open_list.pop_at(best_i)
-		var cur_k := str(cur["x"]) + "," + str(cur["y"])
-		if float(cur["g"]) > float(best_g[cur_k]):
+		var cur_k := str(cur[&"x"]) + "," + str(cur[&"y"])
+		if float(cur[&"g"]) > float(best_g[cur_k]):
 			continue
-		if int(cur["x"]) == cx1 and int(cur["y"]) == cy1:
+		if int(cur[&"x"]) == cx1 and int(cur[&"y"]) == cy1:
 			var out: Array = []
 			var walk_k: Variant = cur_k
 			while walk_k != null:
@@ -175,15 +175,15 @@ static func chunk_route(cx0: int, cy0: int, cx1: int, cy1: int) -> Variant:
 			out.pop_front()
 			return out
 		for didx in range(SECTOR_DIRS.size()):
-			var nx: int = int(cur["x"]) + int(SECTOR_DIRS[didx][0])
-			var ny: int = int(cur["y"]) + int(SECTOR_DIRS[didx][1])
+			var nx: int = int(cur[&"x"]) + int(SECTOR_DIRS[didx][0])
+			var ny: int = int(cur[&"y"]) + int(SECTOR_DIRS[didx][1])
 			var is_dst: bool = nx == cx1 and ny == cy1
 			if is_dst and chunk_impassable(nx, ny):
 				return null
 			if not is_dst and chunk_impassable(nx, ny):
 				continue
 			var n_k := str(nx) + "," + str(ny)
-			var next_g := float(cur["g"]) + chunk_step_cost(nx, ny)
+			var next_g := float(cur[&"g"]) + chunk_step_cost(nx, ny)
 			if best_g.has(n_k) and float(best_g[n_k]) <= next_g:
 				continue
 			best_g[n_k] = next_g
@@ -194,7 +194,7 @@ static func chunk_route(cx0: int, cy0: int, cx1: int, cy1: int) -> Variant:
 	return null
 
 static func sector_terrain_of(sx: int, sy: int) -> Dictionary:
-	var key := str(WORLD.z()) + "|" + str(STATE.state["seed_text"]) + "|" + str(sx) + "," + str(sy)
+	var key := str(WORLD.z()) + "|" + str(STATE.state[&"seed_text"]) + "|" + str(sx) + "," + str(sy)
 	var hit: Variant = sec_terrain_cache.get(key, null)
 	if hit != null:
 		return hit
@@ -220,31 +220,31 @@ static func sector_terrain_of(sx: int, sy: int) -> Dictionary:
 	return out
 
 static func sector_terrain_label(tt: Dictionary) -> String:
-	var ent: Variant = DATA.tile_idx.get(str(tt["ch"]), null)
+	var ent: Variant = DATA.tile_idx.get(str(tt[&"ch"]), null)
 	if ent == null:
-		return str(tt["ch"])
-	return str(ent["name"])
+		return str(tt[&"ch"])
+	return str(ent[&"name"])
 
 static func sector_step_cost(sx: int, sy: int) -> float:
 	var tt := sector_terrain_of(sx, sy)
 	var cost := 0.75
-	if str(tt["ch"]) == "M":
+	if str(tt[&"ch"]) == "M":
 		cost = 1.05
-	elif str(tt["ch"]) == "h" or str(tt["ch"]) == "m":
+	elif str(tt[&"ch"]) == "h" or str(tt[&"ch"]) == "m":
 		cost = 0.9
-	if int(tt["water"]) >= 13:
+	if int(tt[&"water"]) >= 13:
 		cost = 1.35
-	elif str(tt["ch"]) == "o":
+	elif str(tt[&"ch"]) == "o":
 		cost = 1.6
-	elif str(tt["ch"]) == "w":
+	elif str(tt[&"ch"]) == "w":
 		cost = 1.25
 	return cost
 
 static func sector_impassable(sx: int, sy: int) -> bool:
 	var tt := sector_terrain_of(sx, sy)
-	if str(tt["ch"]) == "o":
+	if str(tt[&"ch"]) == "o":
 		return true
-	if int(tt["water"]) >= 13:
+	if int(tt[&"water"]) >= 13:
 		return true
 	return false
 
@@ -257,11 +257,11 @@ static func sector_turns(sx0: int, sy0: int, sx1: int, sy1: int) -> int:
 	var dy := absi(cy1 - cy0)
 	var mul := 1.0
 	var tt := sector_terrain_of(sx1, sy1)
-	if str(tt["ch"]) == "M":
+	if str(tt[&"ch"]) == "M":
 		mul = 1.35
-	elif int(tt["water"]) >= 13:
+	elif int(tt[&"water"]) >= 13:
 		mul = 1.6
-	elif str(tt["ch"]) == "h" or str(tt["ch"]) == "m":
+	elif str(tt[&"ch"]) == "h" or str(tt[&"ch"]) == "m":
 		mul = 1.15
 	return maxi(6, int(round(sqrt(float(dx * dx + dy * dy)) * float(DATA.CS) * 0.75 * mul)))
 
@@ -310,7 +310,7 @@ static func travel_segs_build(from_x: int, from_y: int, route: Array, tx: int, t
 static func travel_turns_of(segs: Array) -> int:
 	var total := 0
 	for seg in segs:
-		total += int(seg["turns"])
+		total += int(seg[&"turns"])
 	return maxi(4, total)
 
 static func route_danger(route: Variant) -> Dictionary:
@@ -333,16 +333,16 @@ static func coords_text(wx: int, wy: int) -> String:
 	return "(" + str(wx) + ", " + str(wy) + ")"
 
 static func region_name_at(wx: int, wy: int) -> String:
-	var nm: String = str(WorldGen.region_theme_at(wx, wy)["name"])
+	var nm: String = str(WorldGen.region_theme_at(wx, wy)[&"name"])
 	if nm == "":
 		return "the wilds"
 	return nm
 
 static func place_where(wx: int, wy: int) -> String:
 	var hero = STATE.hero()
-	var dx: int = wx - int(hero["pos"]["x"])
-	var dy: int = wy - int(hero["pos"]["y"])
-	var d := Rng.dist(int(hero["pos"]["x"]), int(hero["pos"]["y"]), wx, wy)
+	var dx: int = wx - int(hero[&"pos"][&"x"])
+	var dy: int = wy - int(hero[&"pos"][&"y"])
+	var d := Rng.dist(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"]), wx, wy)
 	return "direction " + Rng.compass(dx, dy) + ", " + str(d) + " tiles away (x " + str(wx) + ", y " + str(wy) + ")"
 
 static func carry_locked() -> bool:
@@ -350,7 +350,7 @@ static func carry_locked() -> bool:
 	if hero == null:
 		return false
 	var caps := Hero.carry_caps(hero)
-	return Items.bag_weight(hero) >= float(caps["w_over"]) - 0.000001
+	return Items.bag_weight(hero) >= float(caps[&"w_over"]) - 0.000001
 
 static func walkable_near(tx: int, ty: int, max_r: int) -> Variant:
 	var hero = STATE.hero()
@@ -367,7 +367,7 @@ static func walkable_near(tx: int, ty: int, max_r: int) -> Variant:
 				var ny := ty + dy
 				if not WORLD.walkable(nx, ny) or WORLD.mob_at(nx, ny) != null or WORLD.npc_at(nx, ny) != null:
 					continue
-				var spot_d := Rng.dist(int(hero["pos"]["x"]), int(hero["pos"]["y"]), nx, ny)
+				var spot_d := Rng.dist(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"]), nx, ny)
 				var score := ring * 1000 + spot_d
 				if score < best_d:
 					best_d = score
@@ -390,7 +390,7 @@ static func travel_landing(tx: int, ty: int) -> Dictionary:
 	return {"x": tx, "y": ty}
 
 static func sector_tap(sx: int, sy: int) -> void:
-	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+	if STATE.state == null or STATE.state[&"phase"] != "play" or STATE.state.get(&"dying", 0):
 		return
 	if WORLD.z() >= 1:
 		LOG.notify("No roads down here — climb out first.")
@@ -398,10 +398,10 @@ static func sector_tap(sx: int, sy: int) -> void:
 	var hero = STATE.hero()
 	if hero == null:
 		return
-	var csx: int = WORLD.sec_of(int(hero["pos"]["x"]))
-	var csy: int = WORLD.sec_of(int(hero["pos"]["y"]))
+	var csx: int = WORLD.sec_of(int(hero[&"pos"][&"x"]))
+	var csy: int = WORLD.sec_of(int(hero[&"pos"][&"y"]))
 	if sx == csx and sy == csy:
-		LOG.notify("You are here — the " + region_name_at(int(hero["pos"]["x"]), int(hero["pos"]["y"])) + " region " + coords_text(int(hero["pos"]["x"]), int(hero["pos"]["y"])))
+		LOG.notify("You are here — the " + region_name_at(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])) + " region " + coords_text(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])))
 		return
 	if sector_impassable(sx, sy):
 		var tt0 := sector_terrain_of(sx, sy)
@@ -415,32 +415,32 @@ static func sector_tap(sx: int, sy: int) -> void:
 		return
 	var dst_cx: int = WORLD.chunk_of_x(probe_x)
 	var dst_cy: int = WORLD.chunk_of_x(probe_y)
-	var cur_cx: int = WORLD.chunk_of_x(int(hero["pos"]["x"]))
-	var cur_cy: int = WORLD.chunk_of_x(int(hero["pos"]["y"]))
+	var cur_cx: int = WORLD.chunk_of_x(int(hero[&"pos"][&"x"]))
+	var cur_cy: int = WORLD.chunk_of_x(int(hero[&"pos"][&"y"]))
 	var route: Variant = chunk_route(cur_cx, cur_cy, dst_cx, dst_cy)
 	var segs: Variant = null
 	var turns := 0
 	if route != null:
-		segs = travel_segs_build(int(hero["pos"]["x"]), int(hero["pos"]["y"]), route, probe_x, probe_y)
+		segs = travel_segs_build(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"]), route, probe_x, probe_y)
 		turns = travel_turns_of(segs)
 	else:
 		turns = sector_turns(csx, csy, sx, sy)
 	var tt := sector_terrain_of(sx, sy)
 	var pr := chunk_probe(dst_cx, dst_cy)
 	var seal_note := ""
-	if int(pr["sides_closed"]) >= 4:
+	if int(pr[&"sides_closed"]) >= 4:
 		seal_note = " The chunk ahead reads as sealed off on all four sides."
 	var m := UI._modal_base("Sector travel")
-	UI._row(m["v"], "Set out toward " + region_name_at(probe_x, probe_y) + " — sector " + str(sx) + ", " + str(sy) + " at " + coords_text(probe_x, probe_y) + "?", Color(1.0, 0.9, 0.6))
-	UI._row(m["v"], "Road time about " + travel_eta_text(float(turns)) + " (" + str(turns) + " turns), routed chunk by chunk. Terrain reads as " + sector_terrain_label(tt) + ", danger level " + str(chunk_danger(dst_cx, dst_cy)) + "." + seal_note + " Hunger and thirst keep ticking, and wild land can ambush you on the way.", Color(0.85, 0.85, 0.8))
-	m["v"].add_child(UI._btn("Travel", func():
+	UI._row(m[&"v"], "Set out toward " + region_name_at(probe_x, probe_y) + " — sector " + str(sx) + ", " + str(sy) + " at " + coords_text(probe_x, probe_y) + "?", Color(1.0, 0.9, 0.6))
+	UI._row(m[&"v"], "Road time about " + travel_eta_text(float(turns)) + " (" + str(turns) + " turns), routed chunk by chunk. Terrain reads as " + sector_terrain_label(tt) + ", danger level " + str(chunk_danger(dst_cx, dst_cy)) + "." + seal_note + " Hunger and thirst keep ticking, and wild land can ambush you on the way.", Color(0.85, 0.85, 0.8))
+	m[&"v"].add_child(UI._btn("Travel", func():
 		UI.close_modal()
 		start_travel(probe_x, probe_y, turns, segs)))
-	m["v"].add_child(UI._btn("Not now", func():
+	m[&"v"].add_child(UI._btn("Not now", func():
 		UI.close_modal()))
 
 static func start_travel(tx: int, ty: int, turns: int, segs: Variant) -> void:
-	if STATE.state == null or STATE.state["phase"] != "play" or STATE.state.get("dying", 0):
+	if STATE.state == null or STATE.state[&"phase"] != "play" or STATE.state.get(&"dying", 0):
 		return
 	Walk.stop_walk()
 	if carry_locked():
@@ -454,13 +454,13 @@ static func start_travel(tx: int, ty: int, turns: int, segs: Variant) -> void:
 		eff_turns = 6
 	trv = {
 		"tx": tx, "ty": ty,
-		"x0": int(hero["pos"]["x"]), "y0": int(hero["pos"]["y"]),
+		"x0": int(hero[&"pos"][&"x"]), "y0": int(hero[&"pos"][&"y"]),
 		"turns": maxi(4, eff_turns), "done": 0,
-		"hp0": int(hero["hp"]),
-		"sec": str(WORLD.sec_of(int(hero["pos"]["x"]))) + "," + str(WORLD.sec_of(int(hero["pos"]["y"]))),
+		"hp0": int(hero[&"hp"]),
+		"sec": str(WORLD.sec_of(int(hero[&"pos"][&"x"]))) + "," + str(WORLD.sec_of(int(hero[&"pos"][&"y"]))),
 		"segs": segs, "seg_i": 0, "seg_t": 0, "ignore": 0,
 	}
-	LOG.log_line("Player sets out toward " + region_name_at(tx, ty) + " — " + place_where(tx, ty) + ", about " + travel_eta_text(float(trv["turns"])) + " on the road.", "sys")
+	LOG.log_line("Player sets out toward " + region_name_at(tx, ty) + " — " + place_where(tx, ty) + ", about " + travel_eta_text(float(trv[&"turns"])) + " on the road.", "sys")
 	UI.refresh()
 
 static func step_batch() -> bool:
@@ -473,7 +473,7 @@ static func step_batch() -> bool:
 	if hero == null:
 		trv = null
 		return false
-	var batch: int = clampi(int(ceil(float(int(trv["turns"])) / 60.0)), 1, 24)
+	var batch: int = clampi(int(ceil(float(int(trv[&"turns"])) / 60.0)), 1, 24)
 	for idx in range(batch):
 		if trv == null:
 			return false
@@ -481,90 +481,90 @@ static func step_batch() -> bool:
 			return false
 	if trv == null:
 		return false
-	if int(trv["done"]) >= int(trv["turns"]):
+	if int(trv[&"done"]) >= int(trv[&"turns"]):
 		travel_finish()
 		return false
 	return true
 
 static func _leg(hero: Dictionary) -> bool:
-	trv["done"] = int(trv["done"]) + 1
-	var segs: Variant = trv["segs"]
+	trv[&"done"] = int(trv[&"done"]) + 1
+	var segs: Variant = trv[&"segs"]
 	if segs is Array and (segs as Array).size() > 0:
 		travel_advance(hero)
 	else:
-		var p := float(int(trv["done"])) / float(int(trv["turns"]))
-		hero["pos"]["x"] = int(round(float(int(trv["x0"])) + (float(int(trv["tx"])) - float(int(trv["x0"]))) * p))
-		hero["pos"]["y"] = int(round(float(int(trv["y0"])) + (float(int(trv["ty"])) - float(int(trv["y0"]))) * p))
+		var p := float(int(trv[&"done"])) / float(int(trv[&"turns"]))
+		hero[&"pos"][&"x"] = int(round(float(int(trv[&"x0"])) + (float(int(trv[&"tx"])) - float(int(trv[&"x0"]))) * p))
+		hero[&"pos"][&"y"] = int(round(float(int(trv[&"y0"])) + (float(int(trv[&"ty"])) - float(int(trv[&"y0"]))) * p))
 	WORLD.ensure_chunks()
 	WORLD.fov()
 	Turn.end_turn()
-	var sec_now := str(WORLD.sec_of(int(hero["pos"]["x"]))) + "," + str(WORLD.sec_of(int(hero["pos"]["y"])))
-	if sec_now != str(trv["sec"]):
-		trv["sec"] = sec_now
-		LOG.log_line("You cross into " + region_name_at(int(hero["pos"]["x"]), int(hero["pos"]["y"])) + " " + coords_text(int(hero["pos"]["x"]), int(hero["pos"]["y"])) + ".", "sys")
+	var sec_now := str(WORLD.sec_of(int(hero[&"pos"][&"x"]))) + "," + str(WORLD.sec_of(int(hero[&"pos"][&"y"])))
+	if sec_now != str(trv[&"sec"]):
+		trv[&"sec"] = sec_now
+		LOG.log_line("You cross into " + region_name_at(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])) + " " + coords_text(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])) + ".", "sys")
 	if _event_travel_roll(Turn.danger_now()):
 		travel_halt()
 		return false
-	if int(hero["hp"]) < int(trv["hp0"]):
-		if int(trv["ignore"]) > 0:
+	if int(hero[&"hp"]) < int(trv[&"hp0"]):
+		if int(trv[&"ignore"]) > 0:
 			LOG.log_line("You ignore the wounds and keep moving.", "warn")
-			trv["hp0"] = int(hero["hp"])
+			trv[&"hp0"] = int(hero[&"hp"])
 		else:
 			travel_halt()
 			return false
-	if str(STATE.state["phase"]) != "play":
+	if str(STATE.state[&"phase"]) != "play":
 		trv = null
 		return false
-	trv["hp0"] = mini(int(trv["hp0"]), int(hero["hp"]))
+	trv[&"hp0"] = mini(int(trv[&"hp0"]), int(hero[&"hp"]))
 	return true
 
 static func travel_advance(hero: Dictionary) -> void:
-	var segs: Array = trv["segs"]
-	var seg: Variant = segs[int(trv["seg_i"])]
+	var segs: Array = trv[&"segs"]
+	var seg: Variant = segs[int(trv[&"seg_i"])]
 	if seg == null:
 		return
 	var p := 1.0
-	if int(seg["turns"]) > 0:
-		p = float(int(trv["seg_t"])) / float(int(seg["turns"]))
-	hero["pos"]["x"] = int(round(float(int(seg["x0"])) + (float(int(seg["x1"])) - float(int(seg["x0"]))) * p))
-	hero["pos"]["y"] = int(round(float(int(seg["y0"])) + (float(int(seg["y1"])) - float(int(seg["y0"]))) * p))
-	trv["seg_t"] = int(trv["seg_t"]) + 1
-	if int(trv["seg_t"]) > int(seg["turns"]):
-		trv["seg_i"] = int(trv["seg_i"]) + 1
-		trv["seg_t"] = 0
+	if int(seg[&"turns"]) > 0:
+		p = float(int(trv[&"seg_t"])) / float(int(seg[&"turns"]))
+	hero[&"pos"][&"x"] = int(round(float(int(seg[&"x0"])) + (float(int(seg[&"x1"])) - float(int(seg[&"x0"]))) * p))
+	hero[&"pos"][&"y"] = int(round(float(int(seg[&"y0"])) + (float(int(seg[&"y1"])) - float(int(seg[&"y0"]))) * p))
+	trv[&"seg_t"] = int(trv[&"seg_t"]) + 1
+	if int(trv[&"seg_t"]) > int(seg[&"turns"]):
+		trv[&"seg_i"] = int(trv[&"seg_i"]) + 1
+		trv[&"seg_t"] = 0
 
 static func travel_segs_left() -> Array:
 	var out: Array = []
 	var hero = STATE.hero()
-	var segs: Array = trv["segs"]
-	for idx in range(int(trv["seg_i"]), segs.size()):
+	var segs: Array = trv[&"segs"]
+	for idx in range(int(trv[&"seg_i"]), segs.size()):
 		var seg: Dictionary = segs[idx]
-		if idx == int(trv["seg_i"]):
-			out.append({"x0": int(hero["pos"]["x"]), "y0": int(hero["pos"]["y"]), "x1": int(seg["x1"]), "y1": int(seg["y1"]), "turns": maxi(1, int(seg["turns"]) - int(trv["seg_t"]))})
+		if idx == int(trv[&"seg_i"]):
+			out.append({"x0": int(hero[&"pos"][&"x"]), "y0": int(hero[&"pos"][&"y"]), "x1": int(seg[&"x1"]), "y1": int(seg[&"y1"]), "turns": maxi(1, int(seg[&"turns"]) - int(trv[&"seg_t"]))})
 		else:
-			out.append({"x0": int(seg["x0"]), "y0": int(seg["y0"]), "x1": int(seg["x1"]), "y1": int(seg["y1"]), "turns": int(seg["turns"])})
+			out.append({"x0": int(seg[&"x0"]), "y0": int(seg[&"y0"]), "x1": int(seg[&"x1"]), "y1": int(seg[&"y1"]), "turns": int(seg[&"turns"])})
 	return out
 
 static func travel_reland() -> void:
 	var hero = STATE.hero()
 	if hero == null:
 		return
-	if WORLD.passable(int(hero["pos"]["x"]), int(hero["pos"]["y"])):
+	if WORLD.passable(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])):
 		return
-	var spot := travel_landing(int(hero["pos"]["x"]), int(hero["pos"]["y"]))
-	hero["pos"]["x"] = spot["x"]
-	hero["pos"]["y"] = spot["y"]
+	var spot := travel_landing(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"]))
+	hero[&"pos"][&"x"] = spot[&"x"]
+	hero[&"pos"][&"y"] = spot[&"y"]
 	WORLD.ensure_chunks()
 	WORLD.fov()
 
 static func travel_halt() -> void:
 	if trv == null:
 		return
-	var left_turns := maxi(1, int(trv["turns"]) - int(trv["done"]))
-	var ttx: int = int(trv["tx"])
-	var tty: int = int(trv["ty"])
+	var left_turns := maxi(1, int(trv[&"turns"]) - int(trv[&"done"]))
+	var ttx: int = int(trv[&"tx"])
+	var tty: int = int(trv[&"ty"])
 	var left_segs: Variant = null
-	if trv["segs"] is Array:
+	if trv[&"segs"] is Array:
 		left_segs = travel_segs_left()
 	trv = null
 	travel_reland()
@@ -577,9 +577,9 @@ static func continue_halted() -> bool:
 		return false
 	var halted: Dictionary = trv_halted
 	trv_halted = null
-	start_travel(int(halted["tx"]), int(halted["ty"]), int(halted["turns"]), halted["segs"])
+	start_travel(int(halted[&"tx"]), int(halted[&"ty"]), int(halted[&"turns"]), halted[&"segs"])
 	if trv != null:
-		trv["ignore"] = 1
+		trv[&"ignore"] = 1
 		LOG.log_line("You push on, ignoring attacks on the road.", "warn")
 		return true
 	return false
@@ -587,21 +587,21 @@ static func continue_halted() -> bool:
 static func travel_finish() -> void:
 	if trv == null:
 		return
-	var nm := region_name_at(int(trv["tx"]), int(trv["ty"]))
-	var total := int(trv["turns"])
-	var spot := travel_landing(int(trv["tx"]), int(trv["ty"]))
-	if not WORLD.passable(int(spot["x"]), int(spot["y"])) or WORLD.mob_at(int(spot["x"]), int(spot["y"])) != null or WORLD.npc_at(int(spot["x"]), int(spot["y"])) != null:
-		var safer: Variant = walkable_near(int(spot["x"]), int(spot["y"]), 8)
+	var nm := region_name_at(int(trv[&"tx"]), int(trv[&"ty"]))
+	var total := int(trv[&"turns"])
+	var spot := travel_landing(int(trv[&"tx"]), int(trv[&"ty"]))
+	if not WORLD.passable(int(spot[&"x"]), int(spot[&"y"])) or WORLD.mob_at(int(spot[&"x"]), int(spot[&"y"])) != null or WORLD.npc_at(int(spot[&"x"]), int(spot[&"y"])) != null:
+		var safer: Variant = walkable_near(int(spot[&"x"]), int(spot[&"y"]), 8)
 		if safer != null:
 			spot = safer
 	var hero = STATE.hero()
-	hero["pos"] = {"x": int(spot["x"]), "y": int(spot["y"]), "z": int(hero["pos"].get("z", 0))}
+	hero[&"pos"] = {"x": int(spot[&"x"]), "y": int(spot[&"y"]), "z": int(hero[&"pos"].get(&"z", 0))}
 	trv = null
 	WORLD.ensure_chunks(true)
 	WORLD.fov()
 	if STATE.node != null and STATE.node.has_method("_snap_camera"):
 		STATE.node._snap_camera()
-	LOG.log_line("You reach " + region_name_at(int(hero["pos"]["x"]), int(hero["pos"]["y"])) + " " + coords_text(int(hero["pos"]["x"]), int(hero["pos"]["y"])) + " after " + travel_eta_text(float(total)) + " on the road.", "good")
+	LOG.log_line("You reach " + region_name_at(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])) + " " + coords_text(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])) + " after " + travel_eta_text(float(total)) + " on the road.", "good")
 	LOG.notify("Arrived: " + nm)
 	UI.refresh()
 
@@ -616,8 +616,8 @@ static func travel_cancel(msg: String) -> void:
 	UI.refresh()
 
 static func _event_roll_done() -> bool:
-	if int(STATE.state["ev_cd"]) > 0:
-		STATE.state["ev_cd"] = int(STATE.state["ev_cd"]) - 1
+	if int(STATE.state[&"ev_cd"]) > 0:
+		STATE.state[&"ev_cd"] = int(STATE.state[&"ev_cd"]) - 1
 		return true
 	return false
 
@@ -633,7 +633,7 @@ static func _event_travel_roll(danger: int) -> bool:
 		for idx in range(pack):
 			Act.spawn_near(Ents.gen_mob(danger, false, ""))
 		LOG.log_line("Ambush on the road — hostiles close in!", "bad")
-		STATE.state["ev_cd"] = 40
+		STATE.state[&"ev_cd"] = 40
 		return true
 	if STATE.rng.chance(0.006):
 		return false

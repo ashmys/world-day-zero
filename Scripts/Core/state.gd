@@ -25,31 +25,31 @@ func uid() -> int:
 func hero() -> Variant:
 	if state == null:
 		return null
-	return state.get("hero", null)
+	return state.get(&"hero", null)
 
 func reset_uid() -> void:
 	uid_n = 1
 
 func bump_uid(list: Array) -> void:
 	for ev in list:
-		if ev is Dictionary and ev.has("id") and int(ev["id"]) >= uid_n:
-			uid_n = int(ev["id"]) + 1
+		if ev is Dictionary and ev.has(&"id") and int(ev[&"id"]) >= uid_n:
+			uid_n = int(ev[&"id"]) + 1
 
 func new_state(obj: Dictionary) -> void:
-	rng.set_seed(obj.get("seed", rng.rand_seed_text()))
+	rng.set_seed(obj.get(&"seed", rng.rand_seed_text()))
 	reset_uid()
 	state = {
 		"v": 4,
 		"seed_text": rng.seed_text,
 		"seed_base": Rng.hash_str(rng.seed_text),
-		"mode": obj.get("mode", "normal"),
-		"size": obj.get("size", 3),
+		"mode": obj.get(&"mode", "normal"),
+		"size": obj.get(&"size", 3),
 		"act": 1,
-		"permadeath": obj.get("permadeath", false),
-		"endless": obj.get("endless", false),
-		"npcs_on": obj.get("npcs_on", true),
-		"flavor": obj.get("flavor", {"fan": 2, "grim": 2, "sys": 2}),
-		"dials": obj.get("dials", {"mob": 1.0, "loot": 1.0, "danger": 1.0}),
+		"permadeath": obj.get(&"permadeath", false),
+		"endless": obj.get(&"endless", false),
+		"npcs_on": obj.get(&"npcs_on", true),
+		"flavor": obj.get(&"flavor", {"fan": 2, "grim": 2, "sys": 2}),
+		"dials": obj.get(&"dials", {"mob": 1.0, "loot": 1.0, "danger": 1.0}),
 		"world": {"name": gen_world_name()},
 		"flags": {},
 		"hints": {},
@@ -94,26 +94,26 @@ func new_state(obj: Dictionary) -> void:
 		"dead_specials": {},
 		"dead_tn": [],
 		"slot": "auto",
-		"spawn_town": obj.get("spawn", "town") == "town",
+		"spawn_town": obj.get(&"spawn", "town") == "town",
 	}
 	state_changed.emit()
 
 func eff_mob() -> float:
-	var m: float = float(state["dials"].get("mob", 1.0))
-	for tw in state["twists"]:
-		if tw.get("fx", {}).has("mob"):
-			m += float(tw["fx"]["mob"])
+	var m: float = float(state[&"dials"].get(&"mob", 1.0))
+	for tw in state[&"twists"]:
+		if tw.get(&"fx", {}).has(&"mob"):
+			m += float(tw[&"fx"][&"mob"])
 	return m
 
 func eff_price() -> float:
 	var p := 1.0
-	for tw in state["twists"]:
-		if tw.get("fx", {}).has("price"):
-			p *= float(tw["fx"]["price"])
+	for tw in state[&"twists"]:
+		if tw.get(&"fx", {}).has(&"price"):
+			p *= float(tw[&"fx"][&"price"])
 	return p
 
 func flavor_key() -> String:
-	var mix: Dictionary = state["flavor"]
+	var mix: Dictionary = state[&"flavor"]
 	var tot := 0.0
 	for key in mix.keys():
 		tot += float(mix[key])
@@ -130,23 +130,23 @@ func flavor_key() -> String:
 func gen_name(flav: String = "") -> String:
 	if flav == "":
 		flav = flavor_key()
-	var nm: Dictionary = DATA.names["names"].get(flav, DATA.names["names"]["fan"])
+	var nm: Dictionary = DATA.names[&"names"].get(flav, DATA.names[&"names"][&"fan"])
 	var r := rng.rnd()
-	if r < 0.03 and nm.get("rare", []).size() > 0:
-		return rng.pick(nm["rare"])
-	var n: String = rng.pick(nm["first"])
-	if r < 0.13 and nm["epi"].size() > 0:
-		return n + ", " + rng.pick(nm["epi"])
-	if rng.chance(0.5) and nm["epi"].size() > 0:
-		n += " " + rng.pick(nm["epi"])
+	if r < 0.03 and nm.get(&"rare", []).size() > 0:
+		return rng.pick(nm[&"rare"])
+	var n: String = rng.pick(nm[&"first"])
+	if r < 0.13 and nm[&"epi"].size() > 0:
+		return n + ", " + rng.pick(nm[&"epi"])
+	if rng.chance(0.5) and nm[&"epi"].size() > 0:
+		n += " " + rng.pick(nm[&"epi"])
 	return n
 
 func gen_world_name() -> String:
-	var p: String = rng.pick(DATA.names["worlds"]["pat"])
-	return p.replace("{a}", rng.pick(DATA.names["worlds"]["a"])).replace("{b}", rng.pick(DATA.names["worlds"]["b"])).replace("{c}", rng.pick(DATA.names["worlds"]["c"]))
+	var p: String = rng.pick(DATA.names[&"worlds"][&"pat"])
+	return p.replace("{a}", rng.pick(DATA.names[&"worlds"][&"a"])).replace("{b}", rng.pick(DATA.names[&"worlds"][&"b"])).replace("{c}", rng.pick(DATA.names[&"worlds"][&"c"]))
 
 func day_clock() -> int:
-	return int(state["time"]["clock"])
+	return int(state[&"time"][&"clock"])
 
 func day_phase() -> String:
 	var c := day_clock()
@@ -164,7 +164,7 @@ func is_night() -> bool:
 	return day_phase() == "night"
 
 func moon_phase() -> int:
-	return int(fposmod(state["day"] - 1, MOON_CYCLE))
+	return int(fposmod(state[&"day"] - 1, MOON_CYCLE))
 
 func moon_light() -> float:
 	var table: Array = [1.0, 0.72, 0.45, 0.2, 0.05, 0.2, 0.45, 0.72]
@@ -181,7 +181,7 @@ func night_floor() -> float:
 	return 0.12 + 0.33 * moon_light()
 
 func ambient_light() -> float:
-	if WORLD.world != null and int(WORLD.world.get("z", 0)) >= 1:
+	if WORLD.world != null and int(WORLD.world.get(&"z", 0)) >= 1:
 		return 0.0
 	var c := day_clock()
 	if c >= DAWN_END + 120 and c < DAY_END:
@@ -193,7 +193,7 @@ func ambient_light() -> float:
 	return night_floor()
 
 func night_dark() -> float:
-	if WORLD.world != null and int(WORLD.world.get("z", 0)) >= 1:
+	if WORLD.world != null and int(WORLD.world.get(&"z", 0)) >= 1:
 		return 0.62
 	var c := day_clock()
 	var peak := 0.58 - 0.24 * moon_light()
@@ -214,11 +214,11 @@ func night_dark() -> float:
 
 func advance_time() -> void:
 	var before := day_phase()
-	state["time"]["clock"] = int(state["time"]["clock"]) + 1
-	if int(state["time"]["clock"]) >= DAY_LEN:
-		state["time"]["clock"] = 0
-		state["day"] = int(state["day"]) + 1
-		LOG.log_line("Day " + str(state["day"]) + " begins.", "sys")
+	state[&"time"][&"clock"] = int(state[&"time"][&"clock"]) + 1
+	if int(state[&"time"][&"clock"]) >= DAY_LEN:
+		state[&"time"][&"clock"] = 0
+		state[&"day"] = int(state[&"day"]) + 1
+		LOG.log_line("Day " + str(state[&"day"]) + " begins.", "sys")
 	var after := day_phase()
 	if before != after:
 		if after == "night":
@@ -241,9 +241,9 @@ func day_time_text() -> String:
 	return "%02d:%02d" % [hh, mm]
 
 func hint(key: String, msg: String) -> void:
-	if state == null or state["phase"] != "play":
+	if state == null or state[&"phase"] != "play":
 		return
-	if state["hints"].has(key):
+	if state[&"hints"].has(key):
 		return
-	state["hints"][key] = 1
+	state[&"hints"][key] = 1
 	LOG.notify(msg)

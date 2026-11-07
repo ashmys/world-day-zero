@@ -15,6 +15,7 @@ var capture_left: int = 0
 var capture_dir: String = ""
 var capture_frame: int = 0
 var auto_run: bool = false
+var tour_mode: bool = false
 var perf_layer: CanvasLayer = null
 var perf_label: Label = null
 var perf_frame_ticks: int = 0
@@ -46,6 +47,8 @@ func _ready() -> void:
 			UI.close_modal()
 		UI.enter_game()
 		_snap_camera()
+	if tour_mode:
+		add_child(UiTour.new())
 	perf_frame_ticks = Time.get_ticks_usec()
 
 func _read_capture_args() -> void:
@@ -64,6 +67,8 @@ func _read_capture_args() -> void:
 			capture_dir = val
 		elif key == "--auto-run":
 			auto_run = true
+		elif key == "--tour":
+			tour_mode = true
 
 func _build_perf_overlay() -> void:
 	perf_layer = CanvasLayer.new()
@@ -262,7 +267,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if key == KEY_ESCAPE:
 				UI.close_modal()
 			return
-		var h = STATE.hero()
+		if key == KEY_ESCAPE and UI.sheet_open():
+			UI.close_sheet()
+			return
+		var h: Dictionary = STATE.hero()
 		var moved := false
 		if key in [KEY_W, KEY_UP, KEY_S, KEY_DOWN, KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT, KEY_Q, KEY_E, KEY_Z, KEY_C]:
 			if Travel.cancel_if_active("Travel cancelled."):

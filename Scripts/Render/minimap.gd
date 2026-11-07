@@ -72,6 +72,9 @@ func _cache_epoch() -> String:
 	return str(STATE.state["seed_text"]) + "|" + str(WORLD.z()) + "|" + str(WORLD.world.get("all_seen", 0))
 
 func _process(_delta: float) -> void:
+	var should := STATE.state != null and str(STATE.state[&"phase"]) == "play"
+	if visible != should:
+		visible = should
 	if not enabled or not is_visible_in_tree():
 		return
 	if STATE.state == null or STATE.hero() == null or WORLD.world == null:

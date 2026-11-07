@@ -58,14 +58,14 @@ static func load_from(slot: String) -> bool:
 	if txt.begins_with("ENC1"):
 		txt = Marshalls.base64_to_utf8(txt.substr(4))
 	var payload = JSON.parse_string(txt)
-	if payload == null or not payload.has("S"):
+	if payload == null or not payload.has(&"S"):
 		return false
-	STATE.state = payload["S"]
-	STATE.uid_n = int(payload.get("uid", 1))
-	Ach.ach_merge(payload.get("ach", {}))
-	STATE.rng.set_seed(str(STATE.state["seed_text"]))
-	WorldGen.set_base_seed(int(STATE.state["seed_base"]))
-	unpack_world(payload["W"])
+	STATE.state = payload[&"S"]
+	STATE.uid_n = int(payload.get(&"uid", 1))
+	Ach.ach_merge(payload.get(&"ach", {}))
+	STATE.rng.set_seed(str(STATE.state[&"seed_text"]))
+	WorldGen.set_base_seed(int(STATE.state[&"seed_base"]))
+	unpack_world(payload[&"W"])
 	WORLD.fov()
 	WORLD.ensure_chunks()
 	return true
@@ -119,70 +119,70 @@ static func rle_unpack(text: String, len_v: int) -> PackedByteArray:
 static func pack_world() -> Dictionary:
 	var h = STATE.hero()
 	var arr := []
-	for key in WORLD.world["chunks"].keys():
-		var chunk: Dictionary = WORLD.world["chunks"][key]
+	for key in WORLD.world[&"chunks"].keys():
+		var chunk: Dictionary = WORLD.world[&"chunks"][key]
 		var visited_v := 0
-		if chunk.get("visited", 0):
+		if chunk.get(&"visited", 0):
 			visited_v = 1
 		arr.append({
 			"k": key,
 			"v": visited_v,
-			"s": rle_pack(chunk["seen"]),
-			"t": chunk["t"],
+			"s": rle_pack(chunk[&"seen"]),
+			"t": chunk[&"t"],
 		})
 	arr = arr.slice(0, mini(arr.size(), 240))
 	return {
-		"z": int(WORLD.world.get("z", 0)),
-		"pois": WORLD.world["pois"],
-		"towns": WORLD.world["towns"],
-		"mobs": WORLD.world["mobs"],
-		"npcs": WORLD.world["npcs"],
-		"ground": WORLD.world["ground"],
-		"obj_hp": WORLD.world["obj_hp"],
+		"z": int(WORLD.world.get(&"z", 0)),
+		"pois": WORLD.world[&"pois"],
+		"towns": WORLD.world[&"towns"],
+		"mobs": WORLD.world[&"mobs"],
+		"npcs": WORLD.world[&"npcs"],
+		"ground": WORLD.world[&"ground"],
+		"obj_hp": WORLD.world[&"obj_hp"],
 		"chunks": arr,
 		"layers": {},
 	}
 
 static func unpack_world(packed: Dictionary) -> void:
 	WORLD.fresh_world()
-	WORLD.world["z"] = int(packed.get("z", 0))
-	WORLD.world["pois"] = packed.get("pois", [])
-	WORLD.world["towns"] = packed.get("towns", [])
-	WORLD.world["mobs"] = packed.get("mobs", [])
-	WORLD.world["npcs"] = packed.get("npcs", [])
-	WORLD.world["ground"] = packed.get("ground", [])
-	WORLD.world["obj_hp"] = packed.get("obj_hp", {})
-	for rec in packed.get("chunks", []):
-		var parts: PackedStringArray = str(rec["k"]).split(",")
+	WORLD.world[&"z"] = int(packed.get(&"z", 0))
+	WORLD.world[&"pois"] = packed.get(&"pois", [])
+	WORLD.world[&"towns"] = packed.get(&"towns", [])
+	WORLD.world[&"mobs"] = packed.get(&"mobs", [])
+	WORLD.world[&"npcs"] = packed.get(&"npcs", [])
+	WORLD.world[&"ground"] = packed.get(&"ground", [])
+	WORLD.world[&"obj_hp"] = packed.get(&"obj_hp", {})
+	for rec in packed.get(&"chunks", []):
+		var parts: PackedStringArray = str(rec[&"k"]).split(",")
 		var cx := int(parts[0])
 		var cy := int(parts[1])
 		var chunk := {
-			"cx": cx, "cy": cy, "t": str(rec["t"]), "seen": rle_unpack(str(rec["s"]), DATA.CS * DATA.CS),
-			"visited": int(rec.get("v", 0)), "pop": 1, "towns": [], "mobs": [], "npcs": [], "ground": [], "seen_n": 0,
+			"cx": cx, "cy": cy, "t": str(rec[&"t"]), "seen": rle_unpack(str(rec[&"s"]), DATA.CS * DATA.CS),
+			"visited": int(rec.get(&"v", 0)), "pop": 1, "towns": [], "mobs": [], "npcs": [], "ground": [], "seen_n": 0,
 		}
-		for v in chunk["seen"]:
+		for v in chunk[&"seen"]:
 			if v == 1:
-				chunk["seen_n"] = int(chunk["seen_n"]) + 1
-		WORLD.world["chunks"][str(rec["k"])] = chunk
-	WORLD.world["ix_dirty"] = true
+				chunk[&"seen_n"] = int(chunk[&"seen_n"]) + 1
+		WORLD.world[&"chunks"][str(rec[&"k"])] = chunk
+	WORLD.world[&"ix_dirty"] = true
 	WORLD.obj_at_bump()
 	WORLD.chunks_cache_clear()
 
 static func set_checkpoint() -> void:
 	if STATE.state == null:
 		return
-	STATE.state["checkpoint"] = {"S": Rng.clone(STATE.state), "W": null}
+	STATE.state[&"checkpoint"] = {"S": Rng.clone(STATE.state), "W": null}
 
 static func restore_checkpoint() -> void:
-	var cp = STATE.state.get("checkpoint", null)
-	if cp == null or cp.get("S", null) == null:
+	var cp = STATE.state.get(&"checkpoint", null)
+	if cp == null or cp.get(&"S", null) == null:
 		respawn_fallback()
 		return
-	STATE.state = Rng.clone(cp["S"])
-	STATE.state["dying"] = 0
-	STATE.state["phase"] = "play"
-	STATE.rng.set_seed(str(STATE.state["seed_text"]))
-	WorldGen.set_base_seed(int(STATE.state["seed_base"]))
+	STATE.state = Rng.clone(cp[&"S"])
+	STATE.state[&"dying"] = 0
+	STATE.state[&"phase"] = "play"
+	STATE.rng.set_seed(str(STATE.state[&"seed_text"]))
+	WorldGen.set_base_seed(int(STATE.state[&"seed_base"]))
 	unpack_world(pack_world())
 	WORLD.fov()
 	WORLD.ensure_chunks()
@@ -191,26 +191,26 @@ static func restore_checkpoint() -> void:
 static func respawn_fallback() -> void:
 	var h = STATE.hero()
 	var derived := Hero.calc_derived(h)
-	h["hp"] = int(derived["hp_max"])
-	h["mp"] = int(derived["mp_max"])
-	h["stam"] = int(derived["stam_max"])
-	h["feed"] = 80.0
-	h["hydr"] = 80.0
-	h["poison"] = null
-	h["buff"] = {}
+	h[&"hp"] = int(derived[&"hp_max"])
+	h[&"mp"] = int(derived[&"mp_max"])
+	h[&"stam"] = int(derived[&"stam_max"])
+	h[&"feed"] = 80.0
+	h[&"hydr"] = 80.0
+	h[&"poison"] = null
+	h[&"buff"] = {}
 	var t = WORLD.nearest_town()
 	if t != null:
-		h["pos"] = {"x": int(t["x"]), "y": int(t["y"]), "z": 0}
+		h[&"pos"] = {"x": int(t[&"x"]), "y": int(t[&"y"]), "z": 0}
 	WORLD.swap_world_layer(0)
-	STATE.state["dying"] = 0
-	STATE.state["phase"] = "play"
+	STATE.state[&"dying"] = 0
+	STATE.state[&"phase"] = "play"
 	WORLD.fov()
 	auto_save()
 
 static func start_run(obj: Dictionary) -> void:
 	STATE.new_state(obj)
 	Ach.note_run_start()
-	WorldGen.set_base_seed(int(STATE.state["seed_base"]))
+	WorldGen.set_base_seed(int(STATE.state[&"seed_base"]))
 	var md: Variant = null
 	for m in [
 		{"id": "easy", "mob": 0.8, "need": 0.7},
@@ -219,34 +219,34 @@ static func start_run(obj: Dictionary) -> void:
 		{"id": "nightmare", "mob": 1.8, "loot": 0.9, "need": 1.6, "pd": true},
 		{"id": "roleplay", "mob": 1.0},
 	]:
-		if m["id"] == str(STATE.state["mode"]):
+		if m[&"id"] == str(STATE.state[&"mode"]):
 			md = m
-	if str(STATE.state["mode"]) == "nightmare":
-		STATE.state["permadeath"] = true
+	if str(STATE.state[&"mode"]) == "nightmare":
+		STATE.state[&"permadeath"] = true
 	if md != null:
-		if float(md.get("mob", 0)) > 0.0:
-			STATE.state["dials"]["mob"] = snappedf(float(STATE.state["dials"]["mob"]) * float(md["mob"]), 0.01)
-		if md.has("loot"):
-			STATE.state["dials"]["loot"] = snappedf(float(STATE.state["dials"]["loot"]) * float(md["loot"]), 0.01)
-		if md.has("need"):
-			STATE.state["dials"]["need"] = snappedf(float(STATE.state["dials"].get("need", 1.0)) * float(md["need"]), 0.01)
-	if str(STATE.state["mode"]) == "roleplay":
-		STATE.state["roleplay"] = 1
-	STATE.state["flavor_key"] = STATE.flavor_key()
+		if float(md.get(&"mob", 0)) > 0.0:
+			STATE.state[&"dials"][&"mob"] = snappedf(float(STATE.state[&"dials"][&"mob"]) * float(md[&"mob"]), 0.01)
+		if md.has(&"loot"):
+			STATE.state[&"dials"][&"loot"] = snappedf(float(STATE.state[&"dials"][&"loot"]) * float(md[&"loot"]), 0.01)
+		if md.has(&"need"):
+			STATE.state[&"dials"][&"need"] = snappedf(float(STATE.state[&"dials"].get(&"need", 1.0)) * float(md[&"need"]), 0.01)
+	if str(STATE.state[&"mode"]) == "roleplay":
+		STATE.state[&"roleplay"] = 1
+	STATE.state[&"flavor_key"] = STATE.flavor_key()
 	Quests.gen_story()
-	STATE.state["hero"] = Hero.gen_hero(
-		str(obj.get("origin", "reborn")),
-		str(obj.get("cls", "sword")),
-		str(obj.get("race", "human")),
-		obj.get("ex", {})
+	STATE.state[&"hero"] = Hero.gen_hero(
+		str(obj.get(&"origin", "reborn")),
+		str(obj.get(&"cls", "sword")),
+		str(obj.get(&"race", "human")),
+		obj.get(&"ex", {})
 	)
 	Plan.plan_world()
-	STATE.state["lore"] = Quests.gen_lore()
+	STATE.state[&"lore"] = Quests.gen_lore()
 	place_hero()
 	Combat.init_relations()
 	LOG.clear_all()
-	LOG.log_line("Run started. World: " + str(STATE.state["world"]["name"]) + ". Seed: " + str(STATE.state["seed_text"]) + ".", "sys")
-	if STATE.state.get("wild_spawn", 0):
+	LOG.log_line("Run started. World: " + str(STATE.state[&"world"][&"name"]) + ". Seed: " + str(STATE.state[&"seed_text"]) + ".", "sys")
+	if STATE.state.get(&"wild_spawn", 0):
 		LOG.log_line("You wake in the wilds, far from any town. The nearest settlement lies somewhere ahead.", "sys")
 	set_checkpoint()
 	auto_save()
@@ -256,23 +256,23 @@ static func start_run(obj: Dictionary) -> void:
 static func place_hero() -> void:
 	var h = STATE.hero()
 	var t0 := Towns.town_pos(0, 0)
-	var wild: bool = (not STATE.state.get("spawn_town", true)) and WorldGen.cell_hash(0, 0, 917) < 0.45
-	var anchor := {"x": int(t0["x"]), "y": int(t0["y"])}
+	var wild: bool = (not STATE.state.get(&"spawn_town", true)) and WorldGen.cell_hash(0, 0, 917) < 0.45
+	var anchor := {"x": int(t0[&"x"]), "y": int(t0[&"y"])}
 	if wild:
 		var ha := WorldGen.cell_hash(0, 0, 919) * PI * 2.0
 		var hr := 60.0 + WorldGen.cell_hash(0, 0, 921) * 110.0
-		anchor = wild_spot_near(int(t0["x"]) + int(round(cos(ha) * hr)), int(t0["y"]) + int(round(sin(ha) * hr)))
-	h["pos"] = {"x": int(anchor["x"]), "y": int(anchor["y"]), "z": 0}
+		anchor = wild_spot_near(int(t0[&"x"]) + int(round(cos(ha) * hr)), int(t0[&"y"]) + int(round(sin(ha) * hr)))
+	h[&"pos"] = {"x": int(anchor[&"x"]), "y": int(anchor[&"y"]), "z": 0}
 	WORLD.ensure_chunks(true)
-	var tmp_t = {"x": int(t0["x"]), "y": int(t0["y"])}
+	var tmp_t = {"x": int(t0[&"x"]), "y": int(t0[&"y"])}
 	if wild:
 		tmp_t = anchor
-	elif WORLD.world["towns"].size() > 0:
-		tmp_t = WORLD.world["towns"][0]
+	elif WORLD.world[&"towns"].size() > 0:
+		tmp_t = WORLD.world[&"towns"][0]
 	if not wild:
-		STATE.state["seen_towns"].append(str(tmp_t.get("name", "town")))
+		STATE.state[&"seen_towns"].append(str(tmp_t.get(&"name", "town")))
 	else:
-		STATE.state["wild_spawn"] = 1
+		STATE.state[&"wild_spawn"] = 1
 	var spot: Variant = null
 	for count in range(4):
 		if spot != null:
@@ -281,12 +281,12 @@ static func place_hero() -> void:
 			for dx in range(-count, count + 1):
 				if spot != null:
 					break
-				var wx: int = int(tmp_t["x"]) + dx
-				var wy: int = int(tmp_t["y"]) + dy
+				var wx: int = int(tmp_t[&"x"]) + dx
+				var wy: int = int(tmp_t[&"y"]) + dy
 				if WORLD.passable(wx, wy) and WORLD.mob_at(wx, wy) == null and WORLD.npc_at(wx, wy) == null:
 					spot = {"x": wx, "y": wy}
 	if spot != null:
-		h["pos"] = {"x": int(spot["x"]), "y": int(spot["y"]), "z": 0}
+		h[&"pos"] = {"x": int(spot[&"x"]), "y": int(spot[&"y"]), "z": 0}
 	WORLD.fov()
 
 static func wild_spot_near(bx: int, by: int) -> Dictionary:

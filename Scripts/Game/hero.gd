@@ -102,7 +102,22 @@ static func passive_fx_for(h: Dictionary) -> Dictionary:
 static func gear_cond_mul(it) -> float:
 	return Items.gear_cond_mul(it)
 
+static var _derived_cache: Dictionary = {}
+static var _derived_turn: int = -1
+static var _derived_sig: int = -1
+static var _derived_ref: Variant = null
+
+static func derived_dirty() -> void:
+	_derived_turn = -1
+
 static func calc_derived(h: Dictionary) -> Dictionary:
+	var turn := -1
+	if STATE.state != null:
+		turn = int(STATE.state[&"turn"])
+	var sig := (h["gear"] as Dictionary).size() * 131 + (h["bag"] as Array).size() * 17
+	sig += int(h["lvl"]) + int(h.get("comps", 0)) * 7 + int(h.get("skill_pts", 0)) * 3
+	if turn == _derived_turn and sig == _derived_sig and is_same(_derived_ref, h) and not _derived_cache.is_empty():
+		return _derived_cache
 	var str_v: int = int(h["stats"]["str"])
 	var agi: int = int(h["stats"]["agi"])
 	var int_v: int = int(h["stats"]["int"])
@@ -143,9 +158,14 @@ static func calc_derived(h: Dictionary) -> Dictionary:
 	var dodge := int(round(8.0 + float(agi) * 1.5 + float(pass_fx["dodge"]) * 2.0))
 	var speed := int(round(100.0 + (float(agi) - 5.0) * 2.5))
 	var xp_need := 24 + int(h.get("lvl", 1)) * 18
-	return {"atk": atk, "def": def, "hp_max": hp_max, "mp_max": mp_max, "stam_max": stam_max,
+	var out := {"atk": atk, "def": def, "hp_max": hp_max, "mp_max": mp_max, "stam_max": stam_max,
 		"crit": crit, "dodge": dodge, "speed": speed, "xp_need": xp_need,
 		"str": str_v, "agi": agi, "int": int_v, "vit": vit}
+	_derived_cache = out
+	_derived_turn = turn
+	_derived_sig = sig
+	_derived_ref = h
+	return out
 
 static func ent_crit_rating(ent) -> int:
 	if ent == null:

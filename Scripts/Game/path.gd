@@ -22,9 +22,9 @@ static func _heap_push(heap: Array, node: Dictionary) -> void:
 		idx = p
 
 static func _better(a: Dictionary, b: Dictionary) -> bool:
-	if float(a["f"]) != float(b["f"]):
-		return float(a["f"]) < float(b["f"])
-	return float(a["h"]) < float(b["h"])
+	if float(a[&"f"]) != float(b[&"f"]):
+		return float(a[&"f"]) < float(b[&"f"])
+	return float(a[&"h"]) < float(b[&"h"])
 
 static func _heap_pop(heap: Array) -> Dictionary:
 	var top = heap[0]
@@ -65,14 +65,14 @@ static func path_find(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable, bud
 	var used := 0
 	while not heap.is_empty():
 		var cur: Dictionary = _heap_pop(heap)
-		var ck := WORLD.gkey(int(cur["x"]), int(cur["y"]))
+		var ck := WORLD.gkey(int(cur[&"x"]), int(cur[&"y"]))
 		if closed.has(ck):
 			continue
 		closed[ck] = 1
 		used += 1
 		if used > budget:
 			return null
-		if int(cur["x"]) == tx and int(cur["y"]) == ty:
+		if int(cur[&"x"]) == tx and int(cur[&"y"]) == ty:
 			found = true
 			break
 		for dy in range(-1, 2):
@@ -80,10 +80,10 @@ static func path_find(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable, bud
 				if dx == 0 and dy == 0:
 					continue
 				if dx != 0 and dy != 0:
-					if not pass_fn.call(int(cur["x"]) + dx, int(cur["y"])) and not pass_fn.call(int(cur["x"]), int(cur["y"]) + dy):
+					if not pass_fn.call(int(cur[&"x"]) + dx, int(cur[&"y"])) and not pass_fn.call(int(cur[&"x"]), int(cur[&"y"]) + dy):
 						continue
-				var nx: int = int(cur["x"]) + dx
-				var ny: int = int(cur["y"]) + dy
+				var nx: int = int(cur[&"x"]) + dx
+				var ny: int = int(cur[&"y"]) + dy
 				if not pass_fn.call(nx, ny):
 					continue
 				var nk := WORLD.gkey(nx, ny)
@@ -92,7 +92,7 @@ static func path_find(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable, bud
 				var step := pk_h(0, 0, dx, dy) * PK_DIAG_COST / PK_DIAG_COST
 				if dx != 0 and dy != 0:
 					step *= PK_DIAG_COST
-				var ng := float(cur["g"]) + step
+				var ng := float(cur[&"g"]) + step
 				if list.has(nk) and float(list[nk]) <= ng:
 					continue
 				list[nk] = ng
@@ -155,22 +155,22 @@ static func path_find_cost(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable
 	var used := 0
 	while not heap.is_empty():
 		var cur: Dictionary = _heap_pop(heap)
-		var ck := WORLD.gkey(int(cur["x"]), int(cur["y"]))
+		var ck := WORLD.gkey(int(cur[&"x"]), int(cur[&"y"]))
 		if closed.has(ck):
 			continue
 		closed[ck] = 1
 		used += 1
 		if used > budget:
 			return null
-		if int(cur["x"]) == tx and int(cur["y"]) == ty:
+		if int(cur[&"x"]) == tx and int(cur[&"y"]) == ty:
 			found = true
 			break
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
 				if dx == 0 and dy == 0:
 					continue
-				var nx: int = int(cur["x"]) + dx
-				var ny: int = int(cur["y"]) + dy
+				var nx: int = int(cur[&"x"]) + dx
+				var ny: int = int(cur[&"y"]) + dy
 				if not pass_fn.call(nx, ny):
 					continue
 				var nk := WORLD.gkey(nx, ny)
@@ -179,7 +179,7 @@ static func path_find_cost(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable
 				var step := float(cost_fn.call(nx, ny))
 				if dx != 0 and dy != 0:
 					step *= PK_DIAG_COST
-				var ng := float(cur["g"]) + step
+				var ng := float(cur[&"g"]) + step
 				if list.has(nk) and float(list[nk]) <= ng:
 					continue
 				list[nk] = ng
