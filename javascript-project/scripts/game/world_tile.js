@@ -149,6 +149,7 @@ function door_set(wx, wy, closed) {
   if (!STATE.doors) STATE.doors = {};
   STATE.doors[door_key(wx, wy)] = closed ? 1 : 0;
   door_tile_touch(wx, wy);
+  if (typeof light_grid_reset == "function") light_grid_reset();
   return true;
 }
 function door_tile_touch(wx, wy) {

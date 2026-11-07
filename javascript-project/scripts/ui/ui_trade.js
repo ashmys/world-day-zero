@@ -89,7 +89,7 @@ function trade_row(cv, it, price_txt, can_afford, on_pick, on_inspect) {
     txt += " · " + fmt_kg3(item_mass(it).kg);
     if (item_stats(it)) txt += " — " + item_stats(it);
     if (desc_item(it)) txt += "\n" + desc_item(it);
-    txt += "\nTap the row to inspect the item; tap the price to trade one at a time.";
+    txt += "\nTap the row to inspect and buy in bulk; tap the price to trade one at a time.";
     return txt;
   });
   cv.appendChild(li);
@@ -102,19 +102,17 @@ function trade_gold_line(label_txt, val) {
 }
 function trade_ctrl_row(body, npc) {
   body.appendChild(
-    qf_bar("trade", () => {
+    qf_bar("trade", (src) => {
       qpage_reset("trade_sell");
       qpage_reset("trade_buy");
       trade_fill(body, npc);
-      qf_refocus("trade");
+      if (src == "search") qf_refocus("trade");
     }, { sorts: TRADE_SORTS }),
   );
 }
 function trade_side_fill(col, list, body, npc, side) {
   var hero_ent = hero();
-  var per = qpage_size(side == "sell" ? "trade_sell" : "trade_buy", 10);
-  var p_start = qpage_start(side == "sell" ? "trade_sell" : "trade_buy", per);
-  var shown = Math.min(per, Math.max(0, list.length - p_start));
+  var key = side == "sell" ? "trade_sell" : "trade_buy";
   var head_txt = "";
   var empty_txt = "";
   if (side == "sell") {
@@ -122,17 +120,28 @@ function trade_side_fill(col, list, body, npc, side) {
     empty_txt = "Your pack is empty.";
     if (hero_ent.bag.length) empty_txt = "No item matches this filter.";
   } else {
-    head_txt = (npc.role == "merch" ? npc.name + "'s stock" : npc.name + " offers") + " — buy (1 per tap)";
+    head_txt = (npc.role == "merch" ? npc.name + "'s stock" : npc.name + " offers") + " — tap price for 1, tap row for bulk";
     empty_txt = "Nothing to buy here. Sold-out wares restock over time.";
     if (trade_sellable(npc).length) empty_txt = "No item matches this filter.";
   }
   col.appendChild(elv("h3", "sh", head_txt));
   if (!list.length) col.appendChild(elv("div", "mini", empty_txt));
+  var holder = elv("div", "colfill");
+  col.appendChild(holder);
+  qpage_fit(key, holder, (per) => trade_side_rows(holder, list, per, body, npc, side, hero_ent), 3, 30);
+}
+function trade_side_rows(holder, list, per, body, npc, side, hero_ent) {
+  var key = side == "sell" ? "trade_sell" : "trade_buy";
+  holder.innerHTML = "";
+  var box = elv("div", "listfill");
+  holder.appendChild(box);
+  var p_start = qpage_start(key, per);
+  var shown = Math.min(per, Math.max(0, list.length - p_start));
   list.slice(p_start, p_start + per).forEach((it) => {
     if (side == "sell") {
       var price = trade_price_sell(it);
       trade_row(
-        col,
+        box,
         it,
         "+" + price + "g",
         trade_npc_gold(npc) >= price,
@@ -148,7 +157,7 @@ function trade_side_fill(col, list, body, npc, side) {
     } else {
       var price2 = trade_price_buy(it);
       trade_row(
-        col,
+        box,
         it,
         price2 + "g",
         hero_ent.gold >= price2,
@@ -168,7 +177,7 @@ function trade_side_fill(col, list, body, npc, side) {
       );
     }
   });
-  expand_nav(col, shown, list.length, side == "sell" ? "trade_sell" : "trade_buy", 10, () => trade_fill(body, npc));
+  expand_nav(holder, shown, list.length, key, per, () => trade_fill(body, npc), true);
 }
 function trade_item_menu(npc, it, body) {
   var price = trade_price_buy(it);
@@ -192,20 +201,29 @@ function trade_item_menu(npc, it, body) {
   if (item_stats(it)) head.appendChild(elv("div", "ds", item_stats(it)));
   if (desc_item(it)) head.appendChild(elv("div", "ds", desc_item(it)));
   head.appendChild(
-    elv("div", "mini", "Tap the price in the trade list to buy one at a time, or use the button below."),
+    elv("div", "mini", "Tap the price in the trade list to buy one at a time, or slide how many to buy below."),
   );
+  var afford = price > 0 ? Math.floor(hero().gold / price) : 0;
+  var max_n = Math.min(it.n || 1, Math.max(afford, 1));
+  var bulk = elv("div", "frow");
+  var slider = elv("input");
+  slider.type = "range";
+  slider.min = "1";
+  slider.max = String(max_n);
+  slider.value = String(max_n);
+  var lab = elv("span", "mini", "Buy " + max_n + " — " + max_n * price + "g");
+  slider.oninput = () => {
+    lab.textContent = "Buy " + slider.value + " — " + +slider.value * price + "g";
+  };
+  bulk.appendChild(slider);
+  bulk.appendChild(lab);
+  head.appendChild(bulk);
   var acts = [
     {
-      t: "Buy one — " + price + "g",
+      t: "Buy " + max_n + " — " + max_n * price + "g",
       pri: 1,
       fn: () => {
-        var live_w = trade_sellable(npc);
-        var live_it = null;
-        live_w.forEach((wx) => {
-          if (!live_it && wx.id == it.id) live_it = wx;
-        });
-        if (!live_it) return true;
-        var ok = trade_buy(npc, live_it);
+        var ok = trade_buy_many(npc, it, +slider.value);
         if (ok && body && body.parentNode) trade_fill(body, npc);
         return !ok;
       },
@@ -220,6 +238,8 @@ function trade_fill(body, npc) {
   body.classList.add("tradebody");
   var hero_ent = hero();
   if (npc.role != "merch" && !npc.inv) npc.inv = [];
+  npc_stock_stack(npc);
+  npc_inv_stack(npc);
   TRADE_LIVE = { body: body, npc: npc, sig: trade_bag_sig() };
   if (!body._trade_hook) {
     body._trade_hook = true;
@@ -250,19 +270,10 @@ function trade_fill(body, npc) {
   trade_scroll_restore(body, keep);
 }
 function trade_scroll_keep(body) {
-  var map = {};
-  if (typeof document == "undefined" || !body) return map;
-  body.querySelectorAll(".tradeinv").forEach((col, idx) => {
-    if (col.scrollTop) map["c" + idx] = col.scrollTop;
-  });
-  return map;
+  return list_scroll_capture(body);
 }
 function trade_scroll_restore(body, map) {
-  if (typeof document == "undefined" || !body) return;
-  body.querySelectorAll(".tradeinv").forEach((col, idx) => {
-    var val = map["c" + idx];
-    if (val) col.scrollTop = val;
-  });
+  list_scroll_restore(body, map);
 }
 function trade_open(npc) {
   if (!STATE || STATE.phase != "play") return;
@@ -276,6 +287,7 @@ function trade_open(npc) {
   var body = elv("div", "tradebody");
   trade_fill(body, npc);
   modal("Trade — " + npc.name, body, [{ t: "Leave", pri: 1 }], null, null, "sheet");
+  trade_fill(body, npc);
 }
 function repair_cost(it) {
   var cond = it.cond == null ? 100 : it.cond;

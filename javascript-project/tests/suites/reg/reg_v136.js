@@ -36,9 +36,11 @@ section("friendly shooters hold fire behind townfolk");
 var spare_shooter = gen_npc_wander("traveler", hero().pos.x + 6, hero().pos.y + 6);
 var spare_civ = gen_npc("villager", spare_shooter.x + 1, spare_shooter.y);
 add_npc(spare_civ);
+set_stance(spare_shooter.fac, spare_civ.fac, 1);
 ok(shot_spares_civilian(spare_shooter, spare_civ) == true, "wanderer pulls a shot with a townfolk in the line");
 var foe_shooter = gen_mob(3, false);
 foe_shooter.fac = "bandit";
+set_stance(foe_shooter.fac, spare_civ.fac, -1);
 ok(shot_spares_civilian(foe_shooter, spare_civ) == false, "hostile shooters still hit blockers");
 section("townfolk households keep locked chests");
 sys_world("reg136-town-1");
@@ -118,27 +120,32 @@ obj_at_cache_bump();
 var pick_tool = { id: uid(), kind: "weapon", slot: "hand", name: "pickaxe", tier: 1, rar: 1, price: 24, atk: 2 };
 pick_tool.tool = TOOL_BY_NAME["pickaxe"];
 item_mass(pick_tool);
-chop_hero.bag.push(pick_tool);
+chop_hero.gear.hand_r = pick_tool;
 var chop_home = chop_hero.pos.x + "," + chop_hero.pos.y;
 tap_action(chop_px, chop_py);
-ok(STATE.obj_dead[chop_px + "," + chop_py] || (WORLD.obj_hp && WORLD.obj_hp[chop_px + "," + chop_py]), "tapping an adjacent rock with a pickaxe mines it");
+ok(STATE.obj_dead[chop_px + "," + chop_py] || (WORLD.obj_hp && WORLD.obj_hp[chop_px + "," + chop_py]), "tapping an adjacent rock with a wielded pickaxe mines it");
 eq(chop_hero.pos.x + "," + chop_hero.pos.y, chop_home, "working the rock consumed no movement");
 section("far taps walk to the closest reachable tile and then work");
 var far_spot = null;
-for (var far_r = 6; far_r <= 12 && !far_spot; far_r++)
-  for (var far_a = 0; far_a < 24 && !far_spot; far_a++) {
-    var far_x = chop_hero.pos.x + Math.round(Math.cos((far_a / 24) * Math.PI * 2) * far_r);
-    var far_y = chop_hero.pos.y + Math.round(Math.sin((far_a / 24) * Math.PI * 2) * far_r);
-    if (!chunk_ready(far_x, far_y)) continue;
-    if (!walkable(far_x, far_y)) continue;
+var dbg_why = { notready: 0, notwalkable: 0, nonb: 0, nopath: 0 };
+for (var far_r = 6; far_r <= 16 && !far_spot; far_r++)
+  for (var far_a = 0; far_a < 48 && !far_spot; far_a++) {
+    var far_x = chop_hero.pos.x + Math.round(Math.cos((far_a / 48) * Math.PI * 2) * far_r);
+    var far_y = chop_hero.pos.y + Math.round(Math.sin((far_a / 48) * Math.PI * 2) * far_r);
+    if (!chunk_ready(far_x, far_y)) { dbg_why.notready++; continue; }
+    if (!walkable(far_x, far_y)) { dbg_why.notwalkable++; continue; }
     var nb_ok = 0;
     for (var nd = 0; nd < 8; nd++) {
       var nb_x = far_x + [1, 1, 0, -1, -1, -1, 0, 1][nd],
         nb_y = far_y + [0, 1, 1, 1, 0, -1, -1, -1][nd];
       if (walkable(nb_x, nb_y) && !mob_at(nb_x, nb_y) && !npc_at(nb_x, nb_y)) nb_ok++;
     }
-    if (nb_ok >= 1) far_spot = { x: far_x, y: far_y };
+    if (nb_ok < 1) { dbg_why.nonb++; continue; }
+    var reach_spot = walkable_near(far_x, far_y, 2);
+    if (!reach_spot || !path_to(chop_hero.pos.x, chop_hero.pos.y, reach_spot.x, reach_spot.y)) { dbg_why.nopath++; continue; }
+    far_spot = { x: far_x, y: far_y };
   }
+console.error("[chop-dbg] hero", chop_hero.pos.x + "," + chop_hero.pos.y, "tile", tile_at(chop_hero.pos.x, chop_hero.pos.y), "why", JSON.stringify(dbg_why), "walkableHero", walkable(chop_hero.pos.x, chop_hero.pos.y), "mobOnHero", !!mob_at(chop_hero.pos.x, chop_hero.pos.y), "npcOnHero", !!npc_at(chop_hero.pos.x, chop_hero.pos.y));
 ok(!!far_spot, "a far workable spot exists for the walk test");
 if (far_spot) {
   STATE.extra_objs[extra_obj_key(far_spot.x, far_spot.y)] = "tree";

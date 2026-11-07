@@ -126,6 +126,8 @@ function plan_world() {
   REGION_CACHE = {};
   SEC_TERRAIN_CACHE = {};
   BIOME_TABLE_CACHE = {};
+  BIO_CELL_CACHE = {};
+  BIO_CELL_N = 0;
   SEC_MASK = {};
   town_caches_reset();
   WORLD = {

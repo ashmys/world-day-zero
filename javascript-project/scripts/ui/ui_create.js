@@ -60,19 +60,19 @@ function new_run_screen() {
       run_begin(random_run_opts(null));
       return;
     }
-    create_screen(chosen.id);
+    template_screen(chosen.id);
   };
   btnrow.appendChild(start_btn);
   elm.appendChild(btnrow);
   app.appendChild(elm);
 }
-function create_screen(mode) {
+function create_screen(mode, tpl) {
   var md = mode_def(mode);
   CRE = {
     mode: mode,
     step: 0,
     name: "",
-    sex: "female",
+    sex: "male",
     age: 28,
     body: 1,
     icon: "comp",
@@ -88,7 +88,20 @@ function create_screen(mode) {
     pd: false,
     en: false,
     np: true,
+    tpl_id: null,
   };
+  if (tpl) {
+    var keys = ["name", "sex", "age", "body", "icon", "cls", "race", "org", "skills", "tpl_id"];
+    keys.forEach((key) => {
+      if (tpl[key] == null) return;
+      if (key == "skills") CRE.skills = tpl.skills.slice();
+      else CRE[key] = tpl[key];
+    });
+    if (tpl.pts) CRE.pts = { str: tpl.pts.str || 0, agi: tpl.pts.agi || 0, int: tpl.pts.int || 0, vit: tpl.pts.vit || 0, luk: tpl.pts.luk || 0 };
+    var spent = 0;
+    ["str", "agi", "int", "vit", "luk"].forEach((key) => (spent += CRE.pts[key]));
+    CRE.left = Math.max(0, 5 - spent);
+  }
   if (md && md.name) CRE.mode_name = md.name;
   create_render();
 }
@@ -163,12 +176,22 @@ function create_render() {
   var steps = create_steps();
   var stp = steps[CRE.step];
   var elm = elv("div", "create create2");
+  var steps_bar = elv("div", "cresteps");
+  steps.forEach((sd, si) => {
+    var chip = elv("span", "crestep");
+    if (si == CRE.step) chip.classList.add("on");
+    else if (si < CRE.step) chip.classList.add("done");
+    chip.appendChild(elv("span", "num", String(si + 1)));
+    chip.appendChild(elv("span", "lbl", sd.name));
+    steps_bar.appendChild(chip);
+  });
+  elm.appendChild(steps_bar);
   var h1 = elv("h1");
   h1.innerHTML = "CREATE <span>YOUR CHARACTER</span>";
   elm.appendChild(h1);
   var md = mode_def(CRE.mode);
   elm.appendChild(
-    elv("div", "sub", "Step " + (CRE.step + 1) + " of " + steps.length + " — " + stp.name + ". " + md.name + " mode."),
+    elv("div", "sub", stp.name + " — " + md.name + " mode. Step " + (CRE.step + 1) + " of " + steps.length + "."),
   );
   if (stp.id == "identity") create_step_identity(elm);
   if (stp.id == "blood") create_step_blood(elm);
@@ -177,7 +200,7 @@ function create_render() {
   if (stp.id == "skills") create_step_skills(elm);
   if (stp.id == "world") create_step_world(elm);
   if (stp.id == "review") create_step_review(elm);
-  var nav = elv("div", "btnrow");
+  var nav = elv("div", "btnrow crenav");
   var back = elv("button", null, "Back");
   back.onclick = () => {
     if (CRE.step > 0) {
@@ -185,12 +208,12 @@ function create_render() {
       create_render();
       return;
     }
-    new_run_screen();
+    template_screen(CRE.mode);
   };
   nav.appendChild(back);
   var valid = create_step_valid(stp);
   if (CRE.step < steps.length - 1) {
-    var next = elv("button", "pri", "Next: " + steps[CRE.step + 1].name);
+    var next = elv("button", "pri", "Next");
     if (!valid) next.disabled = true;
     next.onclick = () => {
       if (!create_step_valid(steps[CRE.step])) return;
@@ -204,16 +227,6 @@ function create_render() {
     nav.appendChild(go);
   }
   elm.appendChild(nav);
-  var dots = elv("div", "mini", "");
-  dots.style.marginTop = "8px";
-  var dot_txt = [];
-  steps.forEach((sd, si) => {
-    var mark = sd.name;
-    if (si == CRE.step) mark = "[" + sd.name + "]";
-    dot_txt.push(mark);
-  });
-  dots.textContent = dot_txt.join("  >  ");
-  elm.appendChild(dots);
   app.appendChild(elm);
 }
 function create_step_identity(elm) {
@@ -366,6 +379,7 @@ function create_step_class(elm) {
     card.appendChild(elv("div", "cd", mods_text(tmp_c.mods || {})));
     card.onclick = () => {
       CRE.cls = tmp_c.id;
+      create_drop_granted_skills();
       create_render();
     };
     cg.appendChild(card);
@@ -378,6 +392,14 @@ function create_step_class(elm) {
     info.appendChild(elv("div", "ds", "Grows on level up: " + mods_text(sel_c.grows || {})));
     elm.appendChild(info);
   }
+}
+function create_drop_granted_skills() {
+  var own_c = POOLS.classes.find((wx) => wx.id == CRE.cls);
+  if (!own_c) return;
+  var ids = [];
+  (own_c.skills || []).forEach((gsk) => ids.push(gsk.id));
+  if (own_c.passive) ids.push(own_c.passive.id);
+  CRE.skills = CRE.skills.filter((sid) => ids.indexOf(sid) < 0);
 }
 function create_step_attrs(elm) {
   elm.appendChild(elv("h3", "sh", "Attribute Points (5 to add)"));
@@ -448,6 +470,7 @@ function create_step_skills(elm) {
     ),
   );
   var sel_c = POOLS.classes.find((wx) => wx.id == CRE.cls);
+  var granted_ids = [];
   if (sel_c) {
     var names = (sel_c.skills || []).map((text) => text.name).join(" · ");
     var pass = "";
@@ -455,6 +478,8 @@ function create_step_skills(elm) {
     var kit_txt = names;
     if (pass) kit_txt = names + " + passive " + pass;
     elm.appendChild(elv("div", "mini", "Class kit: " + kit_txt));
+    (sel_c.skills || []).forEach((gsk) => granted_ids.push(gsk.id));
+    if (sel_c.passive) granted_ids.push(sel_c.passive.id);
   }
   var groups = [
     { kind: "active", title: "Active skills (cost points)" },
@@ -466,9 +491,11 @@ function create_step_skills(elm) {
     var grid = elv("div", "cgrid");
     DATA.start_skills.forEach((sd) => {
       if (sd.kind != grp.kind) return;
+      var granted = granted_ids.indexOf(sd.id) >= 0;
       var card = elv("button", "card");
       var on = CRE.skills.indexOf(sd.id) >= 0;
       if (on) card.classList.add("sel");
+      if (granted) card.classList.add("off");
       var cost_txt = "";
       if (sd.cost < 0) cost_txt = "+" + -sd.cost + " points";
       else {
@@ -478,8 +505,13 @@ function create_step_skills(elm) {
       }
       card.appendChild(elv("div", "cn", sd.name));
       card.appendChild(elv("div", "cd", sd.txt));
-      card.appendChild(elv("div", "cd", cost_txt));
+      if (granted) card.appendChild(elv("div", "cd", "Granted by your class"));
+      else card.appendChild(elv("div", "cd", cost_txt));
       card.onclick = () => {
+        if (granted) {
+          notify("Already granted by your class.");
+          return;
+        }
         var idx = CRE.skills.indexOf(sd.id);
         if (idx >= 0) {
           CRE.skills.splice(idx, 1);
@@ -631,6 +663,163 @@ function create_step_review(elm) {
   elm.appendChild(seed);
   elm.appendChild(elv("div", "mini", "The seed shapes the whole world. Leave it blank unless you want a specific one."));
   elm.appendChild(elv("div", "mini", "Darkness falls from 18:00; first light shows at 05:00."));
+  elm.appendChild(elv("h3", "sh", "Character template"));
+  var tpl_row = elv("div", "tplrow");
+  var tpl_bt = elv("button", null, CRE.tpl_id ? "Update saved template" : "Save as template");
+  tpl_bt.onclick = () => {
+    template_save();
+    create_render();
+  };
+  tpl_row.appendChild(tpl_bt);
+  if (CRE.tpl_id) {
+    var tpl_fresh = elv("button", null, "Save as new copy");
+    tpl_fresh.onclick = () => {
+      CRE.tpl_id = null;
+      template_save();
+      create_render();
+    };
+    tpl_row.appendChild(tpl_fresh);
+  }
+  elm.appendChild(tpl_row);
+  elm.appendChild(
+    elv("div", "mini", "Saving is optional — a template keeps the name, look, race, origin, class, stat points and starting skills so the next run can begin from it. Skip it and nothing is stored."),
+  );
+}
+function template_list() {
+  if (!Array.isArray(SET.templates)) SET.templates = [];
+  return SET.templates;
+}
+function template_screen(mode, sel_id) {
+  var app = elid("app");
+  app.innerHTML = "";
+  var tpls = template_list();
+  var md = mode_def(mode);
+  var sel = sel_id || null;
+  if (!tpls.some((row) => row.id == sel)) sel = tpls.length ? tpls[0].id : null;
+  var elm = elv("div", "create create1 modewide");
+  var h1 = elv("h1");
+  h1.innerHTML = "CHOOSE <span>A CHARACTER</span>";
+  elm.appendChild(h1);
+  elm.appendChild(
+    elv("div", "sub", "Run a character you already designed for " + md.name + " mode, or start a new design. Templates keep name, look, race, origin, class, stats and skills."),
+  );
+  var wall = elv("div", "modewall");
+  tpls.forEach((tpl) => {
+    var card = elv("button", "modecard tplcard");
+    if (tpl.id == sel) card.classList.add("sel");
+    var top = elv("div", "mctop");
+    var ic = elv("div", "mcicon");
+    ic.appendChild(icon_el(tpl.icon || "comp", 26));
+    top.appendChild(ic);
+    top.appendChild(elv("div", "mcname", tpl.name || "Unnamed design"));
+    card.appendChild(top);
+    var cls_c = POOLS.classes.find((wx) => wx.id == tpl.cls);
+    var race_c = POOLS.races.find((wx) => wx.id == tpl.race);
+    card.appendChild(
+      elv("div", "mcdesc", (cls_c ? cls_c.name : tpl.cls) + " · " + (race_c ? race_c.name : tpl.race) + " · " + sex_label(tpl.sex) + ", " + (tpl.age || 28)),
+    );
+    var act_row = elv("div", "tplact");
+    var edit = elv("div", "mcdesc mclocktxt tpled", "Edit in creator");
+    edit.onclick = (ev) => {
+      ev.stopPropagation();
+      create_screen(mode, tpl);
+    };
+    act_row.appendChild(edit);
+    var del = elv("div", "mcdesc mclocktxt tpldel", "Delete this template");
+    del.onclick = (ev) => {
+      ev.stopPropagation();
+      SET.templates = template_list().filter((row) => row.id != tpl.id);
+      set_save();
+      notify("Template deleted.");
+      template_screen(mode);
+    };
+    act_row.appendChild(del);
+    card.appendChild(act_row);
+    card.onclick = () => template_screen(mode, tpl.id);
+    wall.appendChild(card);
+  });
+  var new_card = elv("button", "modecard");
+  var ntop = elv("div", "mctop");
+  var nic = elv("div", "mcicon");
+  nic.appendChild(icon_el("edit", 26));
+  ntop.appendChild(nic);
+  ntop.appendChild(elv("div", "mcname", "New character"));
+  new_card.appendChild(ntop);
+  new_card.appendChild(elv("div", "mcdesc", "Design a brand-new character from scratch for this run."));
+  new_card.onclick = () => create_screen(mode);
+  wall.appendChild(new_card);
+  elm.appendChild(wall);
+  var btnrow = elv("div", "btnrow modewidebtns");
+  var back = elv("button", null, "Back");
+  back.onclick = new_run_screen;
+  btnrow.appendChild(back);
+  var sel_tpl = null;
+  if (sel) sel_tpl = tpls.find((row) => row.id == sel);
+  if (sel_tpl) {
+    var go = elv("button", "pri", "Begin: " + (sel_tpl.name || "Unnamed design"));
+    go.onclick = () => template_begin(mode, sel_tpl);
+    btnrow.appendChild(go);
+  }
+  elm.appendChild(btnrow);
+  app.appendChild(elm);
+}
+function template_begin(mode, tpl) {
+  var pts = { str: 0, agi: 0, int: 0, vit: 0, luk: 0 };
+  if (tpl.pts) {
+    ["str", "agi", "int", "vit", "luk"].forEach((key) => (pts[key] = tpl.pts[key] || 0));
+  }
+  var spent = 0;
+  ["str", "agi", "int", "vit", "luk"].forEach((key) => (spent += pts[key]));
+  var run_pd = false;
+  if (mode == "nightmare") run_pd = true;
+  run_begin({
+    mode: mode,
+    size: 5,
+    permadeath: run_pd,
+    endless: false,
+    npcs_on: true,
+    origin: tpl.org,
+    cls: tpl.cls,
+    race: tpl.race,
+    seed: null,
+    dials: { mob: 1, loot: 1, danger: 1 },
+    flavor: (DATA.flavors.find((tmp_f) => tmp_f.id == "mixall") || DATA.flavors[6]).mix,
+    ex: {
+      icon: tpl.icon,
+      name: tpl.name,
+      pts: pts,
+      pts_left: Math.max(0, 5 - spent),
+      body: tpl.body,
+      age: clamp(parseInt(tpl.age, 10) || 28, 18, 90),
+      sex: tpl.sex,
+      skills: (tpl.skills || []).slice(),
+    },
+  });
+}
+function template_save() {
+  if (!CRE) return;
+  var tpls = template_list();
+  var row = {
+    id: CRE.tpl_id || "tpl_" + Date.now(),
+    name: (CRE.name || "").trim() || "Design " + (tpls.length + 1),
+    sex: CRE.sex,
+    age: CRE.age,
+    body: CRE.body,
+    icon: CRE.icon,
+    cls: CRE.cls,
+    race: CRE.race,
+    org: CRE.org,
+    pts: Object.assign({}, CRE.pts),
+    skills: CRE.skills.slice(),
+  };
+  var at = tpls.findIndex((row2) => row2.id == row.id);
+  if (at >= 0) tpls[at] = row;
+  else tpls.push(row);
+  if (tpls.length > 12) tpls.shift();
+  SET.templates = tpls;
+  set_save();
+  CRE.tpl_id = row.id;
+  notify("Template saved: " + row.name);
 }
 function create_seed_value(seedin) {
   if (!seedin) return null;
@@ -638,6 +827,7 @@ function create_seed_value(seedin) {
   return seedin.value;
 }
 function create_begin() {
+  create_drop_granted_skills();
   var mix = (DATA.flavors.find((tmp_f) => tmp_f.id == "mixall") || DATA.flavors[6]).mix;
   var run_dials = { mob: 1, loot: 1, danger: 1 };
   if (CRE.mode == "custom") {
@@ -664,6 +854,7 @@ function create_begin() {
       icon: CRE.icon,
       name: CRE.name,
       pts: CRE.pts,
+      pts_left: CRE.left,
       body: CRE.body,
       age: clamp(parseInt(CRE.age, 10) || 28, 18, 90),
       sex: CRE.sex,

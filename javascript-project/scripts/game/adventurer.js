@@ -170,6 +170,41 @@ function adv_exit_depth(npc_ent) {
     );
   }
 }
+var ENT_CARRY_KG = 30;
+function ent_carry_kg(npc_ent) {
+  var total = 0;
+  (npc_ent.inv || []).forEach((it) => {
+    if (!it) return;
+    total += item_mass(it).kg || 0;
+  });
+  return total;
+}
+function ent_item_kg(it) {
+  if (!it) return 1;
+  return item_mass(it).kg || 1;
+}
+function ent_overweight_drop(npc_ent) {
+  if (!npc_ent || !npc_ent.inv || !npc_ent.inv.length) return 0;
+  var carry = ent_carry_kg(npc_ent);
+  if (carry <= ENT_CARRY_KG) return 0;
+  var dropped = 0;
+  while (ent_carry_kg(npc_ent) > ENT_CARRY_KG && npc_ent.inv.length) {
+    var worst = null;
+    npc_ent.inv.forEach((it) => {
+      if (!worst || (it.price || 0) < (worst.price || 0)) worst = it;
+    });
+    if (!worst) break;
+    var idx = npc_ent.inv.indexOf(worst);
+    npc_ent.inv.splice(idx, 1);
+    worst.loot_of = npc_ent.id;
+    WORLD.ground.push({ kind: "item", x: npc_ent.x, y: npc_ent.y, it: worst });
+    dropped++;
+    if (VIS.get(npc_ent.x + "," + npc_ent.y))
+      log(npc_ent.name + " is too weighed down and drops " + worst.name + ".", "sys");
+    if (dropped >= 3) break;
+  }
+  return dropped;
+}
 function adv_loot_pick(npc_ent) {
   var taken = 0;
   for (var dy = -1; dy <= 1; dy++)
@@ -187,6 +222,11 @@ function adv_loot_pick(npc_ent) {
       if (hit.kind == "gold") {
         npc_ent.gold = (npc_ent.gold || 0) + hit.n;
       } else {
+        if (ent_carry_kg(npc_ent) + ent_item_kg(hit.it) > ENT_CARRY_KG) {
+          ent_overweight_drop(npc_ent);
+          continue;
+        }
+        hit.it.loot_of = npc_ent.id;
         npc_ent.inv.push(hit.it);
       }
       WORLD.ground = WORLD.ground.filter((tmp_g) => tmp_g !== hit);

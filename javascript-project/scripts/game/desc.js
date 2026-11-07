@@ -72,17 +72,30 @@ var TOOL_DESC = {
   mine: "A mining tool. Carry it to break stone walls, wells, rocks and mountain shale.",
   dig: "A digging tool. Carry it to cut grass, dig paths and turn earth.",
 };
+function desc_mob_kind(name) {
+  var nm = String(name || "").toLowerCase();
+  for (var idx = 0; idx < DATA.mob_desc_rules.length; idx++) {
+    if (DATA.mob_desc_rules[idx][0].test(nm)) return DATA.mob_desc_rules[idx][1];
+  }
+  return null;
+}
+function desc_fac(fac) {
+  if (DATA.fac_desc && DATA.fac_desc[fac]) return DATA.fac_desc[fac];
+  return "A faction of the world. Talk to its folk, trade, or fight — they will judge you either way.";
+}
 function desc_mob(mob_ent) {
   if (!mob_ent) return "";
-  var base = "";
-  if (mob_ent.fac == "beast") base = "A wild beast. It hunts by smell and opportunit — wounded prey first.";
-  else if (mob_ent.fac == "bandit") base = "A bandit of the wild roads. Takes what packs shine.";
-  else if (mob_ent.fac == "undead") base = "One of the restless dead. It does not tire and does not talk.";
-  else if (mob_ent.fac == "riftspawn") base = "A thing that crawled out of a rift. Reality frays around it.";
-  else if (mob_ent.fac == "cult") base = "A follower of the hollow cult. Speaks to wounds in the world.";
-  else if (mob_ent.fac == "legion") base = "A soldier of the rust legion. Marches in step with machines.";
-  else base = "A hostile creature of the wilds.";
-  if (mob_ent.boss) base = "A named terror. Thick ring, thick hide, worse temper.";
+  var base = desc_mob_kind(mob_ent.name);
+  if (!base) {
+    if (mob_ent.fac == "beast") base = "A wild beast. It hunts by smell and opportunit — wounded prey first.";
+    else if (mob_ent.fac == "bandit") base = "A bandit of the wild roads. Takes what packs shine.";
+    else if (mob_ent.fac == "undead") base = "One of the restless dead. It does not tire and does not talk.";
+    else if (mob_ent.fac == "riftspawn") base = "A thing that crawled out of a rift. Reality frays around it.";
+    else if (mob_ent.fac == "cult") base = "A follower of the hollow cult. Speaks to wounds in the world.";
+    else if (mob_ent.fac == "legion") base = "A soldier of the rust legion. Marches in step with machines.";
+    else base = "A hostile creature of the wilds.";
+  }
+  if (mob_ent.boss) base = "A named terror of the act — " + fac_label(mob_ent.fac) + ". Thick ring, thick hide, worse temper.";
   if (mob_ent.range > 0) base += " It attacks from a distance while its ammo lasts, then closes in.";
   if (mob_ent.inv && mob_ent.inv.length) base += " It carries a small pack of its own.";
   base += " " + ent_bio_line(mob_ent);
@@ -103,7 +116,7 @@ function desc_npc(npc_ent) {
   var role = DATA.fac_names[npc_ent.fac] || "folk";
   var tmp_s = "A " + (npc_ent.sex || "folk") + " of the " + role + ".";
   if (npc_ent.role == "elder") tmp_s = "The town elder — keeper of names, favors and the ledger of who owes whom. Wanders the heart of town.";
-  if (npc_ent.role == "merch") tmp_s = "A traveling merchant with a pack of wares, ammo included. Tap to trade.";
+  if (npc_ent.role == "merch") tmp_s = "The town food merchant. Restocks rations and drink every day — townsfolk buy their meals here. Tap to trade.";
   if (npc_ent.role == "heal") tmp_s = "A healer. For gold they mend wounds and let you rest.";
   if (npc_ent.role == "guard") tmp_s = "A town guard. Watches the gates and answers trouble with steel.";
   if (npc_ent.role == "traveler") tmp_s = "A wanderer on the roads, armed and wary. Townfolk like them.";

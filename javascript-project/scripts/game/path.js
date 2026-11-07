@@ -2,30 +2,39 @@ function pk_key(wx, wy) {
   return (wx + 32768) + (wy + 32768) * 65536;
 }
 var PK_NODE_POOL = [];
-function pk_node(x, y, g, f) {
+function pk_node(x, y, g, f, h) {
   var nd = PK_NODE_POOL.pop();
   if (nd) {
     nd.x = x;
     nd.y = y;
     nd.g = g;
     nd.f = f;
+    nd.h = h;
     return nd;
   }
-  return { x: x, y: y, g: g, f: f };
+  return { x: x, y: y, g: g, f: f, h: h };
 }
 function pk_pool_free(heap) {
   while (heap.length) PK_NODE_POOL.push(heap.pop());
   if (PK_NODE_POOL.length > 4096) PK_NODE_POOL.length = 4096;
 }
+var PK_DIAG_COST = 1.5;
 function pk_h(wx, wy, tx, ty) {
-  return Math.max(Math.abs(tx - wx), Math.abs(ty - wy));
+  var dx = Math.abs(tx - wx),
+    dy = Math.abs(ty - wy);
+  if (dx > dy) return dx + 0.5 * dy;
+  return dy + 0.5 * dx;
+}
+function pk_better(a, b) {
+  if (a.f != b.f) return a.f < b.f;
+  return a.h < b.h;
 }
 function pk_heap_push(heap, node) {
   heap.push(node);
   var idx = heap.length - 1;
   while (idx > 0) {
     var tmp_p = (idx - 1) >> 1;
-    if (heap[tmp_p].f <= heap[idx].f) break;
+    if (pk_better(heap[tmp_p], heap[idx])) break;
     var tmp = heap[tmp_p];
     heap[tmp_p] = heap[idx];
     heap[idx] = tmp;
@@ -42,8 +51,8 @@ function pk_heap_pop(heap) {
       var tmp_l = idx * 2 + 1,
         tmp_r = tmp_l + 1,
         tmp_m = idx;
-      if (tmp_l < heap.length && heap[tmp_l].f < heap[tmp_m].f) tmp_m = tmp_l;
-      if (tmp_r < heap.length && heap[tmp_r].f < heap[tmp_m].f) tmp_m = tmp_r;
+      if (tmp_l < heap.length && pk_better(heap[tmp_l], heap[tmp_m])) tmp_m = tmp_l;
+      if (tmp_r < heap.length && pk_better(heap[tmp_r], heap[tmp_m])) tmp_m = tmp_r;
       if (tmp_m == idx) break;
       var tmp = heap[tmp_m];
       heap[tmp_m] = heap[idx];
@@ -128,7 +137,7 @@ function path_find(sx, sy, tx, ty, pass, budget) {
   list[sk] = 0;
   par[sk] = 0;
   dir[sk] = [0, 0];
-  pk_heap_push(heap, pk_node(sx, sy, 0, pk_h(sx, sy, tx, ty)));
+  pk_heap_push(heap, pk_node(sx, sy, 0, pk_h(sx, sy, tx, ty), pk_h(sx, sy, tx, ty)));
   var found = false,
     used = 0;
   while (heap.length) {
@@ -153,6 +162,7 @@ function path_find(sx, sy, tx, ty, pass, budget) {
       if (!jp) continue;
       var nk = pk_key(jp[0], jp[1]);
       if (closed[nk]) continue;
+      var nh = pk_h(jp[0], jp[1], tx, ty);
       var ng = cur.g + pk_h(cur.x, cur.y, jp[0], jp[1]);
       if (list[nk] != null && list[nk] <= ng) continue;
       list[nk] = ng;
@@ -162,7 +172,8 @@ function path_find(sx, sy, tx, ty, pass, budget) {
         x: jp[0],
         y: jp[1],
         g: ng,
-        f: ng + pk_h(jp[0], jp[1], tx, ty),
+        f: ng + nh,
+        h: nh,
       });
     }
   }
@@ -215,7 +226,8 @@ function path_find_cost(sx, sy, tx, ty, pass, cost, budget) {
   var sk = pk_key(sx, sy);
   list[sk] = 0;
   par[sk] = 0;
-  pk_heap_push(heap, pk_node(sx, sy, 0, pk_h(sx, sy, tx, ty) * 0.7));
+  var sh = pk_h(sx, sy, tx, ty) * 0.7;
+  pk_heap_push(heap, pk_node(sx, sy, 0, sh, sh));
   var found = false,
     used = 0;
   while (heap.length) {
@@ -238,16 +250,18 @@ function path_find_cost(sx, sy, tx, ty, pass, cost, budget) {
         var nk = pk_key(nx, ny);
         if (closed[nk]) continue;
         var step = cost(nx, ny);
-        if (dx && dy) step = step * 1.41;
+        if (dx && dy) step = step * PK_DIAG_COST;
         var ng = cur.g + step;
         if (list[nk] != null && list[nk] <= ng) continue;
         list[nk] = ng;
         par[nk] = ck;
+        var nh = pk_h(nx, ny, tx, ty) * 0.7;
         pk_heap_push(heap, {
           x: nx,
           y: ny,
           g: ng,
-          f: ng + pk_h(nx, ny, tx, ty) * 0.7,
+          f: ng + nh,
+          h: nh,
         });
       }
   }

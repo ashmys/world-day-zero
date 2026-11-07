@@ -114,6 +114,13 @@ function intro_show() {
     },
   ]);
 }
+function menu_rerender_if_visible() {
+  if (typeof document == "undefined" || typeof render_menu != "function") return;
+  var app = elid("app");
+  if (!app || app.classList.contains("hide")) return;
+  if (STATE && STATE.phase == "play") return;
+  render_menu();
+}
 function run_load(slot) {
   boot_show("Restoring the world");
   boot_after_paint(() => {
@@ -121,6 +128,13 @@ function run_load(slot) {
     slot_pull(slot).then(() => {
       var t0 = performance.now();
       var ok = false;
+      if (!slot_readable(slot)) {
+        boot_hide();
+        stop_walk();
+        notify("No save in that slot yet — start a new run first.");
+        menu_rerender_if_visible();
+        return;
+      }
       try {
         ok = load_from(slot);
       } finally {
@@ -129,6 +143,9 @@ function run_load(slot) {
           boot_step("Hero: " + STATE.hero.name + ", level " + STATE.hero.lvl);
           cache_load();
           boot_step("Chunk cache linked");
+        } else {
+          notify("Save unreadable — the slot is empty or from an incompatible version.");
+          menu_rerender_if_visible();
         }
         dbg("load_from " + slot + " " + Math.round(performance.now() - t0) + "ms", "save");
         boot_hide();

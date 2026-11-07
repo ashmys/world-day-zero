@@ -1,4 +1,4 @@
-var GAME_VERSION = "1.37.0";
+var GAME_VERSION = "1.50.0";
 var VERSION_NOTE = "major.minor.patch — major may break old saves, minor is a big update, patch is a small one";
 var LOG = { lines: [] };
 var DBG = { lines: [] };
@@ -93,6 +93,7 @@ var SET = {
   view: "dyn",
   view_rad: 36,
   zoom: 26,
+  zoom_speed: 1.5,
   shortcuts: ["wait", "act", "skills", "inv"],
   log_filter: "player",
   debug_log: false,
@@ -106,6 +107,7 @@ var SET = {
   fog_shadow: 50,
   show_coords: true,
   turn_ms: 45,
+  ent_sight_mul: 1.4,
   dev_mode: false,
   pad_side: "right",
   lowbar_keep: false,
@@ -118,9 +120,20 @@ var SET = {
   vol_ent: 1,
   vol: 1,
   auto_eat: true,
+  act_tools: "worn",
+  act_beast: "attack",
+  act_tapwork: true,
+  act_counter: false,
+  act_auto: false,
+  act_react: "stop",
+  fx_move: true,
+  fx_fx: true,
+  perf_overlay: false,
+  log_open: true,
+  templates: null,
   ui_scale: 1,
   acc: "",
-  quality: "high",
+  quality: "fast",
   tex_filter: "nearest",
   orient: "auto",
   perf_mode: "auto",
@@ -128,7 +141,10 @@ var SET = {
   keys: null,
   gp_on: false,
   gp_binds: null,
+  throttle: true,
+  mem_cap_mb: 512,
 };
+var FRAME_TICK = { n: 0, over: 0, told: 0 };
 var KEY_ACTIONS = [
   ["move_up", "Move up", "w"],
   ["move_down", "Move down", "s"],
@@ -209,10 +225,74 @@ function frame_sched(fn) {
     return;
   }
   if (typeof requestAnimationFrame == "function") {
-    requestAnimationFrame(fn);
+    requestAnimationFrame(function (tmp_t) {
+      FRAME_TICK.n++;
+      fn(tmp_t);
+    });
     return;
   }
   setTimeout(fn, 16);
+}
+function frame_gate(div) {
+  if (!SET.throttle) return true;
+  return FRAME_TICK.n % div == 0;
+}
+function throttle_div() {
+  if (!SET.throttle) return 1;
+  return 6;
+}
+function mem_heap_mb() {
+  if (typeof performance == "undefined" || !performance.memory) return 0;
+  return performance.memory.usedJSHeapSize / 1048576;
+}
+function mem_watch_trim() {
+  var trimmed = 0;
+  if (typeof FAR_TILE_MAP != "undefined" && FAR_TILE_MAP && FAR_TILE_MAP.size > 40000) {
+    var drop_map = FAR_TILE_MAP.keys();
+    for (var drop_i = 0; drop_i < 40000; drop_i++) FAR_TILE_MAP.delete(drop_map.next().value);
+    trimmed++;
+  }
+  if (typeof ENT_SPRITE_ORDER != "undefined" && ENT_SPRITE_ORDER && ENT_SPRITE_ORDER.length > 60) {
+    while (ENT_SPRITE_ORDER.length > 60) {
+      var old_spr = ENT_SPRITE_ORDER.shift();
+      delete ENT_SPRITE[old_spr];
+    }
+    trimmed++;
+  }
+  if (typeof LOD_ORDER != "undefined" && LOD_ORDER && LOD_ORDER.length > 400) {
+    lod_cache_trim(LOD_ORDER.length - 400);
+    trimmed++;
+  }
+  if (typeof REN_CV_POOL != "undefined" && REN_CV_POOL && REN_CV_POOL.length > 12) {
+    while (REN_CV_POOL.length > 12) REN_CV_POOL.pop();
+    REN_CV_POOL_BYTES = 0;
+    trimmed++;
+  }
+  if (typeof SEC_PREVIEW_ORDER != "undefined" && SEC_PREVIEW_ORDER && SEC_PREVIEW_ORDER.length > 120) {
+    sec_preview_trim(SEC_PREVIEW_ORDER.length - 120);
+    trimmed++;
+  }
+  return trimmed;
+}
+function mem_watch_tick() {
+  var used = mem_heap_mb();
+  if (!used) return;
+  if (used < SET.mem_cap_mb) {
+    FRAME_TICK.over = 0;
+    return;
+  }
+  FRAME_TICK.over++;
+  mem_watch_trim();
+  if (FRAME_TICK.over == 3 && !FRAME_TICK.told) {
+    FRAME_TICK.told = 1;
+    notify("Memory limit reached (" + Math.round(used) + " MB) — caches trimmed to keep the world lean.");
+    if (typeof dbg == "function") dbg("mem watch trim at " + Math.round(used) + " MB", "perf");
+  }
+}
+function mem_watch_start() {
+  if (typeof setInterval != "function") return;
+  if (FRAME_TICK.mem_timer) return;
+  FRAME_TICK.mem_timer = setInterval(mem_watch_tick, 5000);
 }
 function fps_kick() {
   if (typeof REN != "undefined" && REN && typeof REN.request == "function") REN.request();
@@ -259,14 +339,16 @@ function ui_apply_frame() {
   } catch (err) {}
 }
 function quality_dpr() {
-  if (SET.quality == "fast") return 1;
-  if (SET.quality == "balanced") return 1.5;
-  return 2;
+  var base = 2;
+  if (SET.quality == "fast") base = 1;
+  else if (SET.quality == "balanced") base = 1.5;
+  if (SET.throttle) base = Math.min(base, 1);
+  return base;
 }
 var PERF_LEVELS = {
   low: { quality: "fast", view_rad: 20, chunk_cap: 140, gen_budget: 1, zoom: 24, fx_cap: 10 },
-  mid: { quality: "balanced", view_rad: 30, chunk_cap: 200, gen_budget: 2, zoom: 26, fx_cap: 16 },
-  high: { quality: "high", view_rad: 36, chunk_cap: 240, gen_budget: 2, zoom: 26, fx_cap: 22 },
+  mid: { quality: "fast", view_rad: 30, chunk_cap: 200, gen_budget: 2, zoom: 26, fx_cap: 16 },
+  high: { quality: "fast", view_rad: 36, chunk_cap: 240, gen_budget: 2, zoom: 26, fx_cap: 22 },
 };
 function device_cap_detect() {
   var mobile = false;
@@ -295,7 +377,7 @@ function perf_apply(level, silent) {
   var prof = PERF_LEVELS[level];
   if (!prof) return;
   SET.perf_level = level;
-  SET.quality = prof.quality;
+  if (!SET.quality_chosen) SET.quality = "fast";
   if (SET.view_rad > prof.view_rad) SET.view_rad = prof.view_rad;
   SET.chunk_cap = prof.chunk_cap;
   SET.gen_budget = prof.gen_budget;
@@ -312,14 +394,15 @@ function perf_apply(level, silent) {
 function perf_boot() {
   if (SET.perf_mode != "auto") {
     if (SET.perf_level) perf_apply(SET.perf_level, true);
-    return;
+  } else {
+    var lvl = device_cap_detect();
+    if (lvl != SET.perf_level) {
+      perf_apply(lvl, true);
+      if (typeof dbg == "function") dbg("device profile " + lvl, "perf");
+    }
+    perf_adaptive_start();
   }
-  var lvl = device_cap_detect();
-  if (lvl != SET.perf_level) {
-    perf_apply(lvl, true);
-    if (typeof dbg == "function") dbg("device profile " + lvl, "perf");
-  }
-  perf_adaptive_start();
+  mem_watch_start();
 }
 var PERF_FRAME = { n: 0, t0: 0, slow: 0 };
 function perf_frame_tick(ms) {
@@ -374,6 +457,9 @@ function turn_ms() {
     if (hero_ent >= caps.bw) base = Math.round(base * 2);
     else if (hero_ent > caps.w * soft) base = Math.round(base * 2);
     else if (hero_ent > caps.w) base = Math.round(base * soft);
+    var spd = calc_derived(STATE.hero).speed || 100;
+    var spd_mul = clamp(100 / spd, 0.8, 1.25);
+    if (spd_mul != 1) base = Math.round(base * spd_mul);
   }
   return base;
 }
@@ -526,6 +612,59 @@ function shortcuts_migrate() {
   }
   var fixed = shortcuts_fix(SET.shortcuts);
   if (fixed) SET.shortcuts = fixed;
+}
+function shortcut_bar_is_run() {
+  return !!(STATE && STATE.phase == "play");
+}
+function shortcut_bar_get() {
+  if (shortcut_bar_is_run()) {
+    if (!STATE.shortcuts || !STATE.shortcuts.length) STATE.shortcuts = (SET.shortcuts || []).slice();
+    return STATE.shortcuts;
+  }
+  return SET.shortcuts || [];
+}
+function shortcut_bar_set(arr) {
+  if (shortcut_bar_is_run()) {
+    STATE.shortcuts = arr;
+    return;
+  }
+  SET.shortcuts = arr;
+  set_save();
+}
+function shortcut_bar_reset() {
+  if (!shortcut_bar_is_run()) return;
+  STATE.shortcuts = null;
+}
+function shortcut_bar_save_default() {
+  if (!shortcut_bar_is_run()) return;
+  SET.shortcuts = shortcut_bar_get().slice();
+  set_save();
+}
+function shortcut_bar_move(id, dir) {
+  var arr = shortcut_bar_get().slice();
+  var idx = arr.indexOf(id);
+  if (idx < 0) return;
+  var nid = idx + dir;
+  if (nid < 0 || nid >= arr.length) return;
+  var tmp = arr[idx];
+  arr[idx] = arr[nid];
+  arr[nid] = tmp;
+  shortcut_bar_set(arr);
+}
+function shortcut_skill_known(id) {
+  if (!STATE || !STATE.hero) return false;
+  var sid = id.slice(3);
+  if (STATE.hero.skill_ids && STATE.hero.skill_ids.indexOf(sid) >= 0) return true;
+  if (typeof TREE_ARTS != "undefined" && TREE_ARTS && TREE_ARTS[sid])
+    return !!(STATE.hero.tree && (STATE.hero.tree[sid] || 0) > 0);
+  return false;
+}
+function shortcut_bar_list() {
+  return shortcut_bar_get().filter((id) => {
+    if (!shortcut_def(id)) return false;
+    if (id && id.indexOf("sk_") == 0 && STATE && STATE.hero && !shortcut_skill_known(id)) return false;
+    return true;
+  });
 }
 function set_load() {
   var tmp_s = ls_get("settings");

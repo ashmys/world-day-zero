@@ -53,7 +53,8 @@ function chunk_pop(tmp_c) {
       if ("tRbHUDFuLVEOW".indexOf(ch) >= 0) continue;
       if (towns_l.some((tmp_t) => dist(tmp_t.x, tmp_t.y, wx, wy) < (tmp_t.r || TOWN_R) + 3)) continue;
       if (safe_zone_at(wx, wy)) continue;
-      if (mob_at(wx, wy)) continue;
+      if (mob_at(wx, wy) || npc_at(wx, wy)) continue;
+      if (obj_blocks_at(wx, wy)) continue;
       var spawn_mul = region_at(wx, wy).spawn_mul;
       if (
         mob_cnt < 4 &&
@@ -127,7 +128,12 @@ function cam_chunk() {
 }
 
 function swap_world_layer(z) {
-  if (!WORLD || WORLD.z == z) return;
+  if (!WORLD || WORLD.z == z) {
+    if (typeof fog_touch == "function") fog_touch();
+    if (typeof ren_reset_light == "function") ren_reset_light();
+    if (typeof LIGHT_SOURCE_TURN != "undefined") LIGHT_SOURCE_TURN = -1;
+    return;
+  }
   var old_z = WORLD.z || 0;
   WORLD.layers = WORLD.layers || {};
   stash_layer(old_z);
@@ -148,6 +154,7 @@ function swap_world_layer(z) {
   if (typeof lod_reset == "function") lod_reset();
   if (typeof fog_touch == "function") fog_touch();
   if (typeof ren_reset_light == "function") ren_reset_light();
+  if (typeof LIGHT_SOURCE_TURN != "undefined") LIGHT_SOURCE_TURN = -1;
   if (typeof build_cancel == "function") build_cancel();
   ensure_chunks(true);
   fov();

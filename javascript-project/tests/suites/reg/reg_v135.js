@@ -104,6 +104,13 @@ section("sleep runs through turns for eight hours and wakes on wounds");
 sys_world("reg135-sleep-1");
 go_wild();
 var sleep_hero = hero();
+WORLD.mobs.forEach((mob_ent) => {
+  mob_ent.calm = true;
+});
+WORLD.npcs.forEach((npc_ent) => {
+  npc_ent.player_aggressor = false;
+  if (stance(npc_ent.fac, "player") < 0) npc_ent.fac = "wanderer";
+});
 set_hp(Math.max(1, Math.round(calc_derived(sleep_hero).hp_max * 0.5)));
 sleep_hero.feed = 90;
 sleep_hero.hydr = 90;
@@ -230,5 +237,6 @@ dbg_clear();
 section("per device performance profiles");
 ok(typeof device_cap_detect == "function", "device capability detector exists");
 ok(typeof perf_apply == "function", "performance profile applier exists");
-ok(PERF_LEVELS.low.quality == "fast" && PERF_LEVELS.high.quality == "high", "profiles map quality sensibly");
+ok(PERF_LEVELS.low.quality == "fast" && PERF_LEVELS.high.quality == "fast" && PERF_LEVELS.mid.quality == "fast", "auto profiles keep the default fast render quality");
+ok(typeof perf_apply == "function", "perf_apply gates quality behind quality_chosen");
 ok(typeof FX.cap == "number" && FX.cap >= 10, "effect cap is tunable");

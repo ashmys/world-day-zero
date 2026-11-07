@@ -28,6 +28,20 @@ Engine quirks that broke things before. Read before touching the related system.
 - Icons load async — draw_icon and icon_draw_span no-op until the Image is up. Entity/item/object SVGs are
   FILLED silhouettes (fill-rule evenodd cutouts), tiles are line icons.
 - Ground items render only in the player's current LOS and only in VIS tiles.
+- Entity shapes differ: the hero entity carries pos.x/pos.y while mobs, npcs and drops carry x/y.
+  Any shared helper that reads an entity's tile MUST branch on `e.pos ? e.pos.x : e.x` (see
+  ent_is_visible) — reading e.x on the hero silently yields undefined and the hero stops drawing.
+- Entity visibility is current-knowledge only: ent_is_visible (render_draw.js) = within 2 tiles of
+  the hero OR (VIS LOS tile AND lit_here). seen_at remembered ground must never gate entity sight in
+  — a v1.40.0 "3x daylight sight on seen tiles" leaked mobs through hills and out of range; it was
+  removed in v1.41.0 and reg_v141 guards against its return (ent_day_vis must not exist).
+- Gate entity drawing in the draw_tiles collector (render.js), not inside ren_ent_draw: the painter
+  is shared by the tile map, draw helpers and the sector composite hero strip (ts=18, plain colour
+  arg). Changing a shared painter's signature ripples into every caller — enumerate call sites with
+  grep FIRST, and never add required params to ren_ent_draw (reg_v141's static arity check enforces
+  declared arity >= every call site). For renderer behaviour you cannot see in node, run
+  `node scripts/dev/ren_vis_check.js` (headless screenshots: hero paints at close zoom, adjacent mob
+  paints, a mob behind mountain LOS does not).
 - `ren_rect_off` culls chunk canvas blits outside the viewport; chunk keep radius (SET.cull_rad) unloads
   far chunks from memory while rough LOD keeps the zoomed-out map alive.
 
@@ -201,3 +215,14 @@ Engine quirks that broke things before. Read before touching the related system.
 - st passed: hostiles that marked the player (player_aggressor / fac_aggro) draw the RED ring even
   when their faction stance is neutral — stance_ring_ent in fx.js, used by both ren_draw_mob and
   ren_draw_npc.
+
+## World generation
+
+- Biome rolls: w_pick's pick variable must be UNIFORM. Smooth value noise (v_noise) has a
+  bell-shaped value distribution — using it as the pick starves every biome late in the table
+  order (marsh/snow got ~0% of area at healthy weights) and over-feeds the first entries. The
+  pick is now cell_hash per ~20-tile patch; soft patch edges come free from the per-tile temp
+  factors and region bias varying the thresholds inside one patch.
+- temp_mul floors: keep every biome's factor >= ~0.35 so hot/cold zones still grow off-temp
+  biomes; elevation is squeezed toward the mid band (0.85) and the continent mask is raised
+  near the origin (home continent) so the start area is playable land with mixed biomes.

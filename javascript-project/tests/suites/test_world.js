@@ -193,8 +193,9 @@ ok(DATA.tile_idx.c && DATA.tile_idx.c.name == "campfire" && DATA.tile_idx.c.pass
 eq(DATA.tile_idx.c.cost, 0.9, "campfire tile cost");
 eq(DATA.tile_icon.c, "campfire", "campfire icon reference");
 eq(DATA.tile_inspect.c, "campfire", "campfire inspect entry");
-ok(DATA.objs.chair && DATA.objs.chair.verb == "sit" && DATA.objs.chair.hp == 2, "chair object def");
-ok(DATA.objs.chest && DATA.objs.chest.verb == "open" && DATA.objs.chest.hp == 3, "chest object def");
+ok(DATA.objs.chair && DATA.objs.chair.verb == "sit" && DATA.objs.chair.hp == 6, "chair object def");
+ok(DATA.objs.chest && DATA.objs.chest.verb == "open" && DATA.objs.chest.hp == 12, "chest object def");
+ok(DATA.objs.tree && DATA.objs.tree.hp >= 20 && DATA.objs.rock.hp >= 16, "blocking objects take many hits to break");
 var build_ids = DATA.builds.map((tmp_b) => tmp_b.id);
 has(build_ids, "campfire", "campfire build row");
 has(build_ids, "chair", "chair build row");

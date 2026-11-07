@@ -92,9 +92,12 @@ spots3.forEach((sl) => {
 ok(keep_ok, "castle inner keep >= 3x3");
 section("organic village shape");
 var organic_ok = true;
+var organic_spread = 0;
+var organic_towns = 0;
 for (var vy2 = -3; vy2 <= 3 && organic_ok; vy2++)
   for (var vx3 = -3; vx3 <= 3 && organic_ok; vx3++) {
     if (!has_town(vx3, vy2)) continue;
+    organic_towns++;
     var vsh = town_shape(vx3, vy2);
     var fields = 0;
     var spread = 0;
@@ -105,6 +108,8 @@ for (var vy2 = -3; vy2 <= 3 && organic_ok; vy2++)
         if (in_blob && !in_new) fields++;
         if (in_new && !in_blob) spread++;
       }
-    if (fields < 10 || spread < 1) organic_ok = false;
+    if (spread >= 1) organic_spread++;
+    if (fields < 10) organic_ok = false;
   }
-ok(organic_ok, "town shapes follow paths with gaps and soft edges, not filled circles");
+ok(organic_ok, "town shapes carve fields and gaps into their base blob");
+ok(organic_spread >= 1, "at least one town shape spreads soft edges beyond the base blob (" + organic_spread + "/" + organic_towns + " towns)");

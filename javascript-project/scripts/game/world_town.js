@@ -73,15 +73,60 @@ function town_npc_tick() {
     town_birth_tick(reg);
   });
   WORLD.npcs.forEach((npc_ent) => {
-    if (!npc_ent.tn || npc_ent.chest_key || npc_ent.child) return;
+    if (!npc_ent.tn || npc_ent.child) return;
     if (npc_ent.fac != "town") return;
     if (npc_ent.adv || npc_ent.role == "raider") return;
     if (dist(npc_ent.x, npc_ent.y, hero_ent.pos.x, hero_ent.pos.y) > (TOWN_R || 24) + 12) return;
+    if (npc_ent.role == "merch" || npc_ent.job == "merchant") food_market_restock(npc_ent);
+    if (npc_ent.chest_key) {
+      ent_chest_stow_tick(npc_ent);
+      return;
+    }
     town_chest_place(npc_ent);
   });
 }
 
+function town_resident_house(npc_ent) {
+  if (npc_ent.house) return npc_ent.house;
+  if (!npc_ent.tn) return null;
+  var bits = String(npc_ent.tn).split("_");
+  if (bits.length < 2 || !isFinite(+bits[0]) || !isFinite(+bits[1])) return null;
+  var reg = WORLD.towns.find((tmp_t) => tmp_t.sx == +bits[0] && tmp_t.sy == +bits[1]);
+  if (!reg) return null;
+  var spots = town_building_spots(reg.sx, reg.sy, reg.x, reg.y);
+  var hit = null;
+  if (npc_ent.anchor) {
+    spots.forEach((sl) => {
+      if (hit) return;
+      if (Math.abs(npc_ent.anchor.x - sl.x) <= sl.hw && Math.abs(npc_ent.anchor.y - sl.y) <= sl.hh) hit = sl;
+    });
+  }
+  if (!hit && npc_ent.role) {
+    var by_kind = {};
+    spots.forEach((sl) => {
+      if (!sl.kind) return;
+      if (!by_kind[sl.kind]) by_kind[sl.kind] = [];
+      by_kind[sl.kind].push(sl);
+    });
+    hit = town_role_bld(npc_ent.role, by_kind);
+  }
+  return hit;
+}
 function town_chest_spot(npc_ent) {
+  var house = town_resident_house(npc_ent);
+  var in_spots = [];
+  if (house && chunk_ready(npc_ent.x, npc_ent.y)) {
+    for (var fy = -house.hh; fy <= house.hh; fy++)
+      for (var fx = -house.hw; fx <= house.hw; fx++) {
+        var hx = house.x + fx,
+          hy = house.y + fy;
+        if (!passable(hx, hy) || obj_at(hx, hy)) continue;
+        if (ground_at(hx, hy) || mob_at(hx, hy) || npc_at(hx, hy)) continue;
+        if (tile_at(hx, hy) == "D") continue;
+        in_spots.push({ x: hx, y: hy });
+      }
+    if (in_spots.length) return in_spots[hash("tc" + npc_ent.id) % in_spots.length];
+  }
   var ox = npc_ent.anchor ? npc_ent.anchor.x : npc_ent.x;
   var oy = npc_ent.anchor ? npc_ent.anchor.y : npc_ent.y;
   var spots = [];
@@ -119,7 +164,16 @@ function town_chest_place(npc_ent) {
   STATE.town_chests = STATE.town_chests || {};
   if (npc_ent.chest_key && STATE.town_chests[npc_ent.chest_key]) return;
   if (!npc_ent.chest_key) {
-    var owned = Object.keys(STATE.town_chests).some((key) => STATE.town_chests[key].owner == npc_ent.id);
+    var owned = false;
+    Object.keys(STATE.town_chests).forEach((key) => {
+      var rec = STATE.town_chests[key];
+      if (rec.owner == npc_ent.id) {
+        npc_ent.chest_key = key;
+        owned = true;
+        return;
+      }
+      if (npc_ent.tn && rec.tn == npc_ent.tn) owned = true;
+    });
     if (owned) return;
   }
   if (!chunk_ready(npc_ent.x, npc_ent.y)) return;

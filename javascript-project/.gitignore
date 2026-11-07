@@ -2,6 +2,7 @@ save/*
 *.zip
 *.patch
 log.txt
+AGENT_NOTES.md
 
 build/*
 !build/build.bat

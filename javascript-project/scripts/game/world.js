@@ -1,4 +1,4 @@
-var CS = 24,
+var CS = 32,
   TSEC = 128;
 var WORLD = null;
 var VIS = new Map();
@@ -55,16 +55,16 @@ function ramp_dn(val, lo, hi) {
   return 1 - sstep(val, lo, hi);
 }
 function temp_at(wx, wy) {
-  return v_noise(wx, wy, 110, 73) * 0.68 + v_noise(wx, wy, 46, 74) * 0.32;
+  return v_noise(wx, wy, 84, 73) * 0.46 + v_noise(wx, wy, 42, 74) * 0.3 + v_noise(wx, wy, 168, 75) * 0.24;
 }
 function temp_mul(ch, tmp_t) {
   var dt = Math.abs(tmp_t - 0.5);
-  if (ch == "n") return 0.18 + 7 * ramp_dn(tmp_t, 0.3, 0.52);
-  if (ch == "s") return 0.18 + 4.2 * ramp_up(tmp_t, 0.48, 0.84);
-  if (ch == "a") return 0.24 + 2 * ramp_up(tmp_t, 0.56, 0.88);
-  if (ch == "m") return 0.22 + 0.78 * (1 - ramp_up(dt, 0.14, 0.46));
-  if (ch == "f") return 0.55 + 0.9 * (1 - ramp_up(Math.abs(tmp_t - 0.4), 0.05, 0.35));
-  if (ch == "g") return 1 - 0.6 * ramp_up(tmp_t, 0.66, 0.92) - 0.5 * ramp_dn(tmp_t, 0.2, 0.42);
+  if (ch == "n") return 0.35 + 1.9 * ramp_dn(tmp_t, 0.3, 0.52);
+  if (ch == "s") return 0.35 + 1.7 * ramp_up(tmp_t, 0.48, 0.84);
+  if (ch == "a") return 0.35 + 1.0 * ramp_up(tmp_t, 0.56, 0.88);
+  if (ch == "m") return 0.35 + 0.5 * (1 - ramp_up(dt, 0.14, 0.46));
+  if (ch == "f") return 0.55 + 0.6 * (1 - ramp_up(Math.abs(tmp_t - 0.4), 0.05, 0.35));
+  if (ch == "g") return 1 - 0.45 * ramp_up(tmp_t, 0.66, 0.92) - 0.4 * ramp_dn(tmp_t, 0.2, 0.42);
   return 1;
 }
 function cont_mask(wx, wy) {
@@ -75,10 +75,13 @@ function cont_mask(wx, wy) {
 }
 function elev(wx, wy) {
   var hill = cont_mask(wx, wy);
-  var tmp_e = v_noise(wx, wy, 18, 1) * 0.65 + v_noise(wx, wy, 7, 2) * 0.35;
-  tmp_e = tmp_e * (0.6 + 0.38 * hill) + (hill - 0.5) * 0.24;
   var d0 = Math.sqrt(wx * wx + wy * wy);
-  var home = (1 - ramp_up(d0, 8, 44)) * 0.9;
+  var home_c = 1 - ramp_up(d0, 40, 120);
+  var hill_c = hill + (1 - hill) * home_c * 0.85;
+  var tmp_e = v_noise(wx, wy, 18, 1) * 0.78 + v_noise(wx, wy, 9, 2) * 0.22;
+  tmp_e = tmp_e * (0.6 + 0.38 * hill_c) + (hill_c - 0.5) * 0.24;
+  tmp_e = 0.5 + (tmp_e - 0.5) * 0.85;
+  var home = (1 - ramp_up(d0, 10, 56)) * 0.5;
   return tmp_e * (1 - home) + 0.5 * home;
 }
 function land_at(wx, wy) {
@@ -615,13 +618,79 @@ function biome_table_at(wx, wy) {
 }
 function biome_temp_at(wx, wy) {
   var reg = region_theme_at(wx, wy);
-  return temp_at(wx, wy) + reg.temp_off;
+  var tmp_t = temp_at(wx, wy);
+  tmp_t = 0.5 + (tmp_t - 0.5) * 0.78;
+  return tmp_t + reg.temp_off;
+}
+var BIO_CELL = 48;
+var BIO_CELL_CACHE = {};
+var BIO_CELL_N = 0;
+function bio_seed(gx, gy) {
+  var key = gx + "," + gy;
+  var hit = BIO_CELL_CACHE[key];
+  if (hit) return hit;
+  var sd_x = gx * BIO_CELL + Math.floor(cell_hash(gx, gy, 314) * BIO_CELL),
+    sd_y = gy * BIO_CELL + Math.floor(cell_hash(gx, gy, 315) * BIO_CELL);
+  var bio_r = cell_hash(gx, gy, 302) + gx * 0.618034 + gy * 0.7548777;
+  bio_r = bio_r - Math.floor(bio_r);
+  var wild = w_pick(biome_table_at(sd_x, sd_y), bio_r, biome_temp_at(sd_x, sd_y));
+  var size_f = 0.84 + cell_hash(gx, gy, 316) * 0.32;
+  hit = { x: sd_x, y: sd_y, ch: wild, sq: 1 / (size_f * size_f) };
+  BIO_CELL_CACHE[key] = hit;
+  BIO_CELL_N++;
+  return hit;
+}
+var BIO_WARP = { x: 0, y: 0 };
+function bio_warp(wx, wy) {
+  BIO_WARP.x =
+    wx + (v_noise(wx, wy, 96, 305) - 0.5) * 30 + (v_noise(wx, wy, 24, 307) - 0.5) * 10 +
+    (v_noise(wx, wy, 11, 309) - 0.5) * 12;
+  BIO_WARP.y =
+    wy + (v_noise(wx, wy, 96, 306) - 0.5) * 30 + (v_noise(wx, wy, 24, 308) - 0.5) * 10 +
+    (v_noise(wx, wy, 11, 310) - 0.5) * 12;
+}
+var BIO_EDGE = 0.34;
+function bio_cell_at(wx, wy) {
+  bio_warp(wx, wy);
+  var tmp_t = biome_temp_at(wx, wy);
+  var gx = Math.floor(BIO_WARP.x / BIO_CELL),
+    gy = Math.floor(BIO_WARP.y / BIO_CELL);
+  var best = null,
+    best_d = 0,
+    second = null,
+    second_d = 0;
+  for (var dy = -1; dy <= 1; dy++)
+    for (var dx = -1; dx <= 1; dx++) {
+      var sd = bio_seed(gx + dx, gy + dy);
+      var ddx = sd.x - BIO_WARP.x,
+        ddy = sd.y - BIO_WARP.y;
+      var fit = clamp(1.35 - 0.45 * temp_mul(sd.ch, tmp_t), 0.68, 1.7);
+      var dval = (ddx * ddx + ddy * ddy) * sd.sq * fit * fit;
+      if (best == null || dval < best_d) {
+        second = best;
+        second_d = best_d;
+        best = sd;
+        best_d = dval;
+      } else if (second == null || dval < second_d) {
+        second = sd;
+        second_d = dval;
+      }
+    }
+  if (second && second.ch != best.ch) {
+    var span = best_d + second_d;
+    if (span > 0) {
+      var edge_t = (second_d - best_d) / span / BIO_EDGE;
+      if (edge_t < 1) {
+        var dith = v_noise(wx, wy, 9, 319) * 0.55 + cell_hash(wx, wy, 320) * 0.45;
+        var p2 = 0.5 * (1 - clamp(edge_t, 0, 1));
+        if (dith < p2) return second.ch;
+      }
+    }
+  }
+  return best.ch;
 }
 function terrain_char_at(wx, wy, bi) {
-  var tmp_e = elev(wx, wy),
-    tmp_m = v_noise(wx, wy, 48, 3);
-  var reg = region_theme_at(wx, wy);
-  tmp_m += reg.wet_off;
+  var tmp_e = elev(wx, wy);
   if (tmp_e < 0.3) return "o";
   if (tmp_e < 0.36) return "w";
   if (tmp_e > 0.8) {
@@ -629,7 +698,7 @@ function terrain_char_at(wx, wy, bi) {
     return "M";
   }
   if (tmp_e > 0.74) return "h";
-  var wild = w_pick(bi, tmp_m, biome_temp_at(wx, wy));
+  var wild = bio_cell_at(wx, wy);
   if (wild == "f" && cell_hash(wx, wy, 207) < 0.14) return "g";
   return wild;
 }

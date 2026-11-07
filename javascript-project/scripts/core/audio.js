@@ -8,33 +8,6 @@ var AUD = {
   bgm_kind: null,
   amb_kind: null,
 };
-AUD.NAME_MAP = {
-  hit: "attack",
-  crit: "attack",
-  thud: "hurt",
-  ui: "click",
-  coin: "click",
-  pickup: "click",
-  eat: "click",
-  drink: "click",
-  chop: "click",
-  mine: "click",
-  dig: "click",
-  break: "click",
-  place: "click",
-  door: null,
-  splash: null,
-};
-AUD.RATE_MAP = {
-  chop: 1.15,
-  mine: 0.8,
-  dig: 0.9,
-  coin: 1.2,
-  pickup: 1.1,
-  eat: 0.85,
-  drink: 0.95,
-  place: 0.75,
-};
 AUD.init = function () {
   if (AUD.on) return;
   AUD.on = true;
@@ -145,44 +118,33 @@ AUD.tone = function (freq0, freq1, dur, vol, when, type) {
     AUD.active--;
   };
 };
-AUD.FX = {
-  attack: function (v, r) {
-    AUD.tone(392 * r, 98 * r, 0.09, 0.4 * v, 0);
-    AUD.tone(196 * r, 60 * r, 0.06, 0.25 * v, 0.045);
-  },
-  shoot: function (v, r) {
-    AUD.tone(220 * r, 880 * r, 0.11, 0.32 * v, 0);
-    AUD.tone(1400 * r, 300 * r, 0.05, 0.14 * v, 0.09);
-  },
-  hurt: function (v, r) {
-    AUD.tone(180 * r, 62 * r, 0.16, 0.42 * v, 0);
-    AUD.tone(90 * r, 50 * r, 0.12, 0.2 * v, 0.05);
-  },
-  death: function (v, r) {
-    AUD.tone(330 * r, 330 * r, 0.12, 0.36 * v, 0);
-    AUD.tone(247 * r, 247 * r, 0.12, 0.36 * v, 0.13);
-    AUD.tone(165 * r, 165 * r, 0.12, 0.36 * v, 0.26);
-    AUD.tone(82 * r, 41 * r, 0.3, 0.36 * v, 0.39);
-  },
-  heal: function (v, r) {
-    AUD.tone(523 * r, 523 * r, 0.09, 0.28 * v, 0);
-    AUD.tone(784 * r, 784 * r, 0.14, 0.28 * v, 0.09);
-  },
-  click: function (v, r) {
-    AUD.tone(1046 * r, 1046 * r, 0.03, 0.22 * v, 0);
-  },
-  level: function (v, r) {
-    AUD.tone(523 * r, 523 * r, 0.1, 0.3 * v, 0);
-    AUD.tone(659 * r, 659 * r, 0.1, 0.3 * v, 0.1);
-    AUD.tone(784 * r, 784 * r, 0.1, 0.3 * v, 0.2);
-    AUD.tone(1047 * r, 1047 * r, 0.22, 0.3 * v, 0.3);
-  },
-  step: function (v, r) {
-    AUD.tone(82 * r, 55 * r, 0.045, 0.16 * v, 0);
-  },
-  hover: function (v, r) {
-    AUD.tone(880 * r, 880 * r, 0.02, 0.08 * v, 0);
-  },
+AUD.noise = function (dur, vol, when, freq0, freq1, q) {
+  var ctx = AUD.ctx;
+  var t0 = ctx.currentTime + (when || 0);
+  var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  var data = buf.getChannelData(0);
+  for (var idx = 0; idx < len; idx++) data[idx] = Math.random() * 2 - 1;
+  var src = ctx.createBufferSource();
+  src.buffer = buf;
+  var bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(Math.max(40, freq0 || 900), t0);
+  if (freq1 && freq1 != freq0) bp.frequency.exponentialRampToValueAtTime(Math.max(40, freq1), t0 + dur);
+  bp.Q.value = q || 0.9;
+  var gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + Math.min(0.014, dur * 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(bp);
+  bp.connect(gain);
+  gain.connect(AUD.master);
+  src.start(t0);
+  src.stop(t0 + dur + 0.02);
+  AUD.active++;
+  src.onended = function () {
+    AUD.active--;
+  };
 };
 AUD.play = function (name, vol, rate) {
   if (!AUD.on) AUD.init();
@@ -200,7 +162,7 @@ AUD.play = function (name, vol, rate) {
   var now = Date.now();
   if (AUD.last_play[sfx_name] && now - AUD.last_play[sfx_name] < 40) return;
   AUD.last_play[sfx_name] = now;
-  if (AUD.active > 14) return;
+  if (AUD.active > 16) return;
   if (!AUD.ctx) return;
   var tmp_vol = AUD.sfx_vol();
   if (vol != null) tmp_vol = tmp_vol * vol;

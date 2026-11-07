@@ -101,20 +101,21 @@ function stat_plus_row(hero_ent, lbl, skey, val) {
   row.appendChild(elv("span", "nm", lbl));
   row.appendChild(elv("span", "sp"));
   row.appendChild(elv("b", null, String(val)));
-  var plus = elv("button", "statplus", "+");
-  plus.title = "Add a free stat point to " + lbl;
-  if (!((hero_ent.stat_pts || 0) > 0)) plus.disabled = true;
-  plus.onclick = () => {
-    var hero_x = hero();
-    if (!((hero_x.stat_pts || 0) > 0)) return;
-    hero_x.stat_pts--;
-    hero_x.stats[skey]++;
-    calc_derived(hero_x);
-    AUD.play("click");
-    log("Stat assigned: " + skey.toUpperCase() + " is now " + hero_x.stats[skey] + " (" + hero_x.stat_pts + " free points left).", "good");
-    panel();
-  };
-  row.appendChild(plus);
+  if ((hero_ent.stat_pts || 0) > 0) {
+    var plus = elv("button", "statplus", "+");
+    plus.title = "Add a free stat point to " + lbl;
+    plus.onclick = () => {
+      var hero_x = hero();
+      if (!((hero_x.stat_pts || 0) > 0)) return;
+      hero_x.stat_pts--;
+      hero_x.stats[skey]++;
+      calc_derived(hero_x);
+      AUD.play("click");
+      log("Stat assigned: " + skey.toUpperCase() + " is now " + hero_x.stats[skey] + " (" + hero_x.stat_pts + " free points left).", "good");
+      panel();
+    };
+    row.appendChild(plus);
+  }
   li.appendChild(row);
   return li;
 }
@@ -208,14 +209,18 @@ function hero_panel(tmp_p) {
   [
     ["Attack", derived.atk],
     ["Defense", derived.def],
-    ["Crit", derived.crit + "%"],
-    ["Dodge", derived.dodge + "%"],
+    ["Crit", derived.crit],
+    ["Dodge", derived.dodge],
+    ["Speed", derived.speed],
   ].forEach((kv) => {
     var li = elv("div", "li");
     li.appendChild(kv_line(kv[0], kv[1]));
     g2.appendChild(li);
   });
   tmp_p.appendChild(g2);
+  tip_bind(g2.children[2], () => "Crit rating " + derived.crit + " — compared against the target's dodge rating when you strike. The gap sets the critical chance; both grow with AGI, luck and gear.");
+  tip_bind(g2.children[3], () => "Dodge rating " + derived.dodge + " — compared against the attacker's crit rating when you are hit. The gap sets the chance to slip the blow.");
+  tip_bind(g2.children[4], () => "Speed " + derived.speed + " — from AGI and gear (AGI " + derived.agi + "). It paces your turns: higher speed, slightly faster steps; weight can still slow you to a crawl.");
   tmp_p.appendChild(elv("h3", "sh", "Condition"));
   var cd = elv("div", "li");
   cd.appendChild(kv_line("Karma", karma_label(hero_ent.karma)));
@@ -411,6 +416,10 @@ function drag_hook(elm, it_get, from) {
             notify("Consumables cannot be equipped.");
             return;
           }
+          if (pend.it.kind == "mat") {
+            notify("Materials cannot be equipped.");
+            return;
+          }
           stop_walk();
           equip_item(hero(), pend.it, slot);
         } else if (pend.from != "inv" && (inv_el || (gear_el && (!slot_el || slot_el.dataset.slot != pend.from)))) {
@@ -484,6 +493,16 @@ function gear_panel(tmp_p) {
         };
         row.appendChild(db);
       }
+      var use_verb = typeof gear_use_verb == "function" ? gear_use_verb(cur) : null;
+      if (use_verb) {
+        var usb = elv("button", "pri", use_verb);
+        usb.onclick = () => {
+          stop_walk();
+          use_gear(slot);
+          panel();
+        };
+        row.appendChild(usb);
+      }
       var ub = elv("button", null, "Unequip");
       ub.onclick = () => {
         stop_walk();
@@ -491,6 +510,13 @@ function gear_panel(tmp_p) {
         panel();
       };
       row.appendChild(ub);
+      var dpb = elv("button", null, "Drop");
+      dpb.onclick = () => {
+        stop_walk();
+        drop_gear(slot);
+        panel();
+      };
+      row.appendChild(dpb);
       cur_li.appendChild(row);
       if (is_backup)
         cur_li.appendChild(
@@ -736,7 +762,7 @@ function map_panel(tmp_p) {
   wrap.appendChild(legend);
   tmp_p.appendChild(wrap);
   requestAnimationFrame(() => {
-    if (MAP_TAB.cv.isConnected) REN.draw_map(MAP_TAB.cv);
+    if (MAP_TAB.cv.isConnected) map_draw_sched(MAP_TAB.cv);
   });
   map_tab_tick();
 }
@@ -746,11 +772,11 @@ function map_tab_tick() {
   if (MAP_TAB.prev_built == null) MAP_TAB.prev_built = -1;
   if (typeof LOD_BUILT != "undefined" && LOD_BUILT != MAP_TAB.built) {
     MAP_TAB.built = LOD_BUILT;
-    REN.draw_map(MAP_TAB.cv);
+    map_draw_sched(MAP_TAB.cv);
   }
   if (typeof PREVIEW_BUILT != "undefined" && PREVIEW_BUILT != MAP_TAB.prev_built) {
     MAP_TAB.prev_built = PREVIEW_BUILT;
-    REN.draw_map(MAP_TAB.cv);
+    map_draw_sched(MAP_TAB.cv);
   }
   if (typeof lod_process == "function") lod_process(5);
   requestAnimationFrame(map_tab_tick);
@@ -760,15 +786,26 @@ function map_tab_cv() {
     ? MAP_TAB.cv
     : elid("panelbody") && elid("panelbody").querySelector(".bigmap");
 }
+var MAP_DRAW_PENDING = null;
+function map_draw_sched(cv) {
+  if (!cv) return;
+  MAP_DRAW_PENDING = cv;
+  if (MAP_DRAW_PENDING.queued) return;
+  MAP_DRAW_PENDING.queued = true;
+  requestAnimationFrame(() => {
+    var tmp_cv = MAP_DRAW_PENDING;
+    MAP_DRAW_PENDING = null;
+    if (tmp_cv) tmp_cv.queued = false;
+    if (tmp_cv && tmp_cv.isConnected) REN.draw_map(tmp_cv);
+  });
+}
 function map_zoom(tmp_f) {
   REN.mapv.sc = clamp(+(REN.mapv.sc * tmp_f).toFixed(2), 0.4, 2.4);
-  var cv = map_tab_cv();
-  if (cv) REN.draw_map(cv);
+  map_draw_sched(map_tab_cv());
 }
 function map_center() {
   REN.mapv.follow = true;
-  var cv = map_tab_cv();
-  if (cv) REN.draw_map(cv);
+  map_draw_sched(map_tab_cv());
 }
 function map_tab_hook() {
   if (MAP_TAB.hooked || !MAP_TAB.cv) return;
@@ -777,7 +814,7 @@ function map_tab_hook() {
   if (window.ResizeObserver) {
     var ro = new ResizeObserver(() => {
       if (!MAP_TAB.cv.isConnected) return;
-      REN.draw_map(MAP_TAB.cv);
+      map_draw_sched(MAP_TAB.cv);
     });
     ro.observe(MAP_TAB.cv);
   }
@@ -835,7 +872,7 @@ function hook_map_touch(cv) {
       REN.mapv.x = pinch.wx - (mx - cv.clientWidth / 2) / sc;
       REN.mapv.y = pinch.wy - (my - cv.clientHeight / 2) / sc;
       REN.mapv.follow = false;
-      REN.draw_map(cv);
+      map_draw_sched(cv);
       return;
     }
     if (drag) {
@@ -845,13 +882,13 @@ function hook_map_touch(cv) {
       REN.mapv.x -= dx / REN.mapv.sc;
       REN.mapv.y -= dy / REN.mapv.sc;
       drag = { x: px, y: py };
-      REN.draw_map(cv);
+      map_draw_sched(cv);
     }
   };
   var up_at = (pid) => {
     if (pinch && order.length <= 2) {
       REN.mapv.sc = clamp(REN.mapv.sc, 0.4, 2.4);
-      REN.draw_map(cv);
+      map_draw_sched(cv);
     }
     delete ptrs[pid];
     order = order.filter((id) => id != pid);
@@ -921,48 +958,54 @@ function hook_map_touch(cv) {
 }
 UI.folks_c = { known: true, spot: false };
 UI.folks_page = { known: 0, spot: 0 };
-UI.fac_c = {};
-function faction_open_state(tmp_f, idx) {
-  if (UI.fac_c[tmp_f] == null) {
-    var open = idx == 0;
-    UI.fac_c[tmp_f] = open;
-  }
-  return UI.fac_c[tmp_f];
+function stance_word(pv) {
+  var word = stance_desc(pv);
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+function stance_span(pv, suffix) {
+  var cls = "stchip stmid";
+  if (pv < 0) cls = "stchip stbad";
+  if (pv > 0) cls = "stchip stgood";
+  var txt = stance_word(pv);
+  if (suffix) txt += " " + suffix;
+  return elv("span", cls, txt);
 }
 function faction_list(tmp_p) {
   var facs = Object.keys(DATA.factions);
   var known = STATE.rel_known || {};
-  facs.forEach((tmp_f, idx) => {
-    var open = faction_open_state(tmp_f, idx);
-    var wrap = elv("div", "collap faclist");
-    var head = elv("button", "colhead" + (open ? " on" : ""));
+  facs.forEach((tmp_f) => {
+    var li = elv("div", "li faclist");
+    var row = elv("div", "row");
     var nm_span = elv("span", "nm", fac_label(tmp_f));
     nm_span.style.color = fac_color(tmp_f);
-    head.appendChild(nm_span);
-    head.appendChild(elv("span", "sp"));
+    row.appendChild(nm_span);
+    row.appendChild(elv("span", "sp"));
     var pv = stance(tmp_f, "player");
-    var st = elv("span", "mini", "to you: " + stance_desc(pv));
-    if (pv < 0) st.classList.add("fxbad");
-    if (pv > 0) st.classList.add("fxgood");
-    head.appendChild(st);
-    head.appendChild(elv("span", "chev", open ? "▾" : "▸"));
-    head.title = "Tap to show or hide acknowledged relations";
-    head.onclick = () => {
-      UI.fac_c[tmp_f] = !UI.fac_c[tmp_f];
-      panel();
-    };
-    var body = elv("div", "colbody" + (open ? "" : " hide"));
+    row.appendChild(stance_span(pv, "to you"));
+    li.appendChild(row);
+    li.appendChild(elv("div", "ds", desc_fac(tmp_f)));
     var rels = [];
     facs.forEach((f2) => {
       if (f2 == tmp_f) return;
       if (!known[rel_key(tmp_f, f2)]) return;
-      rels.push(fac_label(f2) + ": " + stance_desc(stance(tmp_f, f2)));
+      rels.push({ fac: f2, pv2: stance(tmp_f, f2) });
     });
-    if (rels.length) body.appendChild(elv("div", "ds", rels.join(" · ")));
-    else body.appendChild(elv("div", "ds", "No acknowledged relations with other factions yet."));
-    wrap.appendChild(head);
-    wrap.appendChild(body);
-    tmp_p.appendChild(wrap);
+    if (rels.length) {
+      var ds2 = elv("div", "ds");
+      ds2.appendChild(document.createTextNode("Relations: "));
+      rels.forEach((tmp_r, idx) => {
+        if (idx) ds2.appendChild(document.createTextNode(" · "));
+        var rel_nm = elv("span", "relfac", fac_label(tmp_r.fac));
+        rel_nm.style.color = fac_color(tmp_r.fac);
+        ds2.appendChild(rel_nm);
+        ds2.appendChild(document.createTextNode(" "));
+        ds2.appendChild(stance_span(tmp_r.pv2));
+      });
+      li.appendChild(ds2);
+    } else {
+      li.appendChild(elv("div", "ds", "No acknowledged relations with other factions yet."));
+    }
+    tmp_p.appendChild(li);
   });
   tmp_p.appendChild(
     elv(
@@ -1019,14 +1062,153 @@ function paged_nav(body, items, per, key, render_fn) {
     body.appendChild(nav);
   }
 }
+function actions_panel(tmp_p) {
+  tmp_p.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Actions shape what tapping a tile does before any skill fires. These are player preferences — they save with your settings and apply at once.",
+    ),
+  );
+  tmp_p.appendChild(elv("h3", "sh", "Tools for work"));
+  var tools = elv("div", "li");
+  tools.appendChild(elv("div", "ds", "Where a tool (axe, pickaxe, shovel) must be before tapping a tile will chop, mine or dig with it. The inspect panel always accepts a pack tool."));
+  var tw_row = elv("div", "row");
+  var tw_bt = elv("button", SET.act_tapwork ? "pri" : null, SET.act_tapwork ? "Tap works objects: on" : "Tap works objects: off");
+  tw_bt.onclick = () => {
+    SET.act_tapwork = !SET.act_tapwork;
+    set_save();
+    notify("Tap works objects " + (SET.act_tapwork ? "on" : "off"));
+    panel();
+  };
+  tw_row.appendChild(tw_bt);
+  tools.appendChild(tw_row);
+  tools.appendChild(
+    elv(
+      "div",
+      "mini",
+      "On: tapping a tree, rock or diggable tile works it on the spot when a tool is at hand. Off: taps never break anything, even with tools equipped — objects are only worked from their inspect panel or the Work button, so the world stays safe while you carry tools.",
+    ),
+  );
+  var tool_opts = [
+    ["worn", "Hands or side slots", "Strictest: the tool must be wielded in a hand or stowed on a side-carry slot. A pack tool never works from the map."],
+    ["bag", "Anywhere in the pack", "Relaxed: a tool anywhere in your pack works when you tap or press Work."],
+    ["hands", "Bare hands allowed", "Loosest: tiles can also be worked without any tool at hand — very slow, and your damage decides how fast. Blocking objects can always be battered bare-handed."],
+  ];
+  tool_opts.forEach((opt) => {
+    var row = elv("div", "row");
+    var bt = elv("button", SET.act_tools == opt[0] ? "pri" : null, opt[1]);
+    bt.onclick = () => {
+      SET.act_tools = opt[0];
+      set_save();
+      notify("Tools: " + opt[1]);
+      panel();
+    };
+    row.appendChild(bt);
+    tools.appendChild(row);
+    tools.appendChild(elv("div", "mini", opt[2]));
+  });
+  tmp_p.appendChild(tools);
+  tmp_p.appendChild(elv("h3", "sh", "Calm animals"));
+  var beasts = elv("div", "li");
+  beasts.appendChild(elv("div", "ds", "What a tap or a step into a calm animal does. Hostiles always get attacked; this only covers sheep, deer and other peaceful beasts."));
+  var beast_opts = [
+    ["attack", "Attack (hunt)", "Swing at it — hunting for meat and hides. The default: tapping a calm animal hunts it down."],
+    ["shoo", "Shoo away", "Nudge it off the tile. Free of guilt, costs the turn."],
+    ["swap", "Swap places", "Trade tiles with the animal instead of disturbing it."],
+  ];
+  beast_opts.forEach((opt) => {
+    var row = elv("div", "row");
+    var bt = elv("button", (SET.act_beast || "attack") == opt[0] ? "pri" : null, opt[1]);
+    bt.onclick = () => {
+      SET.act_beast = opt[0];
+      set_save();
+      notify("Calm animals: " + opt[1]);
+      panel();
+    };
+    row.appendChild(bt);
+    beasts.appendChild(row);
+    beasts.appendChild(elv("div", "mini", opt[2]));
+  });
+  tmp_p.appendChild(beasts);
+  tmp_p.appendChild(elv("h3", "sh", "Counter-attack"));
+  var counter = elv("div", "li");
+  counter.appendChild(
+    elv(
+      "div",
+      "ds",
+      "When a creature hits you in melee and survives, swing back at once — a free half-strength strike, no extra turn. Off by default.",
+    ),
+  );
+  var c_row = elv("div", "row");
+  var c_bt = elv("button", SET.act_counter ? "pri" : null, SET.act_counter ? "Counter-attack: on" : "Counter-attack: off");
+  c_bt.onclick = () => {
+    SET.act_counter = !SET.act_counter;
+    set_save();
+    notify("Counter-attack " + (SET.act_counter ? "on" : "off"));
+    panel();
+  };
+  c_row.appendChild(c_bt);
+  counter.appendChild(c_row);
+  tmp_p.appendChild(counter);
+  tmp_p.appendChild(elv("h3", "sh", "Auto-use skills"));
+  var auto = elv("div", "li");
+  auto.appendChild(
+    elv(
+      "div",
+      "ds",
+      "After each of your turns, pick and cast an available skill on its own: attack skills fire only at hostile creatures in reach — calm animals and neutral folk are never targeted — heal skills go off below 45% HP, and a defensive skill braces you in melee before your guard runs out. It never spends your last sliver of MP on defense and always costs the turn it uses.",
+    ),
+  );
+  var auto_row = elv("div", "row");
+  var auto_bt = elv("button", SET.act_auto ? "pri" : null, SET.act_auto ? "Auto-use skills: on" : "Auto-use skills: off");
+  auto_bt.onclick = () => {
+    SET.act_auto = !SET.act_auto;
+    set_save();
+    notify("Auto-use skills " + (SET.act_auto ? "on" : "off"));
+    panel();
+  };
+  auto_row.appendChild(auto_bt);
+  auto.appendChild(auto_row);
+  tmp_p.appendChild(auto);
+  tmp_p.appendChild(elv("h3", "sh", "React to hits"));
+  var react = elv("div", "li");
+  react.appendChild(
+    elv(
+      "div",
+      "ds",
+      "What getting hit does to your auto-walk. Stop ends it on the first hit; Tolerant shrugs off a few; Never stop pushes on through everything until you tap elsewhere.",
+    ),
+  );
+  var react_opts = [
+    ["stop", "Stop on first hit"],
+    ["few", "Tolerate a few hits"],
+    ["all", "Never stop walking"],
+  ];
+  react_opts.forEach((opt) => {
+    var row = elv("div", "row");
+    var bt = elv("button", (SET.act_react || "stop") == opt[0] ? "pri" : null, opt[1]);
+    bt.onclick = () => {
+      SET.act_react = opt[0];
+      set_save();
+      notify("React to hits: " + opt[1]);
+      panel();
+    };
+    row.appendChild(bt);
+    react.appendChild(row);
+  });
+  tmp_p.appendChild(react);
+}
 VTABS.add("skills", {
   key: "skills_tab",
   tabs: [
     ["use", "arts", "Use skills"],
     ["learn", "tree", "Learn tree"],
+    ["actions", "sword", "Actions"],
   ],
   render: function (tab_id, body) {
     if (tab_id == "learn") tree_panel(body);
+    else if (tab_id == "actions") actions_panel(body);
     else skills_panel(body);
   },
 });

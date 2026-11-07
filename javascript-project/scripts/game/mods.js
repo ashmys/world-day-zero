@@ -1,13 +1,24 @@
 var MODLIST = [];
 var MOD_FOLDER_FALLBACK = ["starter"];
+var MOD_BUILTIN_IDS = ["file_starter", "file_starter_structures"];
 var MODS_FOLDER_PENDING = false;
+function mods_user_list() {
+  return MODLIST.filter((wx) => !wx.builtin);
+}
 function mods_save() {
   ls_set("mods", MODLIST);
 }
 function mods_load() {
   var tmp_m = ls_get("mods");
-  if (tmp_m) MODLIST = tmp_m;
-  else if (typeof window != "undefined" && window.MODS) {
+  if (tmp_m) {
+    tmp_m.forEach((wx) => {
+      if (MOD_BUILTIN_IDS.indexOf(wx.id) >= 0) {
+        wx.builtin = true;
+        wx.on = true;
+      }
+    });
+    MODLIST = tmp_m;
+  } else if (typeof window != "undefined" && window.MODS) {
     for (var key in window.MODS) {
       var tmp_d = window.MODS[key];
       var errs = mod_validate(tmp_d);
@@ -18,6 +29,7 @@ function mods_load() {
           on: true,
           data: tmp_d,
           src: "file",
+          builtin: key == "starter_structures",
         });
     }
     mods_save();
@@ -62,7 +74,7 @@ function mods_fetch_folder(folder_name) {
         return res.json();
       })
       .then((data) => {
-        mod_register(folder_name, data);
+        mod_register(folder_name, data, MOD_FOLDER_FALLBACK.indexOf(folder_name) >= 0);
       })
       .catch(() => {});
   } catch (err) {}
@@ -75,11 +87,12 @@ function mods_inject_folders() {
     document.head.appendChild(tag);
   });
 }
-function mod_register(folder_name, data) {
+function mod_register(folder_name, data, builtin) {
   if (!folder_name || typeof folder_name != "string") return false;
   var errs = mod_validate(data);
   if (errs.length) return false;
   var mod_id = "file_" + folder_name;
+  var is_builtin = !!builtin;
   var existing = null;
   MODLIST.forEach((wx) => {
     if (wx.id == mod_id) existing = wx;
@@ -88,6 +101,8 @@ function mod_register(folder_name, data) {
     existing.name = data.name || folder_name;
     existing.data = data;
     existing.src = "folder";
+    existing.builtin = is_builtin;
+    if (is_builtin) existing.on = true;
   } else {
     MODLIST.push({
       id: mod_id,
@@ -95,6 +110,7 @@ function mod_register(folder_name, data) {
       on: true,
       data: data,
       src: "folder",
+      builtin: is_builtin,
     });
   }
   if (typeof build_pools == "function") build_pools();

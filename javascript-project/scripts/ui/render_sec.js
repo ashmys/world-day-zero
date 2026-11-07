@@ -1,6 +1,7 @@
 var SEC_PREVIEW = {};
 var SEC_PREVIEW_ORDER = [];
 var SEC_PX = 64;
+var SEC_ROUGH_ALPHA = 0.85;
 var SEC_STRUCT = "bHVLWODEuFdcPRt";
 var LOD_PX = { 1: 64, 2: 32 };
 function lod_rad(lod) {
@@ -63,8 +64,10 @@ function lod_pump() {
     LOD_PUMPING = false;
     return;
   }
-  lod_process(3);
-  if (typeof REN != "undefined" && REN.request) REN.request();
+  if (frame_gate(6)) {
+    lod_process(3);
+    if (typeof REN != "undefined" && REN.request) REN.request();
+  }
   requestAnimationFrame(lod_pump);
 }
 function lod_canvas(sx, sy, lod) {
@@ -202,6 +205,64 @@ function struct_layer_canvas(sx, sy) {
   SEC_STRUCT_ORDER.push(key);
   return cv;
 }
+var LOD_SAMPLE_OFF = { 2: [0], 4: [0, 2] };
+var FAR_TILE_RUN = "";
+var FAR_TILE_MAP = new Map();
+function far_tile_run_id() {
+  return STATE.seed_text + "|" + STATE.flavor_key + "|" + (WORLD.z || 0);
+}
+function far_tile_char(wx, wy) {
+  var run_id = far_tile_run_id();
+  if (run_id != FAR_TILE_RUN) {
+    FAR_TILE_MAP.clear();
+    FAR_TILE_RUN = run_id;
+  }
+  var key = (wx + 1048576) * 4194304 + (wy + 1048576);
+  var hit = FAR_TILE_MAP.get(key);
+  if (hit !== undefined) return hit;
+  var ch = lod_tile_char(wx, wy);
+  if (FAR_TILE_MAP.size > 120000) {
+    var drop = FAR_TILE_MAP.keys();
+    for (var drop_i = 0; drop_i < 40000; drop_i++) FAR_TILE_MAP.delete(drop.next().value);
+  }
+  FAR_TILE_MAP.set(key, ch);
+  return ch;
+}
+function lod_tile_char(wx, wy) {
+  var ch;
+  if (WORLD.z >= 1) {
+    ch = ucave_char_at(wx, wy);
+  } else {
+    ch = terrain_char_at(wx, wy, biome_table_at(wx, wy));
+    var rv = river_char(wx, wy, ch);
+    if (rv) ch = rv;
+  }
+  return ch;
+}
+function tile_is_water(ch) {
+  return ch == "o" || ch == "w" || ch == "v";
+}
+function lod_block_col(wx0, wy0, step) {
+  var offs = LOD_SAMPLE_OFF[step] || [0];
+  var tally = {};
+  var best_ch = null,
+    best_n = -1;
+  for (var oy = 0; oy < offs.length; oy++)
+    for (var ox = 0; ox < offs.length; ox++) {
+      var ch = far_tile_char(wx0 + offs[ox], wy0 + offs[oy]);
+      var wgt = tile_is_water(ch) ? 2 : 1;
+      var cur = tally[ch] || 0;
+      cur += wgt;
+      tally[ch] = cur;
+      if (cur > best_n) {
+        best_n = cur;
+        best_ch = ch;
+      }
+    }
+  var tile_ent = best_ch != null ? DATA.tile_idx[best_ch] : null;
+  if (!tile_ent || !tile_ent.col) return null;
+  return tile_ent.col;
+}
 function lod_build(sx, sy, lod) {
   var key = lod_key(sx, sy, lod);
   var hit = LOD_CANVAS[key];
@@ -216,26 +277,27 @@ function lod_build(sx, sy, lod) {
   c2.fillRect(0, 0, tmp_N, tmp_N);
   for (var iy = 0; iy < tmp_N; iy++)
     for (var ix = 0; ix < tmp_N; ix++) {
-      var wx = sx * TSEC + ix * step + step / 2,
-        wy = sy * TSEC + iy * step + step / 2;
-      var ch;
-      if (WORLD.z >= 1) {
-        ch = ucave_char_at(wx, wy);
-      } else {
-        ch = terrain_char_at(wx, wy, biome_table_at(wx, wy));
-        var rv = river_char(wx, wy, ch);
-        if (rv) ch = rv;
-      }
-      var tile_ent = DATA.tile_idx[ch];
-      if (!tile_ent || !tile_ent.col) continue;
-      c2.fillStyle = lod == 2 ? tex_shade(tile_ent.col, 1.45) : tile_ent.col;
+      var col = lod_block_col(sx * TSEC + ix * step, sy * TSEC + iy * step, step);
+      if (!col) continue;
+      c2.fillStyle = col;
       c2.fillRect(ix, iy, 1, 1);
     }
+  if (lod == 2 && tex_smooth(true)) {
+    var half_n = Math.max(1, tmp_N >> 1);
+    var half_cv = document.createElement("canvas");
+    half_cv.width = half_n;
+    half_cv.height = half_n;
+    var hc = half_cv.getContext("2d");
+    hc.imageSmoothingEnabled = true;
+    hc.drawImage(cv, 0, 0, half_n, half_n);
+    c2.imageSmoothingEnabled = true;
+    c2.drawImage(half_cv, 0, 0, tmp_N, tmp_N);
+  }
   if (WORLD.z < 1) {
     c2.imageSmoothingEnabled = false;
     c2.drawImage(struct_layer_canvas(sx, sy), 0, 0, tmp_N, tmp_N);
   }
-  if (LOD_ORDER.length > 2600) lod_cache_trim(700);
+  if (LOD_ORDER.length > 1400) lod_cache_trim(600);
   LOD_CANVAS[key] = cv;
   LOD_ORDER.push(key);
   LOD_BUILT++;
@@ -296,6 +358,7 @@ function lod_process(budget_ms) {
     } else lod_build(tmp_q.sx, tmp_q.sy, tmp_q.lod);
     sec_comp_patch(tmp_q.sx, tmp_q.sy);
     if (typeof MAP_COMP != "undefined" && MAP_COMP) sec_view_patch(MAP_COMP, tmp_q.sx, tmp_q.sy);
+    if (performance.now() - t0 > budget_ms * 4) break;
   }
 }
 function lod_reset() {
@@ -308,6 +371,8 @@ function lod_reset() {
   LOD_PUMPING = false;
   MAP_COMP = null;
   PREVIEW_BUILT = 0;
+  FAR_TILE_RUN = "";
+  FAR_TILE_MAP.clear();
 }
 function sector_chunk_char(wx, wy) {
   var chunk = WORLD.chunks[chunk_key(chunk_of_x(wx), chunk_of_x(wy))];
@@ -427,9 +492,12 @@ function sec_preview_stale_ok(sx, sy) {
   var hit = SEC_PREVIEW[key];
   return hit ? hit.cv : null;
 }
-function sec_pick_local(wx, wy, crefs, ccx0, ccy0, cnc) {
+function sec_block_local(wx, wy, crefs, ccx0, ccy0, cnc) {
   var best = null,
     best_s = -2;
+  var tally = {};
+  var best_ch = null,
+    best_n = -1;
   for (var dy = 0; dy < 2; dy++)
     for (var dx = 0; dx < 2; dx++) {
       var tx = wx + dx,
@@ -443,12 +511,25 @@ function sec_pick_local(wx, wy, crefs, ccx0, ccy0, cnc) {
       if (!WORLD.all_seen && !cref.seen[idx]) continue;
       var ch_t = cref.t[idx];
       var tmp_s = SEC_STRUCT.indexOf(ch_t);
-      if (tmp_s > best_s) {
-        best_s = tmp_s;
-        best = ch_t;
+      if (tmp_s >= 0) {
+        if (tmp_s > best_s) {
+          best_s = tmp_s;
+          best = ch_t;
+        }
+        continue;
+      }
+      var wgt = tile_is_water(ch_t) ? 2 : 1;
+      var cur = (tally[ch_t] || 0) + wgt;
+      tally[ch_t] = cur;
+      if (cur > best_n) {
+        best_n = cur;
+        best_ch = ch_t;
       }
     }
-  return best;
+  if (best) return { ch: best };
+  var tile_ent = best_ch != null ? DATA.tile_idx[best_ch] : null;
+  if (tile_ent && tile_ent.col) return { ch: best_ch };
+  return null;
 }
 function sector_preview(sx, sy) {
   var key = sec_preview_key(sx, sy);
@@ -465,8 +546,10 @@ function sector_preview(sx, sy) {
   var rough_known = WORLD.z < 1 && sector_rough_known(sx, sy);
   var base = lod_build(sx, sy, 1);
   c2.imageSmoothingEnabled = false;
+  c2.fillStyle = "#07080b";
+  c2.fillRect(0, 0, tmp_N, tmp_N);
   if (rough_known) {
-    c2.globalAlpha = 0.55;
+    c2.globalAlpha = SEC_ROUGH_ALPHA;
     c2.drawImage(lod_build(sx, sy, 2), 0, 0, tmp_N, tmp_N);
     c2.globalAlpha = 1;
     var layer = document.createElement("canvas");
@@ -501,14 +584,23 @@ function sector_preview(sx, sy) {
       }
       var wx = sx * TSEC + ix * 2,
         wy = sy * TSEC + iy * 2;
-      var ch = sec_pick_local(wx, wy, crefs, ccx0, ccy0, cnc);
-      if (ch == null && td) ch = sector_town_char(td, wx, wy);
-      if (ch != null) {
-        var tile_ent = DATA.tile_idx[ch];
-        if (tile_ent && tile_ent.col) {
-          c2.fillStyle = tile_ent.col;
-          c2.fillRect(ix, iy, 1, 1);
+      var blk = sec_block_local(wx, wy, crefs, ccx0, ccy0, cnc);
+      var col = null;
+      if (blk && blk.ch != null) {
+        var pick_ent = DATA.tile_idx[blk.ch];
+        if (pick_ent && pick_ent.col) col = pick_ent.col;
+      } else if (blk) {
+        col = blk.col;
+      } else if (td) {
+        var tch = sector_town_char(td, wx, wy);
+        if (tch) {
+          var tent = DATA.tile_idx[tch];
+          if (tent && tent.col) col = tent.col;
         }
+      }
+      if (col) {
+        c2.fillStyle = col;
+        c2.fillRect(ix, iy, 1, 1);
         continue;
       }
       var chunk_a = crefs[chunk_of_x(wx) - ccx0 + (chunk_of_x(wy) - ccy0) * cnc];
@@ -566,21 +658,25 @@ function sector_seen_blit(ctx, sx, sy, px, py, ts, budget) {
   if (!rcv && WORLD.z < 1) lod_request(sx, sy, 2);
   if (!budget || budget.n <= 0) {
     if (rcv) {
-      ctx.globalAlpha = 0.8;
+      ctx.globalAlpha = SEC_ROUGH_ALPHA;
       sector_blit(ctx, rcv, px, py, ts);
       ctx.globalAlpha = 1;
     } else {
       ctx.fillStyle = "#0d1016";
-      ctx.fillRect(px, py, ts + 1, ts + 1);
+      ctx.fillRect(Math.round(px), Math.round(py), sec_ts_px(ts) + 1, sec_ts_px(ts) + 1);
     }
     return;
   }
   budget.n--;
   sector_blit(ctx, sector_preview(sx, sy), px, py, ts);
 }
+function sec_ts_px(ts) {
+  return Math.max(1, Math.round(ts));
+}
 function sector_blit(ctx, cv, px, py, ts) {
-  ctx.imageSmoothingEnabled = tex_smooth(ts < cv.width);
-  ctx.drawImage(cv, px, py, ts + 1, ts + 1);
+  ctx.imageSmoothingEnabled = tex_smooth(ts != cv.width);
+  var ts_i = sec_ts_px(ts);
+  ctx.drawImage(cv, Math.round(px), Math.round(py), ts_i + 1, ts_i + 1);
   ctx.imageSmoothingEnabled = tex_smooth(true);
 }
 function ren_region_labels(ctx, zoom, vw, vh, label_px, font_px, seen_regs, avoid, cam_x, cam_y) {
@@ -692,7 +788,7 @@ REN.draw_map_sectors = function (ctx, size_w, size_h, sc) {
   var hero_ent = STATE.hero;
   var tmp_v = REN.mapv;
   var zoom_px = sc;
-  SEC_SYNC_ROUGH.n = 3;
+  SEC_SYNC_ROUGH.n = 1;
   if (!MAP_COMP) MAP_COMP = sec_view_new();
   if (tmp_v.follow) {
     tmp_v.x = hero_ent.pos.x;

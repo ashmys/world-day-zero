@@ -177,7 +177,7 @@ function test_audio_ext() {
   section("audio 8bit synth");
   AUD.init();
   ok(typeof AUD == "object" && !!AUD, "AUD global present");
-  var voices = ["attack", "shoot", "hurt", "death", "heal", "click", "level", "step", "hover"];
+  var voices = ["attack", "shoot", "hurt", "death", "heal", "click", "level", "step", "hover", "swing", "chop", "mine", "dig", "break", "place", "door", "splash", "cook", "search", "counter", "eat", "drink", "pickup", "coin", "quest", "seal", "cast"];
   voices.forEach((tmp_v) => {
     ok(typeof AUD.FX[tmp_v] == "function", tmp_v + " voice defined");
   });
@@ -186,8 +186,8 @@ function test_audio_ext() {
     eq(AUD.NAME_MAP.crit, "attack", "crit maps to attack");
     eq(AUD.NAME_MAP.thud, "hurt", "thud maps to hurt");
     eq(AUD.NAME_MAP.ui, "click", "ui maps to click");
-    eq(AUD.NAME_MAP.door, null, "door sfx retired");
-    eq(AUD.NAME_MAP.splash, null, "splash sfx retired");
+    ok(AUD.NAME_MAP.door === undefined, "door has its own voice now");
+    ok(AUD.NAME_MAP.splash === undefined, "splash has its own voice now");
   });
   chk("headless play is safe", function () {
     AUD.play("attack");

@@ -582,6 +582,8 @@ IN.down = function (ev) {
   }
   if (IN.order.length == 2) {
     IN.hold_clear();
+    REN.view_stop();
+    REN.zoom_idle_clear();
     var tmp_a = IN.ptrs[IN.order[0]],
       tmp_b = IN.ptrs[IN.order[1]];
     IN.pan = false;
@@ -745,9 +747,12 @@ IN.wheel = function (ev) {
   if (!STATE || STATE.phase != "play") return;
   ev.preventDefault();
   var tmp_r = IN.rect();
-  var tmp_f = 1.15;
-  if (ev.deltaY > 0) tmp_f = 0.87;
-  REN.zoom_at(tmp_f, ev.clientX - tmp_r.left, ev.clientY - tmp_r.top);
+  var spd = clamp(SET.zoom_speed || 1.5, 0.5, 4);
+  var mag = clamp(Math.abs(ev.deltaY) / 100, 0.25, 2);
+  var base = Math.pow(1.25, spd);
+  var tmp_f = mag <= 1 ? 1 + (base - 1) * mag : Math.pow(base, mag);
+  if (ev.deltaY > 0) tmp_f = 1 / tmp_f;
+  REN.zoom_glide(tmp_f, ev.clientX - tmp_r.left, ev.clientY - tmp_r.top);
 };
 IN.right_click = function (ev) {
   if (!STATE || STATE.phase != "play") return;
@@ -865,7 +870,7 @@ IN.build_dpad = function (tmp_p) {
 IN.build_actions = function (tmp_p) {
   var ap = elv("div");
   ap.id = "dpad2";
-  var list = (SET.shortcuts || []).filter((id) => shortcut_def(id)).slice(0, 8);
+  var list = shortcut_bar_list().slice(0, 8);
   var cells = [];
   for (var idx = 0; idx < 9; idx++) {
     if (idx == 4) cells.push({ id: "_edit" });

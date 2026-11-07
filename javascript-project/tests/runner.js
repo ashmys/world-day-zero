@@ -85,8 +85,12 @@ var game_files = [
   "game/container.js",
   "game/terrain_live.js",
   "core/audio.js",
+  "../assets/audio/sfx_voices.js",
+  "../assets/audio/sfx_names.js",
   "core/bgm.js",
   "ui/render.js",
+  "ui/render_draw.js",
+  "ui/render_perf.js",
   "ui/bbcode.js",
   "ui/input_keys.js",
   "ui/ui.js",
@@ -115,6 +119,18 @@ var SUITES = [
   { cat: "regression", file: "reg/reg_v134.js" },
   { cat: "regression", file: "reg/reg_v135.js" },
   { cat: "regression", file: "reg/reg_v136.js" },
+  { cat: "regression", file: "reg/reg_v138.js" },
+  { cat: "regression", file: "reg/reg_v140.js" },
+  { cat: "regression", file: "reg/reg_v141.js" },
+  { cat: "regression", file: "reg/reg_v142.js" },
+  { cat: "regression", file: "reg/reg_v143.js" },
+  { cat: "regression", file: "reg/reg_v144.js" },
+  { cat: "regression", file: "reg/reg_v145.js" },
+  { cat: "regression", file: "reg/reg_v146.js" },
+  { cat: "regression", file: "reg/reg_v147.js" },
+  { cat: "regression", file: "reg/reg_v148.js" },
+  { cat: "regression", file: "reg/reg_v149.js" },
+  { cat: "regression", file: "reg/reg_v150.js" },
   { cat: "bot", file: "test_game.js" },
   { cat: "bot", file: "test_features.js" },
 ];
@@ -153,6 +169,9 @@ REN.tiles_dirty = function () {};
 global.script_src = function (rel) {
   return fs.readFileSync(path.join(root, "scripts", rel), "utf8");
 };
+global.css_src = function (rel) {
+  return fs.readFileSync(path.join(root, rel), "utf8");
+};
 global.script_list = function () {
   var out = [];
   var dirs = ["core", "data", "game", "ui"];
@@ -160,6 +179,9 @@ global.script_list = function () {
     fs.readdirSync(path.join(root, "scripts", d)).forEach(function (f) {
       if (f.slice(-3) == ".js") out.push(d + "/" + f);
     });
+  });
+  fs.readdirSync(path.join(root, "assets", "audio")).forEach(function (f) {
+    if (f.slice(-3) == ".js") out.push("../assets/audio/" + f);
   });
   return out;
 };

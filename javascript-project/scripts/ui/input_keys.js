@@ -41,8 +41,28 @@ function tap_action(wx, wy) {
     var npc_ent = npc_at(wx, wy);
     if (npc_ent) {
       if (stance(npc_ent.fac, "player") < 0 || npc_ent.player_aggressor || fac_aggro(npc_ent.fac)) {
-        swing_npc(npc_ent);
-        end_turn();
+        if (melee_weapon_of(hero_ent) || !ranged_weapon_of(hero_ent)) {
+          if (!melee_line(hero_ent.pos.x, hero_ent.pos.y, wx, wy)) {
+            log("Move blocked: no clear line to strike " + npc_ent.name + ".");
+            refresh();
+            return;
+          }
+          swing_npc(npc_ent);
+          end_turn();
+          refresh();
+          return;
+        }
+        if (ranged_click_shot(wx, wy)) {
+          refresh();
+          return;
+        }
+        if (melee_line(hero_ent.pos.x, hero_ent.pos.y, wx, wy)) {
+          swing_npc(npc_ent);
+          end_turn();
+          refresh();
+          return;
+        }
+        log("Move blocked: no clear line to strike " + npc_ent.name + ".");
         refresh();
         return;
       }
@@ -51,19 +71,40 @@ function tap_action(wx, wy) {
     }
     var mob_ent = mob_at(wx, wy);
     if (mob_ent) {
-      if (stance(mob_ent.fac, "player") < 0 || mob_ent.fac == "beast" || mob_ent.player_aggressor || fac_aggro(mob_ent.fac)) {
-        if (!melee_line(hero_ent.pos.x, hero_ent.pos.y, wx, wy)) {
-          log("Move blocked: no clear line to strike " + mob_ent.name + ".");
+      var tap_hostile = stance(mob_ent.fac, "player") < 0 || mob_ent.player_aggressor || fac_aggro(mob_ent.fac);
+      if (tap_hostile) {
+        if (melee_weapon_of(hero_ent) || !ranged_weapon_of(hero_ent)) {
+          if (!melee_line(hero_ent.pos.x, hero_ent.pos.y, wx, wy)) {
+            log("Move blocked: no clear line to strike " + mob_ent.name + ".");
+            refresh();
+            return;
+          }
+          swing(mob_ent);
+          end_turn();
           refresh();
           return;
         }
-        swing(mob_ent);
-        end_turn();
+        if (ranged_click_shot(wx, wy)) {
+          refresh();
+          return;
+        }
+        if (melee_line(hero_ent.pos.x, hero_ent.pos.y, wx, wy)) {
+          swing(mob_ent);
+          end_turn();
+          refresh();
+          return;
+        }
+        log("Move blocked: no clear line to strike " + mob_ent.name + ".");
         refresh();
         return;
       }
-      beast_say(mob_ent);
-      refresh();
+      if (mob_ent.fac == "beast") {
+        stop_walk();
+        hunt_step(mob_ent.id);
+        refresh();
+        return;
+      }
+      calm_mob_act(mob_ent);
       return;
     }
     var tch = tile_at(wx, wy);
@@ -71,21 +112,39 @@ function tap_action(wx, wy) {
     var tap_work = false;
     if (tap_obj) {
       var tap_def = DATA.objs[tap_obj.k];
-      if (tap_def && tap_def.tool && !verb_interacts(tap_def.verb) && has_tool(hero_ent, tap_def.tool)) tap_work = true;
+      if (tap_def && tap_def.tool && !verb_interacts(tap_def.verb)) tap_work = true;
     }
-    if (obj_blocks_at(wx, wy)) {
+    var tap_tile_work = false;
+    if (!tap_obj && typeof work_site == "function") {
+      var tap_site = work_site(wx, wy);
+      if (tap_site && tap_site.kind == "tile" && tap_site.tool) tap_tile_work = true;
+    }
+    var blocked_tile = obj_blocks_at(wx, wy);
+    var tool_ready = false;
+    if (tap_obj && tap_obj.k && DATA.objs[tap_obj.k] && DATA.objs[tap_obj.k].tool)
+      tool_ready = !!work_tool_for(hero_ent, DATA.objs[tap_obj.k].tool, false);
+    if (tap_tile_work && SET.act_tools == "hands") tool_ready = true;
+    if (blocked_tile) {
       stop_walk();
       if (ground_at(wx, wy)) {
         if (pickup_at(wx, wy)) end_turn();
         refresh();
         return;
       }
+      if (SET.act_tapwork && work_tile(wx, wy)) refresh();
+      return;
+    }
+    if (SET.act_tapwork && (tap_work || tap_tile_work) && tool_ready) {
+      stop_walk();
       if (work_tile(wx, wy)) refresh();
       return;
     }
-    if (tap_work) {
+    if (typeof tile_lootable == "function" && tile_lootable(wx, wy) && !ground_at(wx, wy) && !tap_obj) {
       stop_walk();
-      if (work_tile(wx, wy)) refresh();
+      if (interact_at(wx, wy)) {
+        end_turn();
+        refresh();
+      }
       return;
     }
     if (
@@ -100,6 +159,7 @@ function tap_action(wx, wy) {
       }
       return;
     }
+    AUD.play("click", 0.25, 1.15);
     player_act("move", wx - hero_ent.pos.x, wy - hero_ent.pos.y);
     return;
   }
@@ -114,7 +174,7 @@ function tap_action(wx, wy) {
   if (typeof pickup_at == "function" && ground_at(wx, wy)) {
     stop_walk();
     if (typeof obj_blocks_at == "function" && obj_blocks_at(wx, wy)) {
-      var pick_spot = walkable_near(wx, wy, 2);
+      var pick_spot = walkable_near_path(wx, wy, 2);
       if (!pick_spot) {
         log("No free tile next to those items to walk to.", "warn");
         refresh();
@@ -140,14 +200,45 @@ function tap_action(wx, wy) {
     refresh();
     return;
   }
+  if (typeof tile_lootable == "function" && tile_lootable(wx, wy)) {
+    stop_walk();
+    if (typeof walkable == "function" && walkable(wx, wy)) {
+      AUD.play("click", 0.25, 1.15);
+      start_walk(wx, wy);
+      if (MAP.walk) MAP.walk.then_loot = { x: wx, y: wy };
+      refresh();
+      return;
+    }
+    var loot_spot = walkable_near_path(wx, wy, 2);
+    if (!loot_spot) {
+      log("No free tile next to that ruin to walk to.", "warn");
+      refresh();
+      return;
+    }
+    if (loot_spot.x == hero_ent.pos.x && loot_spot.y == hero_ent.pos.y) {
+      if (interact_at(wx, wy)) end_turn();
+      refresh();
+      return;
+    }
+    start_walk(loot_spot.x, loot_spot.y);
+    if (MAP.walk) MAP.walk.then_loot = { x: wx, y: wy };
+    refresh();
+    return;
+  }
   if (typeof work_site == "function" && work_site(wx, wy)) {
-    var work_spot = walkable_near(wx, wy, 2);
+    stop_walk();
+    if (typeof walkable == "function" && walkable(wx, wy)) {
+      AUD.play("click", 0.25, 1.15);
+      start_walk(wx, wy);
+      refresh();
+      return;
+    }
+    var work_spot = walkable_near_path(wx, wy, 2);
     if (!work_spot) {
       log("No free tile next to that one to walk to.", "warn");
       refresh();
       return;
     }
-    stop_walk();
     if (work_spot.x == hero_ent.pos.x && work_spot.y == hero_ent.pos.y) {
       if (work_tile(wx, wy)) refresh();
       return;
@@ -161,7 +252,7 @@ function tap_action(wx, wy) {
 }
 function walk_to_ent(wx, wy) {
   var hero_ent = STATE.hero;
-  var spot = walkable_near(wx, wy, 2);
+  var spot = walkable_near_path(wx, wy, 2);
   if (!spot) {
     log("No free tile next to that one to walk to.", "warn");
     refresh();
@@ -173,7 +264,12 @@ function walk_to_ent(wx, wy) {
   }
   stop_walk();
   start_walk(spot.x, spot.y);
-  if (MAP.walk) MAP.walk.then_ent = { x: wx, y: wy };
+  if (MAP.walk) {
+    var near_mob = mob_at(wx, wy);
+    if (near_mob && near_mob.fac == "beast" && stance(near_mob.fac, "player") >= 0 && !near_mob.player_aggressor)
+      MAP.walk.then_hunt = near_mob.id;
+    else MAP.walk.then_ent = { x: wx, y: wy };
+  }
 }
 function ent_arrive_act(wx, wy) {
   var hero_ent = STATE.hero;
@@ -181,6 +277,18 @@ function ent_arrive_act(wx, wy) {
   var npc_ent = npc_at(wx, wy);
   if (npc_ent) {
     if (stance(npc_ent.fac, "player") < 0 || npc_ent.player_aggressor || fac_aggro(npc_ent.fac)) {
+      if (melee_weapon_of(hero_ent) || !ranged_weapon_of(hero_ent)) {
+        if (melee_line(hero_ent.pos.x, hero_ent.pos.y, wx, wy)) {
+          swing_npc(npc_ent);
+          end_turn();
+        } else log("No clear line to strike " + npc_ent.name + ".");
+        refresh();
+        return;
+      }
+      if (ranged_click_shot(wx, wy)) {
+        refresh();
+        return;
+      }
       if (melee_line(hero_ent.pos.x, hero_ent.pos.y, wx, wy)) {
         swing_npc(npc_ent);
         end_turn();
@@ -194,13 +302,33 @@ function ent_arrive_act(wx, wy) {
   }
   var mob_ent = mob_at(wx, wy);
   if (mob_ent) {
-    if (stance(mob_ent.fac, "player") < 0 || mob_ent.fac == "beast" || mob_ent.player_aggressor || fac_aggro(mob_ent.fac)) {
+    if (stance(mob_ent.fac, "player") < 0 || mob_ent.player_aggressor || fac_aggro(mob_ent.fac)) {
+      if (melee_weapon_of(hero_ent) || !ranged_weapon_of(hero_ent)) {
+        if (melee_line(hero_ent.pos.x, hero_ent.pos.y, wx, wy)) {
+          swing(mob_ent);
+          end_turn();
+        } else log("No clear line to strike " + mob_ent.name + ".");
+        refresh();
+        return;
+      }
+      if (ranged_click_shot(wx, wy)) {
+        refresh();
+        return;
+      }
       if (melee_line(hero_ent.pos.x, hero_ent.pos.y, wx, wy)) {
         swing(mob_ent);
         end_turn();
       } else log("No clear line to strike " + mob_ent.name + ".");
-    } else beast_say(mob_ent);
-    refresh();
+      refresh();
+      return;
+    }
+    if (mob_ent.fac == "beast") {
+      stop_walk();
+      hunt_step(mob_ent.id);
+      refresh();
+      return;
+    }
+    calm_mob_act(mob_ent);
     return;
   }
 }
@@ -278,7 +406,7 @@ KEYS.on_key = function (ev) {
   if (ev.key >= "1" && ev.key <= "9") {
     ev.preventDefault();
     var idx = parseInt(ev.key) - 1;
-    var ids = (SET.shortcuts || []).filter((id) => shortcut_def(id));
+    var ids = shortcut_bar_list();
     if (ids[idx]) {
       stop_walk();
       shortcut_run(ids[idx]);

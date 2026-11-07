@@ -102,6 +102,30 @@ function settings_tab_adv(tmp_b) {
       "Chunks beyond this radius around the hero and camera are pruned from memory (canvas caches recycled, entities parked). Far sectors still render from rough LOD previews, so the map never goes blank.",
     ),
   );
+  tmp_b.appendChild(elv("h3", "sh", "Entities"));
+  var sight_row = elv("div", "frow");
+  var sight_val = clamp(+SET.ent_sight_mul || 1.4, 1, 3);
+  sight_row.appendChild(elv("label", null, "Entity sight radius: " + sight_val.toFixed(1) + "x base"));
+  var sight_inp = elv("input");
+  sight_inp.type = "range";
+  sight_inp.min = "1";
+  sight_inp.max = "3";
+  sight_inp.step = "0.1";
+  sight_inp.value = String(sight_val);
+  sight_inp.oninput = () => {
+    SET.ent_sight_mul = clamp(+sight_inp.value, 1, 3);
+    sight_row.querySelector("label").textContent = "Entity sight radius: " + SET.ent_sight_mul.toFixed(1) + "x base";
+    set_save();
+  };
+  sight_row.appendChild(sight_inp);
+  tmp_b.appendChild(sight_row);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Multiplies how far mobs, townsfolk and beasts see: aggro checks, hunts and wildlife spotting all use it. Default 1.4x — values above 2 make the wilderness much deadlier at night.",
+    ),
+  );
   tmp_b.appendChild(elv("h3", "sh", "Streaming & memory"));
   tmp_b.appendChild(stream_num_row("Chunk gen per turn", "gen_budget", 1, 8, 1));
   tmp_b.appendChild(stream_num_row("Live chunk cap", "chunk_cap", 120, 600, 20));

@@ -66,7 +66,7 @@ function qf_bar(scope, on_change, opts) {
   inp.value = st.q;
   inp.oninput = () => {
     st.q = inp.value;
-    on_change();
+    on_change("search");
   };
   frow.appendChild(inp);
   var tags = elv("div", "qftags qftagsline");
@@ -75,7 +75,7 @@ function qf_bar(scope, on_change, opts) {
     var bt = elv("button", cls, tg[1]);
     bt.onclick = () => {
       st.tag = tg[0];
-      on_change();
+      on_change("tag");
     };
     tags.appendChild(bt);
   });
@@ -94,14 +94,14 @@ function qf_bar(scope, on_change, opts) {
     sel.value = sst.key;
     sel.onchange = () => {
       sst.key = sel.value;
-      on_change();
+      on_change("sort");
     };
     frow.appendChild(sel);
     var dir = elv("button", "qfdir" + (sst.dir < 0 ? " qfdown" : ""), sst.dir > 0 ? "Asc" : "Desc");
     dir.title = "Toggle sort direction — ascending or descending";
     dir.onclick = () => {
       sst.dir = sst.dir > 0 ? -1 : 1;
-      on_change();
+      on_change("sort");
     };
     frow.appendChild(dir);
   }
@@ -133,16 +133,34 @@ function qpage_start(key, per) {
 function qpage_more(key) {
   UI.qpage[key] = (UI.qpage[key] || 0) + 1;
 }
-function expand_nav(body, shown, total, key, per, on_more) {
+function qpage_fit(key, holder, fill_fn, min_per, max_per) {
+  var per = qpage_size(key, min_per);
+  fill_fn(per);
+  var list_el = holder.querySelector(".listfill");
+  if (!list_el) return;
+  var avail = list_el.clientHeight;
+  if (avail < 60) return;
+  var first = list_el.firstElementChild;
+  if (!first) return;
+  var row_h = first.offsetHeight;
+  if (row_h < 14) return;
+  var fit = Math.floor((avail + 7) / (row_h + 7));
+  if (fit < min_per) fit = min_per;
+  if (fit > max_per) fit = max_per;
+  if (fit != per) fill_fn(fit);
+}
+function expand_nav(body, shown, total, key, per, on_more, foot) {
   var pages = Math.max(1, Math.ceil(total / per));
   var cur = qpage_cur(key);
   if (cur >= pages) cur = pages - 1;
   UI.qpage[key] = cur;
+  var nav_cls = "pagenav";
+  if (foot) nav_cls = "pagenav pagefoot";
   if (pages <= 1) {
     if (total > 0) body.appendChild(elv("div", "mini pagenote", total + " item" + (total == 1 ? "" : "s")));
     return;
   }
-  var nav = elv("div", "pagenav");
+  var nav = elv("div", nav_cls);
   var prev = elv("button", null, "Prev");
   prev.disabled = cur <= 0;
   prev.onclick = () => {
@@ -160,6 +178,21 @@ function expand_nav(body, shown, total, key, per, on_more) {
   nav.appendChild(next);
   body.appendChild(nav);
 }
+function list_scroll_capture(root) {
+  var map = {};
+  if (typeof document == "undefined" || !root || !root.querySelectorAll) return map;
+  root.querySelectorAll(".listfill").forEach((col, idx) => {
+    if (col.scrollTop) map["c" + idx] = col.scrollTop;
+  });
+  return map;
+}
+function list_scroll_restore(root, map) {
+  if (typeof document == "undefined" || !root || !root.querySelectorAll) return;
+  root.querySelectorAll(".listfill").forEach((col, idx) => {
+    var val = map["c" + idx];
+    if (val) col.scrollTop = val;
+  });
+}
 UI.cont_state = null;
 function container_mode_at(wx, wy) {
   var tmp_o = obj_at(wx, wy);
@@ -176,6 +209,7 @@ function container_open(wx, wy, mode) {
   var body = elv("div", "tradebody contbody");
   container_fill(body);
   modal(container_label_at(wx, wy) + " items", body, [{ t: "Leave", pri: 1 }], null, null, "sheet");
+  container_fill(body);
 }
 function container_refresh() {
   var body = document.querySelector(".contbody");
@@ -220,15 +254,16 @@ function container_fill(body) {
   var wx = st.wx,
     wy = st.wy;
   var hero_ent = hero();
+  var keep = list_scroll_capture(body);
   body.innerHTML = "";
   var head = elv("div", "mini tradegold", container_label_at(wx, wy) + " at " + coords_text(wx, wy) + " — take and put items freely; nothing is bought or sold here.");
   body.appendChild(head);
   body.appendChild(
-    qf_bar("cont", () => {
+    qf_bar("cont", (src) => {
       qpage_reset("cont_side");
       qpage_reset("cont_bag");
       container_fill(body);
-      qf_refocus("cont");
+      if (src == "search") qf_refocus("cont");
     }, {
       sorts: [
         ["name", "Name"],
@@ -268,7 +303,29 @@ function container_fill(body) {
   left.appendChild(elv("h3", "sh", st.mode == "chest" ? "Stored in the chest" : "Lying here"));
   if (!side_items.length)
     left.appendChild(elv("div", "mini", st.mode == "chest" ? "The chest is empty." : "Nothing lies on this tile."));
-  var per_side = qpage_size("cont_side", 10);
+  var left_hold = elv("div", "colfill");
+  left.appendChild(left_hold);
+  var bag_items = [];
+  hero_ent.bag.forEach((it) => {
+    if (qf_match(it, fq)) bag_items.push(it);
+  });
+  bag_items = qsort_wrap(bag_items, "cont", cont_cmp);
+  right.appendChild(elv("h3", "sh", "Your pack — put one per tap"));
+  if (!bag_items.length) right.appendChild(elv("div", "mini", "Your pack is empty."));
+  var right_hold = elv("div", "colfill");
+  right.appendChild(right_hold);
+  qpage_fit("cont_side", left_hold, (per_side) => cont_side_rows(left_hold, side_items, per_side, st, wx, wy, body), 3, 30);
+  qpage_fit("cont_bag", right_hold, (per_bag) => cont_bag_rows(right_hold, bag_items, per_bag, st, wx, wy, body, hero_ent), 3, 30);
+  list_scroll_restore(body, keep);
+  if (st.mode == "chest") {
+    var caps = carry_caps(hero_ent);
+    body.appendChild(elv("div", "mini", "You carry " + fmt_kg(bag_weight(hero_ent)) + " of " + fmt_kg(caps.w) + " — the chest holds the rest of your hoard."));
+  }
+}
+function cont_side_rows(holder, side_items, per_side, st, wx, wy, body) {
+  holder.innerHTML = "";
+  var box = elv("div", "listfill");
+  holder.appendChild(box);
   side_items.slice(qpage_start("cont_side", per_side), qpage_start("cont_side", per_side) + per_side).forEach((row) => {
     if (row.kind == "gold") {
       var li = elv("div", "li itrow invrow coinrow");
@@ -286,10 +343,10 @@ function container_fill(body) {
       };
       r2.appendChild(pb);
       li.appendChild(r2);
-      left.appendChild(li);
+      box.appendChild(li);
       return;
     }
-    cont_row(left, row.it, "Take", true, () => {
+    cont_row(box, row.it, "Take", true, () => {
       if (st.mode == "chest") container_take_chest(wx, wy, row.it);
       else container_take_ground(wx, wy, row.pile);
       container_fill(body);
@@ -298,15 +355,12 @@ function container_fill(body) {
       notify(row.it.name + " — tap Take to pick it up.");
     });
   });
-  expand_nav(left, Math.min(per_side, side_items.length), side_items.length, "cont_side", 10, () => container_fill(body));
-  var bag_items = [];
-  hero_ent.bag.forEach((it) => {
-    if (qf_match(it, fq)) bag_items.push(it);
-  });
-  bag_items = qsort_wrap(bag_items, "cont", cont_cmp);
-  right.appendChild(elv("h3", "sh", "Your pack — put one per tap"));
-  if (!bag_items.length) right.appendChild(elv("div", "mini", "Your pack is empty."));
-  var per_bag = qpage_size("cont_bag", 10);
+  expand_nav(holder, Math.min(per_side, side_items.length), side_items.length, "cont_side", per_side, () => container_fill(body), true);
+}
+function cont_bag_rows(holder, bag_items, per_bag, st, wx, wy, body, hero_ent) {
+  holder.innerHTML = "";
+  var box = elv("div", "listfill");
+  holder.appendChild(box);
   bag_items.slice(qpage_start("cont_bag", per_bag), qpage_start("cont_bag", per_bag) + per_bag).forEach((it) => {
     var live_idx = () => hero_ent.bag.indexOf(it);
     var is_raw = !!it.raw;
@@ -334,10 +388,10 @@ function container_fill(body) {
       };
       cr2.appendChild(pt);
       cr.appendChild(cr2);
-      right.appendChild(cr);
+      box.appendChild(cr);
       return;
     }
-    cont_row(right, it, "Put", true, () => {
+    cont_row(box, it, "Put", true, () => {
       var live = live_idx();
       if (live < 0) return;
       if (st.mode == "chest") container_put_chest(wx, wy, live);
@@ -349,9 +403,5 @@ function container_fill(body) {
       if (live >= 0) item_menu(live);
     });
   });
-  expand_nav(right, Math.min(per_bag, bag_items.length), bag_items.length, "cont_bag", 10, () => container_fill(body));
-  if (st.mode == "chest") {
-    var caps = carry_caps(hero_ent);
-    body.appendChild(elv("div", "mini", "You carry " + fmt_kg(bag_weight(hero_ent)) + " of " + fmt_kg(caps.w) + " — the chest holds the rest of your hoard."));
-  }
+  expand_nav(holder, Math.min(per_bag, bag_items.length), bag_items.length, "cont_bag", per_bag, () => container_fill(body), true);
 }

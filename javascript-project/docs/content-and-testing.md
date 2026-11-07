@@ -4,8 +4,11 @@
 
 - Weight cap = body_kg x 0.25 x (1 + STR x 0.02) x (1 + Hauling x 0.15); pack adds flat.
   Overload hard limit = 2x cap. turn_ms doubles at body weight.
-- Needs: feed -0.04/turn, hydr -0.08/turn (entities half rate; posted town NPCs floor at 25).
-  Entities eat own inventory first, then ground piles. Zero-need creatures stop seeking food.
+- Needs: feed -0.04/turn, hydr -0.08/turn (entities half rate; posted town NPCs floor at 25,
+  town-id residents at 20). Under 40 needs entities act each turn, thirst first: drink from
+  adjacent well/water tiles (free), eat inventory food, townfolk buy from the food merchant,
+  prey graze on g/f/h/n tiles, starving predators hunt the nearest prey, wanderers forage
+  ground piles. Zero-need creatures stop seeking food. Tile scans are chunk_ready-gated.
 - Gold: GOLD_KG 0.01/coin. Ammo: MASS_BY_NAME per unit x stack n; recompute with ammo_kg after every
   stack size change.
 - One move is one turn is one in-world minute; the world acts when you do (1440 turns per day).

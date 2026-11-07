@@ -221,6 +221,22 @@ function has_tool(hero_ent, kind) {
   });
   return found;
 }
+function wielded_tool(hero_ent, kind) {
+  var slots = ["hand_r", "hand_l", "hand_b1", "hand_b2"];
+  for (var idx = 0; idx < slots.length; idx++) {
+    var it = hero_ent.gear[slots[idx]];
+    if (it && item_tool(it) == kind) return it;
+  }
+  return null;
+}
+function work_tool_for(hero_ent, kind, allow_bag) {
+  if (!kind) return null;
+  var held = wielded_tool(hero_ent, kind);
+  if (held) return held;
+  var bag_ok = SET.act_tools != "worn" || allow_bag;
+  if (bag_ok) return has_tool(hero_ent, kind);
+  return null;
+}
 var GOLD_KG = 0.01;
 function item_mass(it) {
   if (it.kg == null) {
@@ -496,8 +512,9 @@ function calc_derived(hero_ent) {
   var hp_max = Math.round(((18 + vit * 6) * hero_ent.hp_mul + pass_fx.hp) * pass_fx.hp_mul);
   var mp_max = Math.round((8 + ints * 4 + 4 * tree_rank(hero_ent, "font1") + 6 * tree_rank(hero_ent, "font2") + pass_fx.mp) * pass_fx.mp_mul);
   var stam_max = Math.round((40 + vit * 3 + 10 * tree_rank(hero_ent, "lungs1")) * pass_fx.stam_mul);
-  var crit = clamp(5 + agi * 0.5 + hero_ent.stats.luk * 0.3 + hero_ent.crit_bonus + tree_rank(hero_ent, "edge1") * 4 + pass_fx.crit, 0, 60);
-  var dodge = clamp(Math.round(agi * 0.8 + pass_fx.dodge), 0, 45);
+  var crit = Math.round(10 + agi * 1.5 + hero_ent.stats.luk * 0.5 + (hero_ent.crit_bonus || 0) + tree_rank(hero_ent, "edge1") * 6 + pass_fx.crit * 2);
+  var dodge = Math.round(8 + agi * 1.5 + pass_fx.dodge * 2);
+  var speed = Math.round(100 + (agi - 5) * 2.5);
   var xp_need = 24 + hero_ent.lvl * 18;
   return {
     atk: atk,
@@ -507,12 +524,39 @@ function calc_derived(hero_ent) {
     stam_max: stam_max,
     crit: crit,
     dodge: dodge,
+    speed: speed,
     xp_need: xp_need,
     str: str,
     agi: agi,
     int: ints,
     vit: vit,
   };
+}
+function ent_crit_rating(ent) {
+  if (!ent) return 10;
+  if (ent == STATE.hero || ent.pos) return calc_derived(ent).crit;
+  var danger = ent.danger || 1;
+  var val = 8 + danger * 2.5;
+  if (ent.boss) val += 10;
+  if (ent.lvl) val += Math.min(20, ent.lvl * 0.5);
+  return Math.round(val);
+}
+function ent_dodge_rating(ent) {
+  if (!ent) return 8;
+  if (ent == STATE.hero || ent.pos) return calc_derived(ent).dodge;
+  var danger = ent.danger || 1;
+  var val = 6 + danger * 2;
+  if (ent.boss) val += 8;
+  if (ent.prey) val += 6;
+  return Math.round(val);
+}
+function crit_chance_of(att_rating, def_rating) {
+  var pct = clamp(8 + (att_rating - def_rating) * 0.6, 4, 75);
+  return pct;
+}
+function dodge_chance_of(def_rating, att_rating) {
+  var pct = clamp(6 + (def_rating - att_rating) * 0.4, 2, 60);
+  return pct;
 }
 function create_base_stats(ex) {
   ex = ex || {};
@@ -636,10 +680,30 @@ function gen_hero(okey, cls_id, race_id, ex) {
   var tier = 1;
   if (pk.gear) tier = 2;
   var tmp_w = gen_item(tier, "weapon");
+  if (item_tool(tmp_w)) {
+    var nt_pool = POOLS.items.base.weapon.filter((nm) => !item_tool({ name: nm }));
+    var w_rar = tmp_w.rar || 1;
+    var w_name = nt_pool[hash("starter" + tmp_w.id) % nt_pool.length];
+    tmp_w = {
+      id: uid(),
+      kind: "weapon",
+      slot: "hand",
+      name: w_name,
+      tier: tier,
+      rar: w_rar,
+      atk: Math.round(1 + tier * 1.3 + w_rar * 0.8),
+      price: 12 + tier * 8,
+    };
+    item_mass(tmp_w);
+  }
   tmp_h.gear.hand_r = tmp_w;
   tmp_h.bag.push(gen_item(1, "use"));
   tmp_h.bag.push(gen_item(1, "use"));
   if (pk.potion) tmp_h.bag.push(gen_item(1, "use"));
+  if (ex.pts_left) {
+    var pts_left_v = parseInt(ex.pts_left, 10);
+    if (pts_left_v > 0) tmp_h.stat_pts = (tmp_h.stat_pts || 0) + pts_left_v;
+  }
   var derived = calc_derived(tmp_h);
   tmp_h.hp = derived.hp_max;
   tmp_h.mp = derived.mp_max;
@@ -1035,7 +1099,7 @@ var JOB_STOCKS = {
   hunter: [["use", "dried meat", 2, 1], ["ammo", "arrow", 6, 1]],
   scholar: [["use", "spirit tea", 1, 2], ["use", "mana tonic", 1, 3]],
   healer: [["use", "herb salve", 2, 2], ["use", "antidote", 1, 2]],
-  merchant: [["use", "water flask", 2, 1], ["use", "ration", 2, 1], ["use", "torch", 2, 1], ["pack", 1, 1]],
+  merchant: [["use", "water flask", 4, 1], ["use", "ration", 6, 1], ["use", "torch", 2, 1], ["pack", 1, 1]],
   servant: [["use", "water flask", 2, 1], ["use", "berry pouch", 2, 1]],
   smith: [
     ["mat", "wood", 4, 1],

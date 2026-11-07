@@ -76,8 +76,10 @@ function add_hp(npc_ent, msg) {
 function swing(mob_ent) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
-  fx_attack(hero_ent.pos.x, hero_ent.pos.y, mob_ent.x, mob_ent.y, "melee");
-  var crit_p = derived.crit + (job_skill_id(hero_ent) == "studied" ? 12 : 0);
+  var wkind = weapon_kind_of(hero_ent);
+  fx_attack(hero_ent.pos.x, hero_ent.pos.y, mob_ent.x, mob_ent.y, "melee", null, wkind);
+  AUD.play(weapon_sfx_name(wkind), 0.45, wkind == "axe" || wkind == "hammer" ? 0.85 : 1.1);
+  var crit_p = crit_chance_of(derived.crit, ent_dodge_rating(mob_ent)) + (job_skill_id(hero_ent) == "studied" ? 12 : 0);
   var crit = chance(crit_p / 100);
   var mul = 1;
   if (crit) mul = 2;
@@ -138,7 +140,9 @@ function swing(mob_ent) {
 function swing_npc(npc_ent) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
-  fx_attack(hero_ent.pos.x, hero_ent.pos.y, npc_ent.x, npc_ent.y, "melee");
+  var wkind_npc = weapon_kind_of(hero_ent);
+  fx_attack(hero_ent.pos.x, hero_ent.pos.y, npc_ent.x, npc_ent.y, "melee", null, wkind_npc);
+  AUD.play(weapon_sfx_name(wkind_npc), 0.45, 1.1);
   var dm = Math.max(
     1,
     Math.round((derived.atk + job_flat(hero_ent, "atk")) * (0.85 + rnd() * 0.3) - (npc_ent.def + job_flat(npc_ent, "def")) * 0.4),
@@ -180,6 +184,7 @@ function swing_npc(npc_ent) {
   }
   if (npc_ent.hp <= 0) npc_die(npc_ent, "player");
 }
+var HURT_VOICE = { next: null };
 function hurt_hero(npc_ent, src, by) {
   var hero_ent = hero();
   if (npc_ent > 0 && hero_ent.buff.shield) {
@@ -195,7 +200,8 @@ function hurt_hero(npc_ent, src, by) {
     fx_hit_mark(hero_ent.pos.x, hero_ent.pos.y);
     fx_dmg(hero_ent.pos.x, hero_ent.pos.y, npc_ent, "#e05656", hurt_scale);
     fx_shake(2.5, 150);
-    AUD.play("thud", 0.6 + 0.6 * hurt_scale, 1.2 - 0.4 * hurt_scale);
+    AUD.play(HURT_VOICE.next || "thud", 0.6 + 0.6 * hurt_scale, 1.2 - 0.4 * hurt_scale);
+    HURT_VOICE.next = null;
     if (by) hero_cause("Slain by " + by + ".");
     add_hp(-npc_ent);
   }
@@ -203,11 +209,15 @@ function hurt_hero(npc_ent, src, by) {
   if (STATE.phase != "play") return;
   if (STATE.hero.hp <= 0) on_death();
 }
+function ent_sight_mul() {
+  if (typeof SET == "undefined" || !SET || !SET.ent_sight_mul) return 1.4;
+  return clamp(+SET.ent_sight_mul, 1, 3);
+}
 function mob_sight(mob_ent) {
-  return Math.max(1, Math.round(mob_ent.sight));
+  return Math.max(1, Math.round((mob_ent.sight || 1) * ent_sight_mul()));
 }
 function npc_sight(npc_ent) {
-  return Math.max(1, Math.round(npc_ent.sight));
+  return Math.max(1, Math.round((npc_ent.sight || 1) * ent_sight_mul()));
 }
 function can_see_foe(tmp_d, wx, wy) {
   if (tmp_d > 2 && !lit_here(wx, wy)) return false;
@@ -358,7 +368,7 @@ function mobs_act() {
       if (chance(0.25)) wander_mob(mob_ent);
       return;
     }
-    if (mob_ent.fac == "beast") {
+    if (mob_ent.fac == "beast" && !mob_ent.boss && !mob_ent.rival_mob) {
       var beast_foe = grudge_foe(mob_ent);
       if (!beast_foe && mob_ent.hp < mob_ent.hp_max * 0.3) {
         fauna_flee(mob_ent);
@@ -481,7 +491,7 @@ function mob_foe_of_player_ally(mob_ent) {
     if (m2 == mob_ent || m2.hp <= 0) return;
     if (stance(m2.fac, "player") >= 0) return;
     var dist_val = dist(mob_ent.x, mob_ent.y, m2.x, m2.y);
-    if (dist_val > mob_ent.sight) return;
+    if (dist_val > mob_sight(mob_ent)) return;
     if (dist_val < bd) {
       bd = dist_val;
       best = m2;
@@ -669,7 +679,7 @@ function npc_shoot_player(npc_ent) {
     log(fac_label(npc_ent.fac) + " " + entx(npc_ent.name) + " shoots, but something in the way takes the hit.");
     return;
   }
-  if (chance((derived.dodge + 10) / 100)) {
+  if (chance(dodge_chance_of(derived.dodge, ent_crit_rating(npc_ent)) / 100)) {
     log("Player dodged ranged shot from " + fac_label(npc_ent.fac) + " " + entx(npc_ent.name) + ".", "good");
     return;
   }
@@ -1099,6 +1109,17 @@ function step_move_ent(ent, move_d) {
   ix_move(ent, ox2, oy2);
   water_slow_apply(ent);
 }
+function chase_stuck_track(ent, pos, d0) {
+  if (ent.chase_tk_x != pos.x || ent.chase_tk_y != pos.y) {
+    ent.chase_tk_x = pos.x;
+    ent.chase_tk_y = pos.y;
+    ent.chase_stuck = 0;
+    return;
+  }
+  var d1 = dist(ent.x, ent.y, pos.x, pos.y);
+  if (d1 >= d0 - 0.25) ent.chase_stuck = (ent.chase_stuck || 0) + 1;
+  else ent.chase_stuck = 0;
+}
 function step_toward(ent, pos) {
   var far_step = dist(ent.x, ent.y, pos.x, pos.y) > 12;
   var cc = ent.chase_cc;
@@ -1111,16 +1132,21 @@ function step_toward(ent, pos) {
     ent.chase_cc = null;
   }
   if (far_step) {
-    var greedy = step_greedy_pick(ent, pos);
-    if (greedy) {
-      step_move_ent(ent, greedy);
-      return;
+    var d0 = dist(ent.x, ent.y, pos.x, pos.y);
+    if ((ent.chase_stuck || 0) < 3) {
+      var greedy = step_greedy_pick(ent, pos);
+      if (greedy) {
+        step_move_ent(ent, greedy);
+        chase_stuck_track(ent, pos, d0);
+        return;
+      }
     }
     var stuck_step = chase_step(ent.x, ent.y, pos.x, pos.y, mob_pass, mob_terrain, 220);
     if (stuck_step && !chase_safe_blocked(ent, ent.x + stuck_step[0], ent.y + stuck_step[1])) {
       ent.chase_cc = { tx: pos.x, ty: pos.y, dx: stuck_step[0], dy: stuck_step[1], left: 2, far: 1 };
       step_move_ent(ent, stuck_step);
     } else ent.chase_cc = null;
+    chase_stuck_track(ent, pos, d0);
     return;
   }
   var step = chase_step(ent.x, ent.y, pos.x, pos.y, mob_pass, mob_terrain, 260);
@@ -1178,8 +1204,9 @@ function mob_swing(mob_ent) {
   mob_ent.mark = 8;
   mob_ent.player_aggressor = 1;
   fac_aggro_set(mob_ent.fac);
-  if (chance(derived.dodge / 100)) {
+  if (chance(dodge_chance_of(derived.dodge, ent_crit_rating(mob_ent)) / 100)) {
     log("Player dodged attack from " + entx(mob_ent.name) + ".", "good");
+    hero_counter(mob_ent);
     return;
   }
   var dm = Math.max(
@@ -1187,7 +1214,25 @@ function mob_swing(mob_ent) {
     Math.round(mob_ent.atk * (0.85 + rnd() * 0.3) - (derived.def + guard_val(hero_ent)) * 0.5),
   );
   log(entx(mob_ent.name) + " hits player for " + numx(dm) + " damage.", "bad");
+  HURT_VOICE.next = mob_hit_sfx_name(mob_ent);
   hurt_hero(dm, null, mob_ent.name);
+  hero_counter(mob_ent);
+}
+function hero_counter(mob_ent) {
+  if (!SET.act_counter) return;
+  if (!mob_ent || mob_ent.hp <= 0) return;
+  var hero_ent = hero();
+  if (dist(mob_ent.x, mob_ent.y, hero_ent.pos.x, hero_ent.pos.y) > 1) return;
+  if (!melee_line(hero_ent.pos.x, hero_ent.pos.y, mob_ent.x, mob_ent.y)) return;
+  var dm = Math.max(1, Math.round(calc_derived(hero_ent).atk * 0.5 - mob_ent.def * 0.3));
+  mob_ent.hp -= dm;
+  mob_ent.mark = 8;
+  taunt_set(mob_ent, "player", hero_ent.id);
+  fx_dmg(mob_ent.x, mob_ent.y, dm, "#ffd76b", hurt_scale_of(mob_ent, dm));
+  AUD.play("counter", 0.5, 1);
+  STATE.counter_debt = 1;
+  log("You counterattack " + entx(mob_ent.name) + " for " + numx(dm) + " — the effort costs your next turn.", "good");
+  if (mob_ent.hp <= 0) mob_die(mob_ent);
 }
 function mob_hit_mob(mob_ent, m2) {
   if (!melee_line(mob_ent.x, mob_ent.y, m2.x, m2.y)) {
@@ -1264,12 +1309,13 @@ function mob_shoot(mob_ent) {
       return;
     }
   }
-  if (chance((derived.dodge + 10) / 100)) {
+  if (chance(dodge_chance_of(derived.dodge, ent_crit_rating(mob_ent)) / 100)) {
     log("Player dodged ranged shot from " + entx(mob_ent.name) + ".", "good");
     return;
   }
   var dm = dm0;
   log(entx(mob_ent.name) + " shoots player for " + numx(dm) + " damage.", "bad");
+  HURT_VOICE.next = "wbow";
   hurt_hero(dm, null, "a shot from " + mob_ent.name);
 }
 function ent_drop_inv(wx, wy, inv) {

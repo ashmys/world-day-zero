@@ -1,23 +1,3 @@
-function qmap_targets() {
-  var out = [];
-  var st = camp_stage_cur();
-  if (st) {
-    var spos = camp_stage_target(st);
-    if (spos) out.push({ x: spos.x, y: spos.y, label: "Stage — " + camp_stage_title(st), key: "stage" + st.id, desc: camp_stage_text(st) });
-  }
-  var site = site_for();
-  if (site) out.push({ x: site.x, y: site.y, label: "Main goal — " + (site.name || "objective"), key: "main", desc: goal_text() + " " + quest_goal_hint() });
-  WORLD.towns.forEach((tmp_t) => {
-    if (!poi_seen(tmp_t.x, tmp_t.y)) return;
-    out.push({ x: tmp_t.x, y: tmp_t.y, label: tmp_t.name, key: "town" + tmp_t.sx + "_" + tmp_t.sy, desc: "A " + (tmp_t.label || "settlement") + " — trade, rest, take work and hear the news." });
-  });
-  WORLD.pois.forEach((tmp_p) => {
-    if (!poi_seen(tmp_p.x, tmp_p.y)) return;
-    if (tmp_p.k == "camp") return;
-    out.push({ x: tmp_p.x, y: tmp_p.y, label: tmp_p.name || tmp_p.k, key: "poi" + tmp_p.x + "_" + tmp_p.y, desc: poi_kind_desc(tmp_p.k) });
-  });
-  return out;
-}
 function poi_kind_desc(kind) {
   var map = {
     dungeon: "A barrow-deep entrance. Adventurers dive it; the deep below holds richer chests and worse things.",
@@ -28,6 +8,66 @@ function poi_kind_desc(kind) {
     cave: "A cave mouth. It climbs down into the underground layers.",
   };
   return map[kind] || "A place of interest marked on your map.";
+}
+function qmap_targets() {
+  var quests = [];
+  var pois = [];
+  var st = camp_stage_cur();
+  var site = site_for();
+  var site_used = false;
+  if (st) {
+    var spos = camp_stage_target(st);
+    if (spos) {
+      var is_act_stage = st.kind == "act";
+      if (site && spos.x == site.x && spos.y == site.y) site_used = true;
+      if (is_act_stage) site_used = true;
+      quests.push({
+        x: spos.x,
+        y: spos.y,
+        label: (is_act_stage ? "Main goal — " : "Stage — ") + camp_stage_title(st),
+        key: "stage" + st.id,
+        desc: camp_stage_text(st) + (is_act_stage ? " " + quest_goal_hint() : ""),
+      });
+    }
+  }
+  if (site && !site_used) {
+    quests.push({ x: site.x, y: site.y, label: "Main goal — " + (site.name || "objective"), key: "main", desc: goal_text() + " " + quest_goal_hint() });
+  }
+  var quest_at = (qx, qy) => quests.some((qt) => qt.x == qx && qt.y == qy);
+  WORLD.towns.forEach((tmp_t) => {
+    if (!poi_seen(tmp_t.x, tmp_t.y)) return;
+    if (quest_at(tmp_t.x, tmp_t.y)) return;
+    pois.push({ x: tmp_t.x, y: tmp_t.y, label: tmp_t.name, key: "town" + tmp_t.sx + "_" + tmp_t.sy, desc: "A " + (tmp_t.label || "settlement") + " — trade, rest, take work and hear the news." });
+  });
+  WORLD.pois.forEach((tmp_p) => {
+    if (!poi_seen(tmp_p.x, tmp_p.y)) return;
+    if (tmp_p.k == "camp") return;
+    if (tmp_p.k == "rift" && tmp_p.sealed) return;
+    if (quest_at(tmp_p.x, tmp_p.y)) return;
+    pois.push({ x: tmp_p.x, y: tmp_p.y, label: tmp_p.name || tmp_p.k, key: "poi" + tmp_p.x + "_" + tmp_p.y, desc: poi_kind_desc(tmp_p.k) });
+  });
+  return { quests: quests, pois: pois };
+}
+function quest_target_row(side, t) {
+  var cls = "qmaprow";
+  if (UI.qmap_pick && UI.qmap_pick.key == t.key) cls += " on";
+  var btn = elv("button", cls);
+  var top = elv("span");
+  top.appendChild(elv("span", null, t.label));
+  top.appendChild(elv("span", "qdist", qmap_dist_text(t)));
+  btn.appendChild(top);
+  if (t.desc) btn.appendChild(elv("span", "qdesc", t.desc));
+  btn.onclick = () => {
+    if (UI.qmap_pick && UI.qmap_pick.key == t.key) UI.qmap_pick = null;
+    else {
+      UI.qmap_pick = t;
+      REN.mapv.follow = false;
+      REN.mapv.x = t.x;
+      REN.mapv.y = t.y;
+    }
+    panel();
+  };
+  side.appendChild(btn);
 }
 
 function qmap_dist_text(t) {
@@ -185,34 +225,17 @@ function quest_work_side(side) {
   });
 }
 function quest_map_side(side) {
-  side.appendChild(elv("h3", "sh", "Objectives"));
-  var targets = qmap_targets();
-  targets.forEach((t) => {
-    var cls = "qmaprow";
-    if (UI.qmap_pick && UI.qmap_pick.key == t.key) cls += " on";
-    var btn = elv("button", cls);
-    var top = elv("span");
-    top.appendChild(elv("span", null, t.label));
-    var dline = elv("span", "qdist", qmap_dist_text(t));
-    top.appendChild(dline);
-    btn.appendChild(top);
-    if (t.desc) btn.appendChild(elv("span", "qdesc", t.desc));
-    btn.onclick = () => {
-      if (UI.qmap_pick && UI.qmap_pick.key == t.key) UI.qmap_pick = null;
-      else {
-        UI.qmap_pick = t;
-        REN.mapv.follow = false;
-        REN.mapv.x = t.x;
-        REN.mapv.y = t.y;
-      }
-      panel();
-    };
-    side.appendChild(btn);
-  });
-  if (!targets.length) side.appendChild(elv("div", "mini", "No known objectives yet — explore to uncover the map."));
   side.appendChild(elv("h3", "sh", "Main quest — Act " + STATE.act + " of " + STATE.size));
   quest_stage_card(side);
   quest_stage_done_side(side);
+  var targets = qmap_targets();
+  if (targets.quests.length)
+    side.appendChild(
+      elv("div", "mini", "Tap a quest card above to pin its target on the map — the target line, distance and description live on the quest itself."),
+    );
+  side.appendChild(elv("h3", "sh", "Points of interest"));
+  targets.pois.forEach((t) => quest_target_row(side, t));
+  if (!targets.pois.length) side.appendChild(elv("div", "mini", "No known places yet — explore to uncover the map."));
   side.appendChild(elv("h3", "sh", "Side quests"));
   var any = false;
   STATE.quests.side.forEach((tmp_q) => {

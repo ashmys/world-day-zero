@@ -326,8 +326,8 @@ sys_world("rand-town");
 var tw2 = nearest_town();
 var hollow_count = -1;
 if (tw2) {
-  var tcx = Math.floor(tw2.x / 24),
-    tcy = Math.floor(tw2.y / 24);
+  var tcx = Math.floor(tw2.x / CS),
+    tcy = Math.floor(tw2.y / CS);
   var tw_chunk = get_chunk(tcx, tcy);
   hollow_count = 0;
   for (var hi = 0; hi < tw_chunk.t.length; hi++) {

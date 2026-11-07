@@ -194,6 +194,17 @@ function ent_vis_at(wx, wy) {
   return typeof lit_here == "function" && lit_here(wx, wy);
 }
 
+function ent_is_visible(e) {
+  if (WORLD.all_seen) return true;
+  if (!e || !STATE || !STATE.hero) return false;
+  var ex = e.pos ? e.pos.x : e.x,
+    ey = e.pos ? e.pos.y : e.y;
+  if (ex == null || ey == null) return false;
+  if (Math.abs(ex - STATE.hero.pos.x) <= 2 && Math.abs(ey - STATE.hero.pos.y) <= 2) return true;
+  if (!VIS.get(ex + "," + ey)) return false;
+  return typeof lit_here != "function" || lit_here(ex, ey);
+}
+
 function ent_shadow_alpha(ts) {
   return 0.55 * clamp((ts - REN.min) / (12 - REN.min), 0, 1);
 }
@@ -244,8 +255,19 @@ function ren_ent_block(ctx, px, py, ts, col, strong) {
 }
 
 function ren_draw_npc(ctx, ts, vw, vh, npc_ent) {
+  if (typeof ent_mov_start == "function") ent_mov_start(npc_ent, npc_ent.x, npc_ent.y);
   var pxn = Math.round((npc_ent.x - REN.cam.x) * ts + vw / 2),
     pyn = Math.round((npc_ent.y - REN.cam.y) * ts + vh / 2);
+  var movn = typeof ent_mov_off == "function" ? ent_mov_off(npc_ent, npc_ent.x, npc_ent.y) : null;
+  if (movn) {
+    pxn += Math.round(movn.x * ts);
+    pyn += Math.round(movn.y * ts);
+  }
+  var lungn = typeof ent_lunge_off == "function" ? ent_lunge_off(npc_ent, npc_ent.x, npc_ent.y) : null;
+  if (lungn) {
+    pxn += Math.round(lungn.x * ts);
+    pyn += Math.round(lungn.y * ts);
+  }
   var offn = typeof fx_offset == "function" ? fx_offset(npc_ent.x, npc_ent.y) : null;
   if (offn) {
     pxn += Math.round(offn.x * ts);
@@ -263,8 +285,19 @@ function ren_draw_npc(ctx, ts, vw, vh, npc_ent) {
 
 function ren_draw_mob(ctx, ts, vw, vh, mob_ent) {
   if (mob_ent.mark > 0) mob_ent.mark--;
+  if (typeof ent_mov_start == "function") ent_mov_start(mob_ent, mob_ent.x, mob_ent.y);
   var pxm = Math.round((mob_ent.x - REN.cam.x) * ts + vw / 2),
     pym = Math.round((mob_ent.y - REN.cam.y) * ts + vh / 2);
+  var movm = typeof ent_mov_off == "function" ? ent_mov_off(mob_ent, mob_ent.x, mob_ent.y) : null;
+  if (movm) {
+    pxm += Math.round(movm.x * ts);
+    pym += Math.round(movm.y * ts);
+  }
+  var lungm = typeof ent_lunge_off == "function" ? ent_lunge_off(mob_ent, mob_ent.x, mob_ent.y) : null;
+  if (lungm) {
+    pxm += Math.round(lungm.x * ts);
+    pym += Math.round(lungm.y * ts);
+  }
   var offm = typeof fx_offset == "function" ? fx_offset(mob_ent.x, mob_ent.y) : null;
   if (offm) {
     pxm += Math.round(offm.x * ts);
@@ -287,8 +320,19 @@ function ren_draw_mob(ctx, ts, vw, vh, mob_ent) {
 
 function ren_draw_hero(ctx, ts, vw, vh) {
   var hero_ent = STATE.hero;
+  if (typeof ent_mov_start == "function") ent_mov_start(hero_ent, hero_ent.pos.x, hero_ent.pos.y);
   var pxh = Math.round((hero_ent.pos.x - REN.cam.x) * ts + vw / 2),
     pyh = Math.round((hero_ent.pos.y - REN.cam.y) * ts + vh / 2);
+  var movh = typeof ent_mov_off == "function" ? ent_mov_off(hero_ent, hero_ent.pos.x, hero_ent.pos.y) : null;
+  if (movh) {
+    pxh += Math.round(movh.x * ts);
+    pyh += Math.round(movh.y * ts);
+  }
+  var lungh = typeof ent_lunge_off == "function" ? ent_lunge_off(hero_ent, hero_ent.pos.x, hero_ent.pos.y) : null;
+  if (lungh) {
+    pxh += Math.round(lungh.x * ts);
+    pyh += Math.round(lungh.y * ts);
+  }
   var offh = typeof fx_offset == "function" ? fx_offset(hero_ent.pos.x, hero_ent.pos.y) : null;
   if (offh) {
     pxh += Math.round(offh.x * ts);
@@ -296,18 +340,6 @@ function ren_draw_hero(ctx, ts, vw, vh) {
   }
   ren_ent_draw(ctx, hero_ent.icon || "comp", pxh, pyh, ts, ent_tint(ent_base_color(hero_ent), hero_ent, hero_ent.pos.x, hero_ent.pos.y), { col: "#f2f0ea", w: 2, a: 0.7 });
   ren_hp_bar(ctx, pxh, pyh, ts, hero_ent.hp, calc_derived(hero_ent).hp_max);
-}
-
-function ren_light_hole(ctx, wx, wy, tmp_r, strength) {
-  if (tmp_r <= 0) return;
-  var tmp_g = ctx.createRadialGradient(wx, wy, 0, wx, wy, tmp_r);
-  tmp_g.addColorStop(0, "rgba(0,0,0," + strength + ")");
-  tmp_g.addColorStop(0.62, "rgba(0,0,0," + (strength * 0.82).toFixed(3) + ")");
-  tmp_g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = tmp_g;
-  ctx.beginPath();
-  ctx.arc(wx, wy, tmp_r, 0, Math.PI * 2);
-  ctx.fill();
 }
 
 function ren_draw_walk_path(ctx, ts, vw, vh) {
@@ -477,6 +509,10 @@ function ren_draw_fx(ctx, ts, vw, vh) {
       ren_draw_say(ctx, ts, vw, vh, tmp_f, tmp_p);
       return;
     }
+    if (tmp_f.k == "gain") {
+      ren_draw_gain(ctx, ts, vw, vh, tmp_f, tmp_p);
+      return;
+    }
     if (tmp_f.k == "dmg") {
       var dx2 = (tmp_f.ax + 0.5 - REN.cam.x) * ts + vw / 2;
       var dy2 = (tmp_f.ay + 0.5 - REN.cam.y) * ts + vh / 2 - ts * 0.4 - tmp_p * ts * 0.8;
@@ -541,6 +577,17 @@ function ren_draw_fx(ctx, ts, vw, vh) {
       ctx.beginPath();
       ctx.arc(hx, hy, 2.5, 0, Math.PI * 2);
       ctx.fill();
+      if (tmp_p > 0.78 && tmp_f.bx != null) {
+        ctx.save();
+        ctx.globalAlpha = (1 - tmp_p) / 0.22;
+        for (var fi = 0; fi < 4; fi++) {
+          var fa = (fi / 4) * Math.PI * 2 + 0.6;
+          var fd = ts * (0.14 + 0.3 * (tmp_p - 0.78) / 0.22);
+          ctx.fillStyle = fi % 2 ? tmp_f.col : "rgba(242,240,234,0.85)";
+          ctx.fillRect(bx + Math.cos(fa) * fd - 1, by + Math.sin(fa) * fd - 1, 2.4, 2.4);
+        }
+        ctx.restore();
+      }
       return;
     }
     if (tmp_p > 0.55) {
@@ -551,7 +598,104 @@ function ren_draw_fx(ctx, ts, vw, vh) {
       ctx.arc(bx, by, ts * (0.16 + 0.3 * ip), 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (tmp_f.after && tmp_f.k == "melee") ren_draw_fx_after(ctx, ts, tmp_f, tmp_p, ax, ay, bx, by);
   });
+}
+function ren_draw_fx_after(ctx, ts, tmp_f, tmp_p, ax, ay, bx, by) {
+  var col = FX_AFTER_COL[tmp_f.after] || "#ffe9a8";
+  var fade = 1 - tmp_p;
+  var dirx = bx - ax,
+    diry = by - ay;
+  var dl = Math.sqrt(dirx * dirx + diry * diry) || 1;
+  dirx /= dl;
+  diry /= dl;
+  ctx.save();
+  ctx.lineCap = "round";
+  if (tmp_f.after == "arc" || tmp_f.after == "torch") {
+    var swing_a = Math.atan2(diry, dirx);
+    var sweep = 1.9 * (tmp_f.after == "torch" ? 1.25 : 1);
+    var a0 = swing_a - 1.5 + 2.6 * tmp_p * 0.85;
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.85 * fade;
+    ctx.lineWidth = Math.max(1.5, ts * 0.09);
+    ctx.beginPath();
+    ctx.arc(bx, by, ts * 0.62, a0, a0 + sweep * 0.55);
+    ctx.stroke();
+    ctx.globalAlpha = 0.4 * fade;
+    ctx.lineWidth = Math.max(1, ts * 0.05);
+    ctx.beginPath();
+    ctx.arc(bx, by, ts * 0.44, a0 + 0.15, a0 + sweep * 0.45);
+    ctx.stroke();
+  } else if (tmp_f.after == "chop") {
+    var spread = ts * (0.1 + 0.34 * tmp_p);
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.9 * fade;
+    ctx.lineWidth = Math.max(1.5, ts * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(bx - spread - ts * 0.22, by - ts * 0.5);
+    ctx.lineTo(bx - spread * 0.4, by + ts * 0.06);
+    ctx.moveTo(bx + spread + ts * 0.22, by - ts * 0.5);
+    ctx.lineTo(bx + spread * 0.4, by + ts * 0.06);
+    ctx.stroke();
+    ctx.globalAlpha = 0.6 * fade;
+    ctx.fillStyle = col;
+    ctx.fillRect(bx - 1.5, by - ts * 0.05, 3, 3);
+  } else if (tmp_f.after == "slam") {
+    var rr = ts * (0.18 + 0.5 * tmp_p);
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.85 * fade;
+    ctx.lineWidth = Math.max(2, ts * 0.12);
+    ctx.beginPath();
+    ctx.arc(bx, by, rr, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.55 * fade;
+    ctx.lineWidth = Math.max(1, ts * 0.06);
+    for (var ti = 0; ti < 4; ti++) {
+      var ta = Math.PI / 4 + (ti * Math.PI) / 2;
+      var tr0 = rr * 0.9;
+      var tr1 = rr + ts * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(bx + Math.cos(ta) * tr0, by + Math.sin(ta) * tr0);
+      ctx.lineTo(bx + Math.cos(ta) * tr1, by + Math.sin(ta) * tr1);
+      ctx.stroke();
+    }
+  } else if (tmp_f.after == "thrust") {
+    var back = ts * (0.95 - 0.75 * tmp_p);
+    var tip0 = ts * 0.12;
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.9 * fade;
+    ctx.lineWidth = Math.max(1.5, ts * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(bx - dirx * back, by - diry * back);
+    ctx.lineTo(bx + dirx * tip0, by + diry * tip0);
+    ctx.stroke();
+  } else if (tmp_f.after == "spark") {
+    ctx.fillStyle = col;
+    for (var si = 0; si < 3; si++) {
+      var sa = (si - 1) * 0.7;
+      var sx2 = bx + Math.cos(sa) * ts * 0.3;
+      var sy2 = by - ts * (0.1 + 0.5 * tmp_p) - (si == 1 ? ts * 0.16 : 0);
+      var ss = Math.max(1.5, ts * 0.09 * (1 - tmp_p * 0.6));
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.beginPath();
+      ctx.arc(sx2, sy2, ss, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function ren_draw_gain(ctx, ts, vw, vh, tmp_f, tmp_p) {
+  var gx = (tmp_f.ax + 0.5 - REN.cam.x) * ts + vw / 2;
+  var gy = (tmp_f.ay + 0.5 - REN.cam.y) * ts + vh / 2;
+  if (gx < -40 || gx > vw + 40 || gy < -40 || gy > vh + 40) return;
+  var rise = tmp_p * ts * 1.35;
+  var alpha = tmp_p < 0.75 ? 1 : (1 - tmp_p) / 0.25;
+  var bob = Math.sin(tmp_p * Math.PI * 3) * ts * 0.05;
+  var sz = Math.max(10, ts * 0.92);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  draw_icon(ctx, tmp_f.icon, gx - sz / 2, gy - rise + bob - sz / 2 - ts * 0.18, sz, tmp_f.col);
+  ctx.restore();
 }
 
 function ren_say_tokens(txt) {

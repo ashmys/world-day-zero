@@ -242,7 +242,7 @@ function mobs_respawn() {
     for (var count = 0; count < 30; count++) {
       var roll_val_2 = hero_ent.pos.x + roll(-20, 20),
         roll_val_3 = hero_ent.pos.y + roll(-20, 20);
-      if (!passable(roll_val_2, roll_val_3) || !is_wild(roll_val_2, roll_val_3) || mob_at(roll_val_2, roll_val_3)) continue;
+      if (!passable(roll_val_2, roll_val_3) || !is_wild(roll_val_2, roll_val_3) || mob_at(roll_val_2, roll_val_3) || npc_at(roll_val_2, roll_val_3)) continue;
       if (safe_zone_at(roll_val_2, roll_val_3)) continue;
       if (dist(roll_val_2, roll_val_3, hero_ent.pos.x, hero_ent.pos.y) < 15) continue;
       if (mob_near(roll_val_2, roll_val_3, 4)) continue;

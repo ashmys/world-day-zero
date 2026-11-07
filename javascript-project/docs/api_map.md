@@ -12,7 +12,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
 
 - Globals: `MUS`
 
-## scripts/core/core.js (600 lines)
+## scripts/core/core.js (642 lines)
 
 - Globals: `VERSION_NOTE`, `SET`, `KEY_ACTIONS`, `GP_ACTIONS`, `FPS`, `PERF_LEVELS`, `PERF_FRAME`, `TURN_SPEEDS`, `MODES`, `LOG_FILTERS`, `MODE_DIAL_DEFAULT`, `SHORTCUT_DEFS`, `SHORTCUT_OLD_DEFAULT`, `SHORTCUT_OLD_DEFAULT_2`, `SHORTCUT_OLD_DEFAULT_3`, `SHORTCUT_NEW_DEFAULT`, `GAME_VERSION`, `LOG`, `DBG`, `LOG_MERGE_WINDOW`, `LOG_MAX`, `UID`
 - Functions:
@@ -54,6 +54,13 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `set_save()`
   - `set_snapshot()`
   - `sgn(val)`
+  - `shortcut_bar_get()`
+  - `shortcut_bar_is_run()`
+  - `shortcut_bar_list()`
+  - `shortcut_bar_move(id, dir)`
+  - `shortcut_bar_reset()`
+  - `shortcut_bar_save_default()`
+  - `shortcut_bar_set(arr)`
   - `shortcut_def(id)`
   - `shortcuts_fix(list)`
   - `shortcuts_migrate()`
@@ -83,7 +90,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `set_seed(tmp_t)`
   - `shuffle(tmp_a)`
 
-## scripts/core/store.js (843 lines)
+## scripts/core/store.js (898 lines)
 
 - Globals: `ACH`, `LSP`, `LSP_LEGACY`, `VFS_LEGACY`, `LS_MEM`
 - Functions:
@@ -97,6 +104,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `ach_see_end(key)`
   - `ach_snapshot()`
   - `auto_save()`
+  - `chunk_grid_migrate(list)`
   - `del_slot(slot)`
   - `enc_key_bytes(key)`
   - `export_save_text()`
@@ -138,6 +146,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `slot_info(slot)`
   - `slot_name(slot)`
   - `slot_pull(slot)`
+  - `slot_readable(slot)`
   - `snap_state()`
   - `state_migrate(st)`
   - `storage_migrate()`
@@ -234,7 +243,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `start_skill_def(id)`
   - `tree_node(id)`
 
-## scripts/data/data_world.js (322 lines)
+## scripts/data/data_world.js (325 lines)
 
 
 ## scripts/data/pools.js (58 lines)
@@ -775,12 +784,12 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `use_item(idx)`
   - `use_raw(idx, it)`
 
-## scripts/game/mods.js (224 lines)
+## scripts/game/mods.js (240 lines)
 
-- Globals: `MODLIST`, `MOD_FOLDER_FALLBACK`, `MODS_FOLDER_PENDING`
+- Globals: `MOD_BUILTIN_IDS`, `MODLIST`, `MOD_FOLDER_FALLBACK`, `MODS_FOLDER_PENDING`
 - Functions:
   - `mod_add(name, data)`
-  - `mod_register(folder_name, data)`
+  - `mod_register(folder_name, data, builtin)`
   - `mod_remove(id)`
   - `mod_toggle(id)`
   - `mod_validate(tmp_d)`
@@ -789,6 +798,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `mods_load()`
   - `mods_load_folders()`
   - `mods_save()`
+  - `mods_user_list()`
 
 ## scripts/game/needs.js (382 lines)
 
@@ -948,7 +958,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `work_tile(wx, wy, use_verb)`
   - `work_tool_name(kind)`
 
-## scripts/game/town.js (956 lines)
+## scripts/game/town.js (1012 lines)
 
 - Globals: `TOWN_TIERS`, `TOWN_SPEC_ROLES`, `TOWN_DIST_GROUND`, `TOWN_DIST_WIN`, `TOWN_SHAPE_CACHE`, `TOWN_SPOTS_CACHE`, `TOWN_BUILD_CACHE`
 - Functions:
@@ -1045,7 +1055,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `travel_turns_of(segs)`
   - `trv_el(id)`
 
-## scripts/game/walk.js (222 lines)
+## scripts/game/walk.js (289 lines)
 
 - Globals: `MAP`
 - Functions:
@@ -1055,18 +1065,23 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `start_walk(tx, ty)`
   - `stop_walk()`
   - `walk_hostile_near()`
+  - `walk_pass_basic(wx, wy)`
   - `walk_resume()`
   - `walk_step()`
   - `walk_timer_start()`
   - `walk_turn_ms()`
   - `walkable_near(tx, ty, max_r)`
+  - `walkable_near_path(tx, ty, max_r)`
 
-## scripts/game/world.js (988 lines)
+## scripts/game/world.js (1057 lines)
 
-- Globals: `CS`, `CHUNK_CACHE`, `DL_BIOME`, `MEGA_GUARDS`, `REGION_NAME_A`, `REGION_NAME_B`, `MEGA_NAMES`, `WORLD`, `VIS`, `TOWN_OK_CACHE`, `CONTINENT_CELL_CACHE`, `CONTINENT_ID_CACHE`, `ROUGH_KNOWN_CACHE`, `ROUGH_KNOWN_N`, `BIOME_TABLE_CACHE`, `CAVE_MOUTH_CACHE`, `ROUGH_RAD_SEC`, `TOWN_R`, `DL_TOWN_STEP`, `DL_TOWN_CAP`, `DL_CACHE`, `DANGER_ZONE_TURN`, `DANGER_ZONES`, `SEC_TERRAIN_CACHE`, `REGION_GRID`, `REGION_CHANCE`, `REGION_WOBBLE`, `REGION_CACHE`, `REGION_CACHE_N`, `REGION_TILE_CACHE`, `REGION_BIAS_CHARS`, `SEC_MASK_N`, `SEC_MASK`
+- Globals: `CS`, `CHUNK_CACHE`, `BIO_WARP`, `DL_BIOME`, `MEGA_GUARDS`, `REGION_NAME_A`, `REGION_NAME_B`, `MEGA_NAMES`, `WORLD`, `VIS`, `TOWN_OK_CACHE`, `CONTINENT_CELL_CACHE`, `CONTINENT_ID_CACHE`, `ROUGH_KNOWN_CACHE`, `ROUGH_KNOWN_N`, `BIOME_TABLE_CACHE`, `BIO_CELL`, `BIO_CELL_CACHE`, `BIO_CELL_N`, `BIO_EDGE`, `CAVE_MOUTH_CACHE`, `ROUGH_RAD_SEC`, `TOWN_R`, `DL_TOWN_STEP`, `DL_TOWN_CAP`, `DL_CACHE`, `DANGER_ZONE_TURN`, `DANGER_ZONES`, `SEC_TERRAIN_CACHE`, `REGION_GRID`, `REGION_CHANCE`, `REGION_WOBBLE`, `REGION_CACHE`, `REGION_CACHE_N`, `REGION_TILE_CACHE`, `REGION_BIAS_CHARS`, `SEC_MASK_N`, `SEC_MASK`
 - Functions:
   - `add_mob(mob_ent)`
   - `add_npc(npc_ent)`
+  - `bio_cell_at(wx, wy)`
+  - `bio_seed(gx, gy)`
+  - `bio_warp(wx, wy)`
   - `biome_table_at(wx, wy)`
   - `biome_temp_at(wx, wy)`
   - `cache_bump_ids(list)`
@@ -1152,7 +1167,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `w_pick(weights, tmp_r, tmp_t)`
   - `zkey(sx, sy)`
 
-## scripts/game/world_live.js (299 lines)
+## scripts/game/world_live.js (300 lines)
 
 - Functions:
   - `cam_chunk()`
@@ -1174,7 +1189,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `swap_world_layer(z)`
   - `thash(sx, sy, salt, idx)`
 
-## scripts/game/world_plan.js (266 lines)
+## scripts/game/world_plan.js (268 lines)
 
 - Functions:
   - `find_wild(bx, by, salt)`
@@ -1313,14 +1328,14 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `regx(name)`
   - `tag_wrap(tag, text)`
 
-## scripts/ui/input.js (978 lines)
+## scripts/ui/input.js (983 lines)
 
 - Globals: `IN`, `PAD_HOLD`
 - Functions:
   - `pad_hold(dx, dy)`
   - `pad_stop()`
 
-## scripts/ui/input_keys.js (344 lines)
+## scripts/ui/input_keys.js (349 lines)
 
 - Globals: `KEYS`
 - Functions:
@@ -1328,7 +1343,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tap_action(wx, wy)`
   - `walk_to_ent(wx, wy)`
 
-## scripts/ui/render.js (962 lines)
+## scripts/ui/render.js (988 lines)
 
 - Globals: `REN`, `SPRITE_OUTLINE_OFFS`, `ICON_KEEP`, `UI_FONT`, `BB_HEX`, `FOG_EPOCH`, `ENT_SPRITE`, `ENT_SPRITE_ORDER`, `BAKE_PUMPING`, `REN_CV_POOL`, `REN_CV_POOL_BYTES`, `SEC_SYNC`, `TEX_FULL`, `LOD_TS`, `CHUNK_MIN_TS`
 - Functions:
@@ -1349,10 +1364,11 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `ren_reset_light()`
   - `tex_smooth(want)`
 
-## scripts/ui/render_draw.js (655 lines)
+## scripts/ui/render_draw.js (666 lines)
 
 - Functions:
   - `draw_ent_icon(ctx, name, px, py, ts, col, flip)`
+  - `ent_is_visible(e)`
   - `ent_shadow_alpha(ts)`
   - `ent_shadow_on(ctx, ts, alpha)`
   - `ent_vis_at(wx, wy)`
@@ -1383,12 +1399,15 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `ren_throw_range(ctx, ts, vw, vh)`
   - `ren_tile_dot(c2, wx, wy, ts, tmp_t)`
 
-## scripts/ui/render_sec.js (779 lines)
+## scripts/ui/render_sec.js (873 lines)
 
-- Globals: `LOD_PX`, `SEC_PREVIEW`, `SEC_PREVIEW_ORDER`, `SEC_PX`, `SEC_STRUCT`, `LOD_CANVAS`, `LOD_ORDER`, `LOD_QUEUE`, `LOD_QUEUED`, `LOD_DIRTY`, `LOD_BUILT`, `LOD_SORT_POS`, `LOD_PUMPING`, `PREVIEW_BUILT`, `MAP_COMP`, `SEC_STRUCT_LAYER`, `SEC_STRUCT_ORDER`, `SEC_TOWN_DATA`, `SEC_TOWN_DATA_ORDER`, `SEC_TOWN_DATA_RUN`, `SEC_SYNC_ROUGH`
+- Globals: `LOD_PX`, `LOD_SAMPLE_OFF`, `SEC_PREVIEW`, `SEC_PREVIEW_ORDER`, `SEC_PX`, `SEC_ROUGH_ALPHA`, `SEC_STRUCT`, `LOD_CANVAS`, `LOD_ORDER`, `LOD_QUEUE`, `LOD_QUEUED`, `LOD_DIRTY`, `LOD_BUILT`, `LOD_SORT_POS`, `LOD_PUMPING`, `PREVIEW_BUILT`, `MAP_COMP`, `SEC_STRUCT_LAYER`, `SEC_STRUCT_ORDER`, `FAR_TILE_RUN`, `FAR_TILE_MAP`, `SEC_TOWN_DATA`, `SEC_TOWN_DATA_ORDER`, `SEC_TOWN_DATA_RUN`, `SEC_SYNC_ROUGH`
 - Functions:
   - `border_cell_seen(sx, sy, from_comp)`
+  - `far_tile_char(wx, wy)`
+  - `far_tile_run_id()`
   - `hex_rgb(col)`
+  - `lod_block_col(wx0, wy0, step)`
   - `lod_build(sx, sy, lod)`
   - `lod_cache_trim(count)`
   - `lod_canvas(sx, sy, lod)`
@@ -1402,20 +1421,22 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `lod_rad(lod)`
   - `lod_request(sx, sy, lod)`
   - `lod_reset()`
+  - `lod_tile_char(wx, wy)`
   - `poi_struct_char(tmp_p, wx, wy)`
   - `region_id_at(sx, sy)`
   - `ren_map_pick_marker(ctx, sc, size_w, size_h, tmp_v)`
   - `ren_region_borders(ctx, x0, x1, y0, y1, ts, px_of, py_of, from_comp)`
   - `ren_region_labels(ctx, zoom, vw, vh, label_px, font_px, seen_regs, avoid, cam_x, cam_y)`
+  - `sec_block_local(wx, wy, crefs, ccx0, ccy0, cnc)`
   - `sec_dirty_hit(sx, sy)`
   - `sec_mask_canvas(sx, sy, mask, tmp_N)`
-  - `sec_pick_local(wx, wy, crefs, ccx0, ccy0, cnc)`
   - `sec_preview_cached(sx, sy)`
   - `sec_preview_key(sx, sy)`
   - `sec_preview_stale_ok(sx, sy)`
   - `sec_preview_trim(count)`
   - `sec_previews_reset()`
   - `sec_struct_cands(sx, sy)`
+  - `sec_ts_px(ts)`
   - `sector_blit(ctx, cv, px, py, ts)`
   - `sector_chunk_char(wx, wy)`
   - `sector_pick_char(wx, wy)`
@@ -1429,9 +1450,10 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `struct_layer_canvas(sx, sy)`
   - `struct_layer_reset()`
   - `struct_layer_trim(count)`
+  - `tile_is_water(ch)`
   - `town_spot_wall(sl)`
 
-## scripts/ui/render_sec_comp.js (469 lines)
+## scripts/ui/render_sec_comp.js (486 lines)
 
 - Globals: `SEC_COMP`, `SEC_COMP_EPOCH`, `SEC_SHIFT_MAX`, `SEC_FLAG_MAP`, `SEC_FLAG_SEEN`, `SEC_FLAG_ROUGH`, `PREVIEW_QUEUE`, `PREVIEW_QUEUED`, `PREVIEW_PUMPING`, `REGION_SEC_ID`, `REGION_SEC_ID_ORDER`, `REGION_SEC_ID_RUN`
 - Functions:
@@ -1478,7 +1500,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tile_char_at(wx, wy)`
   - `tile_tex(c2, ch, wx, wy, px, py, ts, tmp_t)`
 
-## scripts/ui/ui.js (1036 lines)
+## scripts/ui/ui.js (1094 lines)
 
 - Globals: `UI`, `BUG_TOAST`, `ZOOM_HOLD`, `SHORTCUT_FN`, `SHORTCUT_REPEAT`, `BAR_HOLD`, `TABS`, `FOCUS_TAP`, `SAVE_SPIN`, `SAVE_SPIN_MIN`
 - Functions:
@@ -1520,7 +1542,9 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `shortcut_run(id)`
   - `shortcut_toggle_row(id, icon, label)`
   - `shortcuts_body()`
+  - `shortcuts_body_fill(wrap)`
   - `shortcuts_modal()`
+  - `shortcuts_refresh()`
   - `stat_bar(lbl, val, mx, cls, txt)`
   - `stat_chip(key, val, tmp_c, xtra)`
   - `stat_chip_icon(icon, val, tmp_c, xtra)`
@@ -1533,7 +1557,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `zoom_hold_start(fn)`
   - `zoom_hold_stop()`
 
-## scripts/ui/ui_boot.js (139 lines)
+## scripts/ui/ui_boot.js (156 lines)
 
 - Globals: `BOOT`
 - Functions:
@@ -1546,6 +1570,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `boot_step(msg)`
   - `boot_total(npc_ent)`
   - `intro_show()`
+  - `menu_rerender_if_visible()`
   - `run_begin(obj)`
   - `run_load(slot)`
 
@@ -1559,17 +1584,21 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `chat_scroll_end(container)`
   - `chat_submit()`
 
-## scripts/ui/ui_cont.js (358 lines)
+## scripts/ui/ui_cont.js (408 lines)
 
 - Globals: `QF_TAGS`
 - Functions:
+  - `cont_bag_rows(holder, bag_items, per_bag, st, wx, wy, body, hero_ent)`
   - `cont_row(cv, it, btn_lbl, enabled, on_btn, on_inspect)`
+  - `cont_side_rows(holder, side_items, per_side, st, wx, wy, body)`
   - `container_fill(body)`
   - `container_mode_at(wx, wy)`
   - `container_open(wx, wy, mode)`
   - `container_refresh()`
-  - `expand_nav(body, shown, total, key, per, on_more)`
+  - `expand_nav(body, shown, total, key, per, on_more, foot)`
   - `item_type_txt(it)`
+  - `list_scroll_capture(root)`
+  - `list_scroll_restore(root, map)`
   - `qf_bar(scope, on_change, opts)`
   - `qf_match(it, st)`
   - `qf_refocus(scope)`
@@ -1577,6 +1606,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `qf_tag_match(it, tag)`
   - `qf_text_match(it, q)`
   - `qpage_cur(key)`
+  - `qpage_fit(key, holder, fill_fn, min_per, max_per)`
   - `qpage_more(key)`
   - `qpage_reset(key)`
   - `qpage_size(key, per)`
@@ -1616,7 +1646,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `menu_folder_prompt()`
   - `show_exit_screen()`
 
-## scripts/ui/ui_forge.js (386 lines)
+## scripts/ui/ui_forge.js (389 lines)
 
 - Functions:
   - `mods_body()`
@@ -1662,7 +1692,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `ins_stats_toggle(body, fill_rows)`
   - `inspect_tile(wx, wy)`
 
-## scripts/ui/ui_inv.js (607 lines)
+## scripts/ui/ui_inv.js (614 lines)
 
 - Globals: `BAG_SORTS`
 - Functions:
@@ -1678,6 +1708,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `equip_pref_slot(hero_ent, it)`
   - `gold_menu()`
   - `inv_cmp(tmp_a, tmp_b)`
+  - `inv_fill_rows(holder, list, per)`
   - `inv_panel(tmp_p)`
   - `inv_row_el(row)`
   - `inv_rows()`
@@ -1722,7 +1753,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `log_full_modal()`
   - `settings_tab_adv(tmp_b)`
 
-## scripts/ui/ui_mods.js (1015 lines)
+## scripts/ui/ui_mods.js (1038 lines)
 
 - Globals: `MENU_TABS`, `SETTINGS_TABS`, `SF_PAL`, `SF`
 - Functions:
@@ -1745,9 +1776,9 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `settings_tabs_sync()`
   - `stream_num_row(label, key, lo, hi, step)`
 
-## scripts/ui/ui_panels.js (1069 lines)
+## scripts/ui/ui_panels.js (1081 lines)
 
-- Globals: `FAC_COLORS`, `BODY_SLOTS`, `DOLL_CELLS`, `DRAG`, `BASIC_ACTS`, `MAP_TAB`
+- Globals: `FAC_COLORS`, `BODY_SLOTS`, `DOLL_CELLS`, `DRAG`, `BASIC_ACTS`, `MAP_TAB`, `MAP_DRAW_PENDING`
 - Functions:
   - `caps_w_only(hero_ent)`
   - `carry_bars(tmp_p)`
@@ -1775,6 +1806,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `karma_label(karma)`
   - `kv_line(key, val)`
   - `map_center()`
+  - `map_draw_sched(cv)`
   - `map_panel(tmp_p)`
   - `map_tab_cv()`
   - `map_tab_hook()`
@@ -1805,7 +1837,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `quest_stage_done_side(side)`
   - `quest_work_side(side)`
 
-## scripts/ui/ui_saves.js (292 lines)
+## scripts/ui/ui_saves.js (295 lines)
 
 - Functions:
   - `finish_import(txt)`
@@ -1833,7 +1865,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tip_hide()`
   - `tip_show(el, px, py)`
 
-## scripts/ui/ui_trade.js (343 lines)
+## scripts/ui/ui_trade.js (344 lines)
 
 - Globals: `TRADE_SORTS`, `TRADE_LIVE`
 - Functions:
@@ -1857,6 +1889,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `trade_scroll_restore(body, map)`
   - `trade_sellable(npc)`
   - `trade_side_fill(col, list, body, npc, side)`
+  - `trade_side_rows(holder, list, per, body, npc, side, hero_ent)`
   - `trade_stock_live(npc)`
   - `trade_type_txt(it)`
 

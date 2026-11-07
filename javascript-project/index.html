@@ -14,13 +14,25 @@
                         content="black-translucent"
                 />
                 <link rel="manifest" href="manifest.json" />
-                <link rel="preload" href="assets/fonts/JetBrainsMono-Regular.ttf" as="font" type="font/ttf" crossorigin />
-                <link rel="preload" href="assets/fonts/JetBrainsMono-Bold.ttf" as="font" type="font/ttf" crossorigin />
+                <link
+                        rel="preload"
+                        href="assets/fonts/JetBrainsMono-Regular.ttf"
+                        as="font"
+                        type="font/ttf"
+                        crossorigin
+                />
+                <link
+                        rel="preload"
+                        href="assets/fonts/JetBrainsMono-Bold.ttf"
+                        as="font"
+                        type="font/ttf"
+                        crossorigin
+                />
                 <link rel="icon" href="icon.svg" type="image/svg+xml" />
                 <link rel="apple-touch-icon" href="icon.png" />
                 <title>Unknown World</title>
-                <link rel="stylesheet" href="css/main.css?v=1.37.0" />
-                <link rel="stylesheet" href="css/ui.css?v=1.37.0" />
+                <link rel="stylesheet" href="css/main.css?v=1.39.0" />
+                <link rel="stylesheet" href="css/ui.css?v=1.39.0" />
         </head>
         <body>
                 <div id="boot">
@@ -41,6 +53,7 @@
                                 <div id="pad" class="hide"></div>
                         </div>
                         <div id="logbar" title="Open history"></div>
+                        <button id="logtoggle" title="Toggle log"></button>
                         <div id="actbar"></div>
                 </div>
                 <div id="toasts"></div>
@@ -48,6 +61,8 @@
                 <script src="scripts/core/rng.js"></script>
                 <script src="scripts/core/core.js"></script>
                 <script src="scripts/core/audio.js"></script>
+                <script src="assets/audio/sfx_voices.js"></script>
+                <script src="assets/audio/sfx_names.js"></script>
                 <script src="scripts/core/bgm.js"></script>
                 <script src="scripts/core/vfs.js"></script>
                 <script src="scripts/data/data_names.js"></script>
@@ -63,31 +78,31 @@
                 <script src="scripts/data/pools.js"></script>
                 <script src="scripts/game/desc.js"></script>
                 <script src="scripts/game/gen.js"></script>
-  <script src="scripts/game/gen_stock.js"></script>
-  <script src="scripts/game/gen_fauna.js"></script>
+                <script src="scripts/game/gen_stock.js"></script>
+                <script src="scripts/game/gen_fauna.js"></script>
                 <script src="scripts/game/world.js"></script>
-  <script src="scripts/game/world_town.js"></script>
-  <script src="scripts/game/world_poi.js"></script>
-  <script src="scripts/game/world_live.js"></script>
-  <script src="scripts/game/world_tile.js"></script>
-  <script src="scripts/game/world_view.js"></script>
-  <script src="scripts/game/world_region.js"></script>
-  <script src="scripts/game/world_plan.js"></script>
-<script src="scripts/game/town.js"></script>
-  <script src="scripts/game/town_stamp.js"></script>
+                <script src="scripts/game/world_town.js"></script>
+                <script src="scripts/game/world_poi.js"></script>
+                <script src="scripts/game/world_live.js"></script>
+                <script src="scripts/game/world_tile.js"></script>
+                <script src="scripts/game/world_view.js"></script>
+                <script src="scripts/game/world_region.js"></script>
+                <script src="scripts/game/world_plan.js"></script>
+                <script src="scripts/game/town.js"></script>
+                <script src="scripts/game/town_stamp.js"></script>
                 <script src="scripts/game/path.js"></script>
                 <script src="scripts/core/store.js"></script>
                 <script src="scripts/game/mods.js"></script>
                 <script src="scripts/game/fx.js"></script>
                 <script src="scripts/game/combat.js"></script>
-  <script src="scripts/game/combat_life.js"></script>
+                <script src="scripts/game/combat_life.js"></script>
                 <script src="scripts/game/fauna.js"></script>
                 <script src="scripts/game/adventurer.js"></script>
                 <script src="scripts/game/campaign.js"></script>
                 <script src="scripts/game/items.js"></script>
                 <script src="scripts/game/tilework.js"></script>
-  <script src="scripts/game/container.js"></script>
-  <script src="scripts/game/terrain_live.js"></script>
+                <script src="scripts/game/container.js"></script>
+                <script src="scripts/game/terrain_live.js"></script>
                 <script src="scripts/game/skills.js"></script>
                 <script src="scripts/game/walk.js"></script>
                 <script src="scripts/game/travel.js"></script>
@@ -97,20 +112,21 @@
                 <script src="scripts/game/quests.js"></script>
                 <script src="scripts/game/needs.js"></script>
                 <script src="scripts/game/game.js"></script>
-  <script src="scripts/game/game_items.js"></script>
-  <script src="scripts/game/game_act.js"></script>
+                <script src="scripts/game/game_items.js"></script>
+                <script src="scripts/game/game_act.js"></script>
                 <script src="scripts/game/chat.js"></script>
                 <script src="scripts/ui/render.js"></script>
-  <script src="scripts/ui/render_draw.js"></script>
+                <script src="scripts/ui/render_draw.js"></script>
                 <script src="scripts/ui/render_tex.js"></script>
                 <script src="scripts/ui/render_sec.js"></script>
                 <script src="scripts/ui/render_sec_comp.js"></script>
+                <script src="scripts/ui/render_perf.js"></script>
                 <script src="scripts/ui/bbcode.js"></script>
                 <script src="scripts/ui/input.js"></script>
                 <script src="scripts/ui/input_keys.js"></script>
                 <script src="scripts/ui/ui_keys.js"></script>
                 <script src="scripts/ui/ui.js"></script>
-  <script src="scripts/ui/ui_exit.js"></script>
+                <script src="scripts/ui/ui_exit.js"></script>
                 <script src="scripts/ui/ui_vtabs.js"></script>
                 <script src="scripts/ui/ui_log.js"></script>
                 <script src="scripts/ui/ui_chat.js"></script>
@@ -120,16 +136,16 @@
                 <script src="scripts/ui/ui_inspect.js"></script>
                 <script src="scripts/ui/ui_talk.js"></script>
                 <script src="scripts/ui/ui_trade.js"></script>
-  <script src="scripts/ui/ui_cont.js"></script>
+                <script src="scripts/ui/ui_cont.js"></script>
                 <script src="scripts/ui/ui_panels.js"></script>
-  <script src="scripts/ui/ui_quests.js"></script>
-  <script src="scripts/ui/ui_game.js"></script>
+                <script src="scripts/ui/ui_quests.js"></script>
+                <script src="scripts/ui/ui_game.js"></script>
                 <script src="scripts/ui/ui_inv.js"></script>
                 <script src="scripts/ui/ui_create.js"></script>
                 <script src="scripts/ui/ui_saves.js"></script>
                 <script src="scripts/ui/ui_mods.js"></script>
-  <script src="scripts/ui/ui_modals.js"></script>
-  <script src="scripts/ui/ui_forge.js"></script>
+                <script src="scripts/ui/ui_modals.js"></script>
+                <script src="scripts/ui/ui_forge.js"></script>
                 <script src="scripts/core/main.js"></script>
         </body>
 </html>

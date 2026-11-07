@@ -6,6 +6,7 @@ var MENU_TABS = [
 ];
 var SETTINGS_TABS = [
   ["ui", "Interface"],
+  ["vis", "Visual"],
   ["gfx", "Graphics"],
   ["aud", "Audio"],
   ["ctl", "Controls"],
@@ -114,7 +115,7 @@ function help_body() {
     "Map tab — drag to pan the world map, +/- to zoom, center button recenters on player. Only places you have discovered are shown.",
     "Chat — the 3-line strip above the bar opens the chat tab; L key also works. NPC talks land there too; type to say something to nearby folk, and with Developer mode on type / commands (try /help).",
     "Sleep at camps, beds and inns to heal and set a checkpoint. Permadeath runs skip checkpoints.",
-    "Mods — put a folder with a mod.json file into the mods/ folder next to index.html (a starter pack is included); toggle or remove entries in the Mods panel.",
+    "Mods — put a folder with a mod.json file into the mods/ folder next to index.html; toggle or remove your custom mods in the Mods panel.",
   ].forEach((tmp_t) => elm.appendChild(elv("div", "li", tmp_t)));
   return elm;
 }
@@ -180,6 +181,7 @@ VTABS.add("settings", {
   tabs: settings_tab_list().map((tmp_t) => [tmp_t[0], null, tmp_t[1]]),
   render: function (tab_id, body) {
     if (tab_id == "ui") settings_tab_ui(body);
+    if (tab_id == "vis") settings_tab_vis(body);
     if (tab_id == "gfx") settings_tab_gfx(body);
     if (tab_id == "aud") settings_tab_audio(body);
     if (tab_id == "ctl") settings_tab_ctl(body);
@@ -314,10 +316,91 @@ function settings_tab_ui(tmp_b) {
     elv(
       "div",
       "mini",
-      "Toggle the buttons shown in the bottom action bar. The first nine get the 1-9 keys as keyboard shortcuts.",
+      "Toggle the buttons shown in the bottom action bar, reorder them with < and >, and give every run its own bar: while a run is active the layout is saved into that run, and you can keep it as the default for new runs.",
     ),
   );
   tmp_b.appendChild(shortcuts_body());
+}
+function settings_tab_vis(tmp_b) {
+  tmp_b.appendChild(
+    opt_row(
+      "Turn speed",
+      TURN_SPEEDS.map((wx) => ({ id: wx[0], name: wx[1] })),
+      String(SET.turn_ms || 45),
+      (id) => {
+        SET.turn_ms = parseInt(id);
+        set_save();
+        if (typeof anim_css_sync == "function") anim_css_sync();
+        settings_refresh();
+        return true;
+      },
+    ),
+  );
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Turn speed sets how fast auto-walk and held movement take each turn — and every world animation (glide, swings, popups) keeps pace with it.",
+    ),
+  );
+  var fxm = elv(
+    "button",
+    SET.fx_move ? "sel" : null,
+    "Movement animation: " + (SET.fx_move ? "On" : "Off"),
+  );
+  fxm.onclick = () => {
+    SET.fx_move = !SET.fx_move;
+    set_save();
+    settings_refresh();
+    return true;
+  };
+  tmp_b.appendChild(fxm);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Movement animation glides the hero, mobs and townsfolk between tiles instead of snapping. Off = entities teleport tile to tile, nothing eases.",
+    ),
+  );
+  var fxf = elv(
+    "button",
+    SET.fx_fx ? "sel" : null,
+    "Visual effects and popups: " + (SET.fx_fx ? "On" : "Off"),
+  );
+  fxf.onclick = () => {
+    SET.fx_fx = !SET.fx_fx;
+    set_save();
+    settings_refresh();
+    return true;
+  };
+  tmp_b.appendChild(fxf);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Weapon aftereffects (sword arcs, hammer slams, axe chops, spear thrusts, staff sparks) and the floating item popups above entities. Off = bare-bones picture, damage numbers stay.",
+    ),
+  );
+  var pfo = elv(
+    "button",
+    SET.perf_overlay ? "sel" : null,
+    "Performance overlay: " + (SET.perf_overlay ? "On" : "Off"),
+  );
+  pfo.onclick = () => {
+    SET.perf_overlay = !SET.perf_overlay;
+    set_save();
+    if (typeof perf_overlay_sync == "function") perf_overlay_sync();
+    settings_refresh();
+    return true;
+  };
+  tmp_b.appendChild(pfo);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Performance overlay pins a readout under the log: FPS, frame time, main-thread CPU load, JS heap memory, canvas stats and per-system profiling (world draw, tiles, lighting, turn logic). Browsers do not expose GPU utilization, so the canvas row shows render resolution and quality instead.",
+    ),
+  );
 }
 function settings_tab_gfx(tmp_b) {
   tmp_b.appendChild(
@@ -352,6 +435,43 @@ function settings_tab_gfx(tmp_b) {
       "Auto detect reads device capability once at boot and applies a matching profile (render resolution, render distance, streaming budgets, effect caps), then eases settings down automatically if the device still runs slow or hot. Current profile: " +
         (SET.perf_level || "unset") +
         ".",
+    ),
+  );
+  var thr_btn = elv("button", SET.throttle ? "sel" : null, "10x throttle: " + (SET.throttle ? "On" : "Off"));
+  thr_btn.onclick = () => {
+    SET.throttle = !SET.throttle;
+    set_save();
+    REN.resize();
+    if (typeof ren_reset_light == "function") ren_reset_light();
+    settings_refresh();
+    notify(SET.throttle ? "10x throttle on: background work capped, render at 1x." : "10x throttle off.");
+    return true;
+  };
+  tmp_b.appendChild(thr_btn);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "10x throttle cuts CPU and GPU work about tenfold: background streaming and lighting rebuild at ~6-10 fps, the light layer redraws every 330 ms and the world renders at 1x resolution. Interaction stays full speed; turn the throttle off for maximum smoothness.",
+    ),
+  );
+  var mem_row = range_row(
+    "Memory limit",
+    "mem_cap_mb",
+    192,
+    1024,
+    64,
+    function () {},
+    function (v) {
+      return v + " MB heap";
+    },
+  );
+  tmp_b.appendChild(mem_row);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Memory limit is the JS heap ceiling the game defends: past it, far-tile, sprite, LOD and canvas caches are trimmed until usage falls back under the cap. Browsers that do not expose heap size simply keep the built-in cache caps.",
     ),
   );
   tmp_b.appendChild(
@@ -389,6 +509,7 @@ function settings_tab_gfx(tmp_b) {
       SET.quality,
       (id) => {
         SET.quality = id;
+        SET.quality_chosen = true;
         set_save();
         REN.resize();
         settings_refresh();
@@ -400,7 +521,7 @@ function settings_tab_gfx(tmp_b) {
     "Render distance",
     "view_rad",
     8,
-    56,
+    72,
     2,
     function () {
       if (typeof fog_touch == "function") fog_touch();
@@ -416,7 +537,7 @@ function settings_tab_gfx(tmp_b) {
     elv(
       "div",
       "mini",
-      "Render distance is how far the hero reveals the world each turn, in tiles. Shorter ranges keep fog thick and turns fast; longer ranges reveal more but cost more per step.",
+      "Render distance is how far the hero reveals the world each turn, in tiles. The radius is fixed: it never grows or shrinks with zoom level, only this dial moves it. Shorter ranges keep fog thick and turns fast; longer ranges reveal more but cost more per step.",
     ),
   );
   var fu = range_row(
@@ -472,6 +593,29 @@ function settings_tab_gfx(tmp_b) {
   };
   fr.appendChild(elm);
   tmp_b.appendChild(fr);
+  var zrow = elv("div", "frow");
+  var zspd = clamp(+(SET.zoom_speed || 1.5), 0.5, 4);
+  zrow.appendChild(elv("label", null, "Zoom scroll speed: " + zspd + "x"));
+  var zin = elv("input");
+  zin.type = "range";
+  zin.min = "0.5";
+  zin.max = "4";
+  zin.step = "0.25";
+  zin.value = String(zspd);
+  zin.oninput = () => {
+    SET.zoom_speed = clamp(+zin.value, 0.5, 4);
+    zrow.querySelector("label").textContent = "Zoom scroll speed: " + SET.zoom_speed + "x";
+    set_save();
+  };
+  zrow.appendChild(zin);
+  tmp_b.appendChild(zrow);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Zoom scroll speed scales how far each wheel notch zooms (default 1.5x ≈ 1.4 zoom per notch). Fast scrolling stacks notches, so higher values cross the map in fewer turns of the wheel.",
+    ),
+  );
   tmp_b.appendChild(
     opt_row(
       "Screen orientation",
@@ -574,27 +718,13 @@ function settings_tab_ctl(tmp_b) {
       },
     ),
   );
-  tmp_b.appendChild(
-    opt_row(
-      "Turn speed",
-      TURN_SPEEDS.map((wx) => ({ id: wx[0], name: wx[1] })),
-      String(SET.turn_ms || 45),
-      (id) => {
-        SET.turn_ms = parseInt(id);
-        set_save();
-        if (typeof anim_css_sync == "function") anim_css_sync();
-        settings_refresh();
-        return true;
-      },
-    ),
-  );
   tmp_b.appendChild(elv("h3", "sh", "Keyboard & gamepad bindings"));
   tmp_b.appendChild(keybinds_body(function () { settings_refresh(); }));
   tmp_b.appendChild(
     elv(
       "div",
       "mini",
-      "Turn speed sets how fast auto-walk and held movement take each turn. Keys 1-9 always trigger the low-bar shortcuts in order.",
+      "Turn speed and the animation toggles live in the Visual tab. Keys 1-9 always trigger the low-bar shortcuts in order.",
     ),
   );
 }

@@ -23,7 +23,6 @@ function tile_fx(wx, wy) {
     hurt_hero(1, "Hazard snow: player takes 1 cold damage.", "the killing cold");
   else if (tile_ent.fx == "rift" && chance(0.1))
     hurt_hero(roll(1, 2), "Hazard rift: player takes space damage.", "a rift anomaly");
-  else if (tile_ent.fx == "ruin" && chance(0.15)) do_find();
   else if (tile_ent.name == "town" && STATE.seen_towns.indexOf(town_at(wx, wy)) < 0) {
     var tn = town_at(wx, wy);
     STATE.seen_towns.push(tn);
@@ -52,6 +51,7 @@ function interact_target() {
       var n_ok = nch && INTERACT_CHARS.indexOf(nch) >= 0;
       var n_ground = ground_at(nx, ny);
       if (!n_ok && !n_ground) continue;
+      if (!melee_line(tx, ty, nx, ny)) continue;
       var d2 = dist(nx, ny, tx, ty);
       if (d2 < bd) {
         bd = d2;
@@ -68,6 +68,11 @@ function interact() {
     return false;
   }
   return interact_at(spot.x, spot.y);
+}
+
+function tile_lootable(wx, wy) {
+  var ch = tile_at(wx, wy);
+  return ch == "X" || ch == "d";
 }
 
 function interact_at(tx, ty) {
@@ -112,7 +117,7 @@ function interact_at(tx, ty) {
           itx("cooked meat") + ".",
         "good",
       );
-      AUD.play("heal");
+      AUD.play("cook");
       return true;
     }
     hero_ent.stam = Math.min(calc_derived(hero_ent).stam_max, hero_ent.stam + 8);
@@ -127,10 +132,10 @@ function interact_at(tx, ty) {
     var blocked = mob_at(tx, ty) || npc_at(tx, ty);
     if (was_closed) {
       log(blocked ? "You push the door open — someone is standing in it." : "You push the door open. It swings wide.", "sys");
-      AUD.play("click");
+      AUD.play("door");
     } else {
       log(blocked ? "You pull the door to — it will shut once the way is clear." : "You pull the door shut. The way is barred.", "sys");
-      AUD.play("click");
+      AUD.play("door");
     }
     fov();
     return true;
@@ -141,14 +146,6 @@ function interact_at(tx, ty) {
       log("You haul up the well bucket and drink deep. Thirst +60.", "good");
       AUD.play("drink");
     } else log("The well can wait — you are not thirsty.");
-    return true;
-  }
-  if (ch == "t") {
-    if (hero_ent.hydr < 95) {
-      hero_ent.hydr = Math.min(100, hero_ent.hydr + 45);
-      log("You drink from the town well. Thirst +45.", "good");
-      AUD.play("drink");
-    } else log("Town tile: the well can wait — you are not thirsty.");
     return true;
   }
   if (ch == "o" || ch == "w") {
@@ -169,12 +166,29 @@ function interact_at(tx, ty) {
   if (ch == "A") return descend_cave();
   if (ch == "Y") return ascend_cave();
   if (ch == "Z") return descend_cave();
+  var tmp_g0 = ground_at(tx, ty);
+  if (tmp_g0 && tmp_g0.kind == "chest") {
+    WORLD.ground = WORLD.ground.filter((wx) => wx !== tmp_g0);
+    if (add_item(tmp_g0.it))
+      log("Player opened chest. Item stored: " + itx(tmp_g0.it.name) + ".", "good");
+    if (tmp_g0.goal) goal_done();
+    ach_count();
+    return true;
+  }
+  if (tmp_g0) {
+    pickup_at(tx, ty);
+    return true;
+  }
   if (ch == "P") {
     var rp = WORLD.pois.find(
       (tmp_p) => tmp_p.k == "rift" && dist(tmp_p.x, tmp_p.y, hero_ent.pos.x, hero_ent.pos.y) <= 2,
     );
     if (STATE.endless_on) {
       enter_rift();
+      return true;
+    }
+    if (rp && rp.sealed) {
+      log("The rift lies sealed — a smooth scar of fused stone. Nothing crawls out of it anymore.", "sys");
       return true;
     }
     if (goal_for().t == "seal" && rp && rp.act == STATE.act) {
@@ -185,21 +199,12 @@ function interact_at(tx, ty) {
     log("Rift interaction skipped: no active seal goal for this rift.");
     return true;
   }
-  if (ch == "r" || ch == "d") {
-    do_find();
+  if (ch == "X" || ch == "d") {
+    do_find(tx, ty, ch == "d" ? "lair" : "ruin");
     return true;
   }
-  var tmp_g = ground_at(tx, ty);
-  if (tmp_g && tmp_g.kind == "chest") {
-    WORLD.ground = WORLD.ground.filter((wx) => wx !== tmp_g);
-    if (add_item(tmp_g.it))
-      log("Player opened chest. Item stored: " + itx(tmp_g.it.name) + ".", "good");
-    if (tmp_g.goal) goal_done();
-    ach_count();
-    return true;
-  }
-  if (tmp_g) {
-    pickup();
+  if (ch == "r") {
+    log("Broken stones and old mortar — nothing worth digging here. Some ruins run deeper.");
     return true;
   }
   log("Interact failed: nothing interactive on tile.");
@@ -420,6 +425,7 @@ function end_turn() {
   if (STATE.turn % 2880 == 0) needs_age_tick();
   if (STATE.turn % 120 == 0) drift_relations();
   if (STATE.turn % 250 == 0) prune_world();
+  if (STATE.turn % 5 == 0 && typeof lair_boss_tick == "function") lair_boss_tick();
   if (typeof obj_regrow_tick == "function") obj_regrow_tick();
   if (STATE.turn % 40 == 0 && typeof terrain_growth_tick == "function") terrain_growth_tick();
   ground_clean();
@@ -445,9 +451,11 @@ function prune_world() {
 
 function npc_stock_tick() {
   var hero_ent = hero();
+  var daily = STATE.turn % 1440 == 0;
   WORLD.npcs.forEach((npc_ent) => {
-    if (!npc_ent.stock || !npc_ent.stock.length) return;
     if (dist(npc_ent.x, npc_ent.y, hero_ent.pos.x, hero_ent.pos.y) > 70) return;
+    if (daily) town_economy_ent(npc_ent);
+    if (!npc_ent.stock || !npc_ent.stock.length) return;
     npc_ent.stock.forEach((it) => {
       if (!it.sold_t || STATE.turn < it.sold_t) return;
       it.sold_t = 0;

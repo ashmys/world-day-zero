@@ -114,8 +114,8 @@ function town_shape_build(sx, sy, scale, margin) {
   var tmp_r = Math.ceil(TOWN_R * Math.max.apply(null, rads)) + 1;
   var inb = {};
   var dist_map = {};
-  var reach = 6;
   var r_max = TOWN_R * Math.max.apply(null, rads);
+  var reach = 6;
   var exits = town_exits(sx, sy);
   var roads = {};
   var road_lines = [];
@@ -302,6 +302,61 @@ function town_shape_build(sx, sy, scale, margin) {
     if (!road_repair(spots)) break;
   }
   dist_rebuild();
+  var POCKETS = {};
+  if (r_max < 20) {
+    var pk_free = [];
+    var pk_r = Math.ceil(r_max * 1.02);
+    for (var fy2 = -pk_r; fy2 <= pk_r; fy2++)
+      for (var fx2 = -pk_r; fx2 <= pk_r; fx2++) {
+        if (Math.sqrt(fx2 * fx2 + fy2 * fy2) > r_max * 1.02) continue;
+        if (Math.abs(fx2) < plaza_r + 2 && Math.abs(fy2) < plaza_r + 2) continue;
+        if (roads[fx2 + "," + fy2] || (sh.block && sh.block[fx2 + "," + fy2])) continue;
+        var ns2 = false;
+        for (var sy5 = -1; sy5 <= 1 && !ns2; sy5++)
+          for (var sx5 = -1; sx5 <= 1 && !ns2; sx5++)
+            if (town_spot_hit(spots, tmp_p.x, tmp_p.y, fx2 + sx5, fy2 + sy5)) ns2 = true;
+        if (ns2) continue;
+        pk_free.push([fx2, fy2]);
+      }
+    if (pk_free.length > 10) {
+      var pk_set = {};
+      pk_free.forEach((pc) => {
+        pk_set[pc[0] + "," + pc[1]] = 1;
+      });
+      var pk_seen = {};
+      var pk_comps = [];
+      pk_free.forEach((pc) => {
+        var ck = pc[0] + "," + pc[1];
+        if (pk_seen[ck]) return;
+        var comp = [];
+        var bq = [pc];
+        pk_seen[ck] = 1;
+        for (var bi = 0; bi < bq.length; bi++) {
+          comp.push(bq[bi]);
+          for (var by4 = -1; by4 <= 1; by4++)
+            for (var bx4 = -1; bx4 <= 1; bx4++) {
+              var nk = bq[bi][0] + bx4 + "," + (bq[bi][1] + by4);
+              if (pk_set[nk] && !pk_seen[nk]) {
+                pk_seen[nk] = 1;
+                bq.push([bq[bi][0] + bx4, bq[bi][1] + by4]);
+              }
+            }
+        }
+        pk_comps.push(comp);
+      });
+      pk_comps.sort((tmp_a, tmp_b) => tmp_b.length - tmp_a.length || (tmp_a[0][0] - tmp_b[0][0]) || (tmp_a[0][1] - tmp_b[0][1]));
+      var pk_want = 12 + Math.floor(thash(sx, sy, 91, 7) * 8);
+      var pk_got = 0;
+      for (var pci = 0; pci < pk_comps.length && pk_got < pk_want; pci++) {
+        if (pk_comps[pci].length < 2 && pk_got > 0) continue;
+        pk_comps[pci].forEach((pc) => {
+          if (pk_got >= pk_want) return;
+          POCKETS[pc[0] + "," + pc[1]] = 1;
+          pk_got++;
+        });
+      }
+    }
+  }
   var APRON = 3;
   var has_spots = spots.length > 0;
   var apron_inside = function (dx, dy) {
@@ -319,6 +374,7 @@ function town_shape_build(sx, sy, scale, margin) {
   sh.inside = function (dx, dy) {
     if (Math.abs(dx) > tmp_r + APRON + 1 || Math.abs(dy) > tmp_r + APRON + 1) return false;
     var akey = dx + "," + dy;
+    if (POCKETS[akey]) return false;
     var hit = APRON_MEMO[akey];
     if (hit != null) return hit == 1;
     var val = apron_inside(dx, dy) ? 1 : 0;
@@ -328,7 +384,7 @@ function town_shape_build(sx, sy, scale, margin) {
   var area = 0;
   for (var dy2 = -tmp_r - 1; dy2 <= tmp_r + 1; dy2++)
     for (var dx2 = -tmp_r - 1; dx2 <= tmp_r + 1; dx2++) {
-      if (inside(dx2, dy2)) area++;
+      if (inside(dx2, dy2) && !POCKETS[dx2 + "," + dy2]) area++;
     }
   sh.area = area;
   sh.spots = spots;

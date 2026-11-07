@@ -1,6 +1,7 @@
 UI.interact = function (npc_ent, greet_line) {
   var body = elv("div", "talkbody");
   var head = elv("div", "li talkhead");
+  head.title = "Tap the info row to show or hide this person's stats";
   var hrow = elv("div", "row");
   var role_icon = "comp";
   if (npc_ent.role == "merch") role_icon = "merch";
@@ -11,6 +12,27 @@ UI.interact = function (npc_ent, greet_line) {
   head.appendChild(hrow);
   head.appendChild(elv("div", "ds", talk_head_line(npc_ent)));
   body.appendChild(head);
+  var stat_box = elv("div", "instats");
+  stat_box.style.display = "none";
+  stat_box.appendChild(elv("div", "ds", desc_npc(npc_ent)));
+  ins_row(stat_box, "Faction", fac_label(npc_ent.fac) + " (" + stance_desc(stance(npc_ent.fac, "player")) + ")");
+  stat_box.appendChild(elv("div", "ds", desc_fac(npc_ent.fac)));
+  ins_row(stat_box, "Sex", npc_ent.sex || "unknown");
+  ins_row(stat_box, "Age", age_text(npc_ent));
+  ins_row(stat_box, "Class", ent_job_line(npc_ent));
+  ins_row(stat_box, "HP", Math.max(0, npc_ent.hp == null ? 1 : npc_ent.hp) + "/" + (npc_ent.hp_max || 1));
+  ins_row(stat_box, "Attack", npc_ent.atk == null ? "-" : npc_ent.atk);
+  ins_row(stat_box, "Defense", npc_ent.def == null ? "-" : npc_ent.def);
+  ins_row(stat_box, "Crit rating", ent_crit_rating(npc_ent));
+  ins_row(stat_box, "Dodge rating", ent_dodge_rating(npc_ent));
+  ins_row(stat_box, "Mood", (npc_ent.mood == null ? 50 : Math.round(npc_ent.mood)) + "/100");
+  head.appendChild(stat_box);
+  head.style.cursor = "pointer";
+  head.onclick = () => {
+    var open = stat_box.style.display != "none";
+    if (open) stat_box.style.display = "none";
+    else stat_box.style.display = "";
+  };
   var say = elv("div", "li saysay");
   bb_fill(say, greet_line);
   body.appendChild(say);

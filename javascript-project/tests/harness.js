@@ -129,6 +129,14 @@ function sys_world(seed, pd) {
   var o = clone(SOPTS);
   o.seed = seed || "sys-seed-1";
   o.permadeath = !!pd;
+  MAP.walk = null;
+  MAP.hit = 0;
+  if (MAP.timer) {
+    clearInterval(MAP.timer);
+    MAP.timer = null;
+  }
+  SET.act_react = "all";
+  SET.act_auto = false;
   start_run(o);
   T.seed = seed || "sys-seed-1";
 }

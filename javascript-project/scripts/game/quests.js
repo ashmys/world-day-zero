@@ -214,6 +214,14 @@ function quest_tick() {
   if (!STATE || !STATE.quests) return;
   quests_norm();
   if (typeof PROBE_SKIP_CAMP !== "undefined" && PROBE_SKIP_CAMP) {} else camp_stage_tick();
+  var goal_now = goal_for();
+  if (goal_now && goal_now.t == "find" && !STATE.flags["done" + STATE.act]) {
+    var relic_in_bag = hero().bag.some((it) => it && it.relic == STATE.act);
+    if (relic_in_bag) {
+      log("The relic of " + STATE.world.name + " rests in your pack — the old ruins gave up their secret.", "good");
+      goal_done();
+    }
+  }
   STATE.quests.side.forEach((tmp_q) => {
     if (tmp_q.done) return;
     var def = quest_def(tmp_q.id);
@@ -224,6 +232,7 @@ function quest_tick() {
     if (def.reward.gold) hero_ent.gold += def.reward.gold;
     if (def.reward.xp) gain_xp(def.reward.xp);
     if (def.reward.fame) fame(def.reward.fame);
+    AUD.play("quest", 0.6, 1.15);
     log(
       "Side quest complete: " +
         def.name +

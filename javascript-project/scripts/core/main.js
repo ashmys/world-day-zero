@@ -26,6 +26,7 @@ function boot() {
   REN.init();
   IN.init();
   icons_load();
+  if (typeof perf_overlay_sync == "function") perf_overlay_sync();
   elid("logbar").onclick = () => {
     if (STATE && STATE.phase == "play") open_others("history");
     else log_full_modal();

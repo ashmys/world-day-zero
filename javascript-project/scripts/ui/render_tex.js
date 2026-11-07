@@ -379,6 +379,22 @@ function tile_tex(c2, ch, wx, wy, px, py, ts, tmp_t) {
     tex_speckle(c2, px, py, ts, tex_shade(base, 0.75), 2, 1110, 0.16);
     return;
   }
+  if (ch == "X") {
+    tex_speckle(c2, px, py, ts, tex_shade(base, 1.3), 2, 1085, 0.2);
+    tex_speckle(c2, px, py, ts, tex_shade(base, 0.72), 2, 1115, 0.18);
+    c2.strokeStyle = tex_shade(base, 0.55);
+    c2.lineWidth = 1;
+    c2.beginPath();
+    c2.moveTo(px + ts * 0.24, py + ts * 0.3);
+    c2.lineTo(px + ts * 0.44, py + ts * 0.5);
+    c2.lineTo(px + ts * 0.32, py + ts * 0.74);
+    c2.stroke();
+    c2.beginPath();
+    c2.moveTo(px + ts * 0.62, py + ts * 0.24);
+    c2.lineTo(px + ts * 0.72, py + ts * 0.52);
+    c2.stroke();
+    return;
+  }
   if (ch == "d") {
     tex_speckle(c2, px, py, ts, tex_shade(base, 0.7), 2, 1140, 0.14);
     tex_speckle(c2, px, py, ts, tex_shade(base, 1.5), 1, 1170, 0.1);

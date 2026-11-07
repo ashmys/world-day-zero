@@ -27,7 +27,7 @@ function sector_terrain(sx, sy) {
 function region_bias(gx, gy) {
   var out = {};
   for (var idx = 0; idx < REGION_BIAS_CHARS.length; idx++) {
-    out[REGION_BIAS_CHARS[idx]] = 0.6 + cell_hash(gx, gy, 164 + idx);
+    out[REGION_BIAS_CHARS[idx]] = 0.75 + cell_hash(gx, gy, 164 + idx) * 0.5;
   }
   return out;
 }

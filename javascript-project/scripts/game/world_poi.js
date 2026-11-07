@@ -56,7 +56,7 @@ function chunk_pois(tmp_c) {
         var gx = tmp_p.x + roll(-4, 4),
           gy = tmp_p.y + roll(-4, 4);
         if (dist(gx, gy, tmp_p.x, tmp_p.y) < 2) continue;
-        if (!passable(gx, gy) || !is_wild(gx, gy) || mob_at(gx, gy)) continue;
+        if (!passable(gx, gy) || !is_wild(gx, gy) || mob_at(gx, gy) || npc_at(gx, gy)) continue;
         if (mob_near(gx, gy, 2)) continue;
         var gm = gen_mob(danger_for(tmp_p.act) + 1, false);
         gm.x = gx;
@@ -310,10 +310,10 @@ function carve_ruin(tmp_c, tmp_p) {
     for (var dy = -2; dy <= 2; dy++)
       for (var dx = -2; dx <= 2; dx++) {
         var edge = Math.max(Math.abs(dx), Math.abs(dy));
-        var ch = "r";
+        var ch = "X";
         if (edge == 2) {
           ch = "b";
-          if (cell_hash(tmp_p.x + dx, tmp_p.y + dy, 67) < 0.3) ch = "r";
+          if (cell_hash(tmp_p.x + dx, tmp_p.y + dy, 67) < 0.3) ch = "X";
         }
         set_chunk_tile(tmp_c, tmp_p.x + dx, tmp_p.y + dy, ch);
       }
@@ -324,7 +324,7 @@ function carve_ruin(tmp_c, tmp_p) {
     if (gap == 1) gy = tmp_p.y + 2;
     if (gap == 2) gx = tmp_p.x - 2;
     if (gap == 3) gx = tmp_p.x + 2;
-    set_chunk_tile(tmp_c, gx, gy, "r");
-    set_chunk_tile(tmp_c, gx + (gap < 2 ? roll(-1, 1) : 0), gy + (gap >= 2 ? roll(-1, 1) : 0), "r");
+    set_chunk_tile(tmp_c, gx, gy, "X");
+    set_chunk_tile(tmp_c, gx + (gap < 2 ? roll(-1, 1) : 0), gy + (gap >= 2 ? roll(-1, 1) : 0), "X");
   });
 }

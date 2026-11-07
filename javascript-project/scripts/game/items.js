@@ -1,3 +1,32 @@
+var WEAPON_KINDS = [
+  "pickaxe",
+  "shovel",
+  "gauntlet",
+  "dagger",
+  "sword",
+  "blade",
+  "spear",
+  "staff",
+  "bow",
+  "sling",
+  "hammer",
+  "axe",
+];
+function weapon_item_kind(it) {
+  if (!it) return "fist";
+  if (it.torch) return "torch";
+  var nm = String(it.name || "");
+  for (var idx = 0; idx < WEAPON_KINDS.length; idx++) {
+    if (nm.indexOf(WEAPON_KINDS[idx]) >= 0) return WEAPON_KINDS[idx];
+  }
+  if (it.kind == "weapon") return "sword";
+  return "fist";
+}
+function weapon_kind_of(hero_ent) {
+  var it = hero_ent && hero_ent.gear && hero_ent.gear.hand_r;
+  if (!it) it = hero_ent && hero_ent.gear && hero_ent.gear.hand_l;
+  return weapon_item_kind(it);
+}
 function use_item(idx) {
   if (!STATE || STATE.phase != "play") return;
   var hero_ent = hero(),
@@ -9,6 +38,17 @@ function use_item(idx) {
         " x" +
         (it.n || 0) +
         ": ammo for ranged weapons. Hold a bow or sling and press Act with a hostile in sight.",
+      "sys",
+    );
+    refresh();
+    return;
+  }
+  if (it.kind == "mat") {
+    log(
+      itx(it.name) +
+        " x" +
+        (it.n || 0) +
+        ": crafting material. Building and work sites take it straight from your bag.",
       "sys",
     );
     refresh();
@@ -163,7 +203,7 @@ function use_raw(idx, it) {
   refresh();
 }
 function equip_item(hero_ent, it, slot, silent) {
-  if (!it || it.kind == "ammo" || it.kind == "coin") return;
+  if (!it || it.kind == "ammo" || it.kind == "coin" || it.kind == "mat") return;
   if (it.kind == "use" && !it.atk) return;
   var target = slot || null;
   if (target && !gear_slot_fits(it, target)) target = null;
@@ -358,6 +398,36 @@ function unequip(slot) {
   log("Item unequipped: " + it.name + ".");
   refresh();
 }
+function gear_use_verb(it) {
+  if (!it) return null;
+  if (it.torch) return hero().torch_on ? "Douse" : "Light";
+  return null;
+}
+function use_gear(slot) {
+  var hero_ent = hero(),
+    it = hero_ent.gear[slot];
+  if (!it) return;
+  if (it.torch) {
+    if (hero_ent.torch_on) {
+      hero_ent.torch_on = 0;
+      log("You shutter the " + itx(it.name) + ". The light fades.", "sys");
+    } else {
+      hero_ent.torch_on = 1;
+      log("You light the " + itx(it.name) + ". Warm light pushes back the dark.", "good");
+    }
+    end_turn();
+    refresh();
+  }
+}
+function drop_gear(slot) {
+  var hero_ent = hero(),
+    it = hero_ent.gear[slot];
+  if (!it) return;
+  delete hero_ent.gear[slot];
+  WORLD.ground.push({ kind: "item", x: hero_ent.pos.x, y: hero_ent.pos.y, it: it });
+  log("Item dropped: " + itx(it.name) + ".");
+  refresh();
+}
 function trade_buy(npc, it) {
   var hero_ent = hero();
   if (!it) return false;
@@ -417,10 +487,80 @@ function trade_sell(npc, idx) {
     stack_kg(it);
   } else hero_ent.bag.splice(idx, 1);
   if (!npc.inv) npc.inv = [];
-  npc.inv.push(unit);
+  var merged = null;
+  npc.inv.forEach((wx) => {
+    if (!merged && trade_stackable(wx, unit)) merged = wx;
+  });
+  if (merged) {
+    merged.n = (merged.n || 1) + (unit.n || 1);
+    stack_kg(merged);
+  } else npc.inv.push(unit);
   log("Item sold: " + itx(unit.name) + ". Gain: " + numx(price) + " gold.", "good");
   refresh();
   return true;
+}
+function trade_stackable(tmp_a, tmp_b) {
+  if (!tmp_a || !tmp_b) return false;
+  if (tmp_a.name != tmp_b.name) return false;
+  if ((tmp_a.kind || "") != (tmp_b.kind || "")) return false;
+  if ((tmp_a.tier || 1) != (tmp_b.tier || 1)) return false;
+  if ((tmp_a.rar || 1) != (tmp_b.rar || 1)) return false;
+  if ((tmp_a.atk || 0) != (tmp_b.atk || 0)) return false;
+  if ((tmp_a.def || 0) != (tmp_b.def || 0)) return false;
+  if (!!tmp_a.tool != !!tmp_b.tool) return false;
+  return true;
+}
+function npc_stock_stack(npc_ent) {
+  if (!npc_ent || !npc_ent.stock || npc_ent.stock.length < 2) return;
+  var out = [];
+  npc_ent.stock.forEach((it) => {
+    if (!it) return;
+    var hit = null;
+    out.forEach((wx) => {
+      if (!hit && !wx.sold_t && !it.sold_t && trade_stackable(wx, it)) hit = wx;
+    });
+    if (hit) {
+      hit.n = (hit.n || 1) + (it.n || 1);
+      hit.n0 = (hit.n0 || 1) + (it.n0 || it.n || 1);
+      stack_kg(hit);
+    } else out.push(it);
+  });
+  npc_ent.stock = out;
+}
+function npc_inv_stack(npc_ent) {
+  if (!npc_ent || !npc_ent.inv || npc_ent.inv.length < 2) return;
+  var out = [];
+  npc_ent.inv.forEach((it) => {
+    if (!it) return;
+    var hit = null;
+    out.forEach((wx) => {
+      if (!hit && trade_stackable(wx, it)) hit = wx;
+    });
+    if (hit) {
+      hit.n = (hit.n || 1) + (it.n || 1);
+      stack_kg(hit);
+    } else out.push(it);
+  });
+  npc_ent.inv = out;
+}
+function trade_buy_many(npc, it, count) {
+  var bought = 0;
+  var want = clamp(Math.round(count || 0), 0, 999);
+  for (var idx = 0; idx < want; idx++) {
+    var live_it = null;
+    if (npc.stock)
+      npc.stock.forEach((wx) => {
+        if (!live_it && wx.id == it.id && !(wx.sold_t && STATE.turn < wx.sold_t)) live_it = wx;
+      });
+    if (!live_it && npc.inv)
+      npc.inv.forEach((wx) => {
+        if (!live_it && wx.id == it.id) live_it = wx;
+      });
+    if (!live_it) break;
+    if (!trade_buy(npc, live_it)) break;
+    bought++;
+  }
+  return bought;
 }
 function buy_item(npc, idx) {
   var it = npc.stock && npc.stock[idx];

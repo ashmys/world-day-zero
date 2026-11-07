@@ -4,6 +4,9 @@ Rules for agents live in `AGENTS.md` (short, stable, no changelog). Everything e
 
 ## Files
 
+- `../AGENT_NOTES.md` (repo root) — the agent scratchpad: one line per finding, seeded with the
+  entity-visibility gating map and the current verification status. Read it before any code
+  exploration and append findings there instead of re-reading files.
 - `architecture.md` — the file-by-file engine map: load order, what each module owns, the settings
   model and where every cross-cutting concern (fog, rough layer, streaming, saves) is implemented.
 - `gotchas.md` — the "learned the hard way" list: render caches, LRU rules, world layers, touch input,

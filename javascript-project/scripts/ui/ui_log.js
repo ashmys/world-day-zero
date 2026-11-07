@@ -14,6 +14,8 @@ function log_fill(box) {
   box.innerHTML = "";
   log_lines_for_view().forEach((tmp_l) => box.appendChild(log_line_el(tmp_l)));
   box.scrollTop = box.scrollHeight;
+  var sc = box.closest ? box.closest(".mb") : null;
+  if (sc) sc.scrollTop = sc.scrollHeight;
 }
 function log_filter_bar(on_pick) {
   var bar = elv("div", "logbar2");

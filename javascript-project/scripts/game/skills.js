@@ -70,7 +70,7 @@ function skill_shortcut_id(id) {
   return "sk_" + id;
 }
 function skill_bar_num(id) {
-  var ids = (SET.shortcuts || []).filter((sid) => shortcut_def(sid));
+  var ids = shortcut_bar_list();
   var idx = ids.indexOf(skill_shortcut_id(id));
   if (idx < 0 || idx > 8) return 0;
   return idx + 1;
@@ -543,7 +543,7 @@ function cast_tree_art(id, tiles, target) {
   var tmp_a = TREE_ARTS[id];
   if (id == "edge1") {
     fx_attack(hero_ent.pos.x, hero_ent.pos.y, target.x, target.y, "melee");
-    var crit = chance((derived.crit + 35) / 100);
+    var crit = chance((crit_chance_of(derived.crit, ent_dodge_rating(target)) + 35) / 100);
     var mul = 1;
     if (crit) mul = 2;
     art_hit(target, Math.max(1, Math.round(derived.atk * 1.4 * mul - target.def * 0.3)), "Art Keen Strike" + (crit ? " (critical)" : "") + ":");
@@ -769,6 +769,7 @@ function cast_skill(id, tiles) {
   var sk = skill_def(id);
   var sp = skill_shape(id);
   var target = null;
+  AUD.play("cast", 0.5, 1);
   if (tiles && tiles.length) target = ent_any_at(tiles[0][0], tiles[0][1]);
   if (target && ent_civilian(target) && sp.reach <= 1) {
     log("You hold the " + sk.name + " — " + entx(target.name) + " is not hostile.", "sys");
@@ -855,7 +856,7 @@ function cast_skill(id, tiles) {
   }
   if (id == "aim") {
     fx_attack(hero_ent.pos.x, hero_ent.pos.y, target.x, target.y, "shot", "#ffd76b");
-    var crit = chance((derived.crit + 30) / 100);
+    var crit = chance((crit_chance_of(derived.crit, ent_dodge_rating(target)) + 30) / 100);
     var mul = 1;
     if (crit) mul = 2;
     dmg = Math.max(1, Math.round(derived.atk * 1.3 * mul - target.def * 0.2));
@@ -1075,4 +1076,77 @@ function cast_skill(id, tiles) {
   end_turn();
   if (typeof UI !== "undefined" && UI.panel_open) close_modal();
   refresh();
+}
+var AUTO_HEAL_IDS = ["mend", "healart", "salve", "sanctify", "calm", "camp1"];
+var AUTO_GUARD_IDS = ["wall1", "guard", "drill", "decree", "ward", "wall2", "wardtale"];
+var AUTO_ATTACK_R1 = ["hammerblow", "edge2", "edge1", "pounce", "rampage", "strike", "sickle", "plunder", "trample", "shieldbash", "soulpalm", "smite", "insight", "drain", "venom"];
+var AUTO_ATTACK_ADJ = ["sweep", "whirl", "howl"];
+var AUTO_ATTACK_FAR = ["fireball", "iceball", "bolt", "flamewave", "firebreath", "coinshot"];
+function skill_auto_known(hero_ent, id) {
+  if (hero_ent.skill_ids.indexOf(id) >= 0) return true;
+  if (typeof TREE_ARTS != "undefined" && TREE_ARTS[id]) return tree_rank(hero_ent, id) > 0;
+  return false;
+}
+function skill_auto_ready(hero_ent, id) {
+  var sk = skill_def(id);
+  if (!sk) return false;
+  if (!skill_auto_known(hero_ent, id)) return false;
+  if (!tree_art_ok(hero_ent, id)) return false;
+  if (hero_ent.mp < (sk.mp || 0)) return false;
+  return true;
+}
+function skill_auto_cast(id, tiles) {
+  log("Auto-skill: " + (skill_def(id) ? skill_def(id).name : id) + ".", "sys");
+  cast_skill(id, tiles);
+  return true;
+}
+function skill_auto_tick() {
+  if (!SET.act_auto || !STATE || STATE.phase != "play" || STATE.dying) return false;
+  if (STATE.sleep) return false;
+  if (typeof UI != "undefined" && UI.panel_open) return false;
+  if (typeof TGT != "undefined" && TGT) return false;
+  if (typeof SHOOT_TGT != "undefined" && SHOOT_TGT) return false;
+  if (typeof THROW != "undefined" && THROW) return false;
+  if (typeof BLD != "undefined" && BLD) return false;
+  var hero_ent = hero();
+  var derived = calc_derived(hero_ent);
+  var foes = adj_hostile_ents().filter((auto_foe) => ent_hostile(auto_foe));
+  if (hero_ent.hp < derived.hp_max * 0.45) {
+    for (var hi = 0; hi < AUTO_HEAL_IDS.length; hi++) {
+      if (!skill_auto_ready(hero_ent, AUTO_HEAL_IDS[hi])) continue;
+      return skill_auto_cast(AUTO_HEAL_IDS[hi], null);
+    }
+  }
+  if (foes.length) {
+    var foe = foes[0];
+    for (var ai = 0; ai < AUTO_ATTACK_R1.length; ai++) {
+      var aid = AUTO_ATTACK_R1[ai];
+      if (!skill_auto_ready(hero_ent, aid)) continue;
+      if (skill_shape(aid).reach <= 1 && !melee_line(hero_ent.pos.x, hero_ent.pos.y, foe.x, foe.y)) continue;
+      return skill_auto_cast(aid, [[foe.x, foe.y]]);
+    }
+    for (var aj = 0; aj < AUTO_ATTACK_ADJ.length; aj++) {
+      if (!skill_auto_ready(hero_ent, AUTO_ATTACK_ADJ[aj])) continue;
+      return skill_auto_cast(AUTO_ATTACK_ADJ[aj], null);
+    }
+    for (var fi = 0; fi < AUTO_ATTACK_FAR.length; fi++) {
+      var fid = AUTO_ATTACK_FAR[fi];
+      if (!skill_auto_ready(hero_ent, fid)) continue;
+      var sp = skill_shape(fid);
+      if (dist(foe.x, foe.y, hero_ent.pos.x, hero_ent.pos.y) > sp.reach) continue;
+      var tiles_f = tgt_tiles(fid, foe.x, foe.y);
+      if (!tiles_f) continue;
+      return skill_auto_cast(fid, tiles_f);
+    }
+  }
+  if (foes.length && !hero_ent.buff.def) {
+    for (var gi = 0; gi < AUTO_GUARD_IDS.length; gi++) {
+      var gid = AUTO_GUARD_IDS[gi];
+      if (!skill_auto_ready(hero_ent, gid)) continue;
+      var spg = TREE_ARTS[gid] || skill_def(gid);
+      if (spg && spg.mp && hero_ent.mp < spg.mp * 3) continue;
+      return skill_auto_cast(gid, null);
+    }
+  }
+  return false;
 }

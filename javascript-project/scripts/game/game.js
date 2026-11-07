@@ -75,7 +75,7 @@ function ambient_light() {
   return night_floor();
 }
 var SEE_LIGHT = 0.3;
-var TORCH_R = 8;
+var TORCH_R = 12;
 var LIGHT_SOURCES = null;
 var LIGHT_SOURCE_TURN = -1;
 var LIGHT_SOURCE_Z = -1;
@@ -85,11 +85,12 @@ function light_sources() {
   LIGHT_SOURCES = [];
   if (WORLD.z < 1) {
     WORLD.towns.forEach((tmp_t) => {
-      LIGHT_SOURCES.push({ x: tmp_t.x, y: tmp_t.y, r: 11, l: 0.95 });
+      LIGHT_SOURCES.push({ x: tmp_t.x, y: tmp_t.y, r: 16, l: 0.95 });
     });
     WORLD.pois.forEach((tmp_p) => {
-      if (tmp_p.k == "camp") LIGHT_SOURCES.push({ x: tmp_p.x, y: tmp_p.y, r: 4, l: 0.85 });
-      else if (tmp_p.k == "rift") LIGHT_SOURCES.push({ x: tmp_p.x, y: tmp_p.y, r: 5, l: 0.7 });
+      if (tmp_p.k == "camp") LIGHT_SOURCES.push({ x: tmp_p.x, y: tmp_p.y, r: 6, l: 0.85 });
+      else if (tmp_p.k == "rift")
+        LIGHT_SOURCES.push({ x: tmp_p.x, y: tmp_p.y, r: 9, l: 0.7, rift: 1 });
     });
   }
   campfire_lights();
@@ -115,9 +116,24 @@ function torch_obj_lights() {
         if (typeof obj_at != "function") return;
         var tmp_o = obj_at(wx, wy);
         if (!tmp_o || tmp_o.k != "torch") continue;
-        LIGHT_SOURCES.push({ x: wx, y: wy, r: 6, l: 0.88, torch: 1 });
+        LIGHT_SOURCES.push({ x: wx, y: wy, r: 9, l: 0.88, torch: 1 });
       }
     }
+  if (STATE.extra_objs) {
+    for (var ok in STATE.extra_objs) {
+      var kind_v = STATE.extra_objs[ok];
+      if (kind_v != "torch" && kind_v != "lantern") continue;
+      var zpos = ok.indexOf(":");
+      var key_z = zpos >= 0 ? +ok.slice(0, zpos) : 0;
+      if (key_z != (WORLD.z || 0)) continue;
+      var xy = zpos >= 0 ? ok.slice(zpos + 1) : ok;
+      var op = xy.split(",");
+      var ox = +op[0],
+        oy = +op[1];
+      if (Math.abs(ox - hero_ent.pos.x) > 48 || Math.abs(oy - hero_ent.pos.y) > 48) continue;
+      LIGHT_SOURCES.push({ x: ox, y: oy, r: 9, l: 0.85, torch: 1 });
+    }
+  }
 }
 function campfire_lights() {
   if (typeof CS == "undefined" || !WORLD.chunks) return;
@@ -133,7 +149,7 @@ function campfire_lights() {
         LIGHT_SOURCES.push({
           x: cx * CS + (idx % CS),
           y: cy * CS + Math.floor(idx / CS),
-          r: 7,
+          r: 11,
           l: 0.9,
         });
       }
@@ -153,6 +169,10 @@ function hero_torch_lit() {
   if (!found) STATE.hero.torch_on = 0;
   return found;
 }
+function light_falloff(l_val, rad, dd) {
+  if (dd >= rad) return 0;
+  return l_val * (1 - dd / rad);
+}
 function light_at(wx, wy) {
   var tmp_v = ambient_light();
   if (tmp_v >= 1) return 1;
@@ -162,7 +182,7 @@ function light_at(wx, wy) {
     if (Math.abs(wx - tmp_s.x) > tmp_s.r || Math.abs(wy - tmp_s.y) > tmp_s.r) continue;
     var dist_val = dist(wx, wy, tmp_s.x, tmp_s.y);
     if (dist_val > tmp_s.r) continue;
-    var tmp_l = tmp_s.l * (1 - (0.55 * dist_val) / tmp_s.r);
+    var tmp_l = light_falloff(tmp_s.l, tmp_s.r, dist_val);
     if (tmp_l > tmp_v) tmp_v = tmp_l;
   }
   if (typeof hero_torch_lit == "function" && hero_torch_lit()) {
@@ -170,7 +190,7 @@ function light_at(wx, wy) {
     if (Math.abs(wx - hero_ent.pos.x) <= TORCH_R && Math.abs(wy - hero_ent.pos.y) <= TORCH_R) {
       var td = dist(wx, wy, hero_ent.pos.x, hero_ent.pos.y);
       if (td <= TORCH_R) {
-        var tl = 1 - (0.6 * td) / TORCH_R;
+        var tl = light_falloff(1, TORCH_R, td);
         if (tl > tmp_v) tmp_v = tl;
       }
     }
@@ -179,6 +199,108 @@ function light_at(wx, wy) {
 }
 function lit_here(wx, wy) {
   return light_at(wx, wy) >= SEE_LIGHT;
+}
+var LIGHT_GRID = null;
+var LIGHT_TINT = null;
+var LIGHT_IX = null;
+var LIGHT_IY = null;
+var LIGHT_LV = null;
+var LIGHT_TX = null;
+var LIGHT_TY = null;
+var LIGHT_TW = null;
+var LIGHT_TR = null;
+var LIGHT_N = 0;
+var LIGHT_TN = 0;
+var LIGHT_GRID_KEY = "";
+function light_grid_reset() {
+  LIGHT_GRID = null;
+  LIGHT_TINT = null;
+  LIGHT_IX = null;
+  LIGHT_IY = null;
+  LIGHT_LV = null;
+  LIGHT_TX = null;
+  LIGHT_TY = null;
+  LIGHT_TW = null;
+  LIGHT_TR = null;
+  LIGHT_N = 0;
+  LIGHT_TN = 0;
+  LIGHT_GRID_KEY = "";
+}
+function light_grid_pack(grid, tint) {
+  LIGHT_N = grid.size;
+  LIGHT_IX = new Int32Array(LIGHT_N);
+  LIGHT_IY = new Int32Array(LIGHT_N);
+  LIGHT_LV = new Float32Array(LIGHT_N);
+  var at = 0;
+  grid.forEach((lv, lkey) => {
+    var cut = lkey.indexOf(",");
+    LIGHT_IX[at] = +lkey.slice(0, cut);
+    LIGHT_IY[at] = +lkey.slice(cut + 1);
+    LIGHT_LV[at] = lv;
+    at++;
+  });
+  LIGHT_TN = tint.size;
+  LIGHT_TX = new Int32Array(LIGHT_TN);
+  LIGHT_TY = new Int32Array(LIGHT_TN);
+  LIGHT_TW = new Float32Array(LIGHT_TN);
+  LIGHT_TR = new Float32Array(LIGHT_TN);
+  var tat = 0;
+  tint.forEach((tv, tkey) => {
+    var tcut = tkey.indexOf(",");
+    LIGHT_TX[tat] = +tkey.slice(0, tcut);
+    LIGHT_TY[tat] = +tkey.slice(tcut + 1);
+    LIGHT_TW[tat] = tv ? tv.warm : 0;
+    LIGHT_TR[tat] = tv ? tv.rift : 0;
+    tat++;
+  });
+}
+function light_grid_build() {
+  var grid = new Map();
+  var tint = new Map();
+  var hero_ent = hero();
+  var srcs = light_sources().slice();
+  var moon_l = typeof moon_light == "function" ? moon_light() : full_moon() ? 1 : 0.05;
+  if (moon_l > 0.12) srcs.push({ x: hero_ent.pos.x, y: hero_ent.pos.y, r: 5 + 7 * moon_l, l: 0.12 + 0.2 * moon_l });
+  if (typeof hero_torch_lit == "function" && hero_torch_lit())
+    srcs.push({ x: hero_ent.pos.x, y: hero_ent.pos.y, r: TORCH_R, l: 1, warm: 1 });
+  srcs.push({ x: hero_ent.pos.x, y: hero_ent.pos.y, r: 4, l: 0.7 });
+  srcs.forEach((s) => {
+    var rad = Math.ceil(s.r);
+    for (var dy = -rad; dy <= rad; dy++)
+      for (var dx = -rad; dx <= rad; dx++) {
+        var dd = Math.sqrt(dx * dx + dy * dy);
+        if (dd > s.r) continue;
+        if (dd > 1.6 && !los_clear(s.x, s.y, s.x + dx, s.y + dy)) continue;
+        var lv = light_falloff(s.l, s.r, dd);
+        if (lv <= 0.03) continue;
+        var key = s.x + dx + "," + (s.y + dy);
+        var old = grid.get(key);
+        if (old == null || old < lv) grid.set(key, lv);
+        if (s.warm || s.torch || s.rift) {
+          var told = tint.get(key);
+          var tv = { warm: 0, rift: 0 };
+          if (told) tv = told;
+          if ((s.warm || s.torch) && tv.warm < lv) tv.warm = lv;
+          if (s.rift && tv.rift < lv) tv.rift = lv;
+          tint.set(key, tv);
+        }
+      }
+  });
+  LIGHT_TINT = tint;
+  light_grid_pack(grid, tint);
+  return grid;
+}
+function light_grid_at(wx, wy) {
+  var key = STATE.turn + ":" + (WORLD.z || 0);
+  if (!LIGHT_GRID || LIGHT_GRID_KEY != key) {
+    LIGHT_GRID = light_grid_build();
+    LIGHT_GRID_KEY = key;
+  }
+  return LIGHT_GRID.get(wx + "," + wy) || 0;
+}
+function light_tint_at(wx, wy) {
+  light_grid_at(wx, wy);
+  return LIGHT_TINT ? LIGHT_TINT.get(wx + "," + wy) || null : null;
 }
 function night_dark() {
   if (WORLD && WORLD.z >= 1) return 0.62;
@@ -353,6 +475,7 @@ function new_state(obj) {
     floors: 0,
     npcs: { comps: [], love: null, rival: null },
     quests: { side: [], done: [] },
+    searched: {},
     spot: {},
     rel_known: {},
     act_bosses: [],
@@ -537,7 +660,7 @@ function danger_now() {
 function danger_for(tmp_a) {
   return clamp(Math.round(1 + tmp_a * 1.2 + STATE.dials.danger * 2), 2, 13);
 }
-var INTERACT_CHARS = "pPEWDtovwrcdAYZ";
+var INTERACT_CHARS = "pPEWDovwrcdAYZX";
 function tile_interactable(wx, wy) {
   var ch = tile_at(wx, wy);
   if (ch && INTERACT_CHARS.indexOf(ch) >= 0) return true;
@@ -549,6 +672,13 @@ function player_act(kind, dx, dy) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return;
   if (TRV) {
     travel_cancel("Travel cancelled.");
+    return;
+  }
+  if (STATE.counter_debt) {
+    STATE.counter_debt = 0;
+    log("You are still recovering from the counterattack — the turn slips by.", "sys");
+    end_turn();
+    refresh();
     return;
   }
   var hero_ent = hero(),
@@ -615,6 +745,8 @@ function player_act(kind, dx, dy) {
       log("Swimming takes twice the effort — another turn passes.", "sys");
       end_turn();
     }
+    if (STATE.phase == "play" && !STATE.dying && typeof skill_auto_tick == "function")
+      skill_auto_tick();
     if (typeof REN !== "undefined") {
       REN.free = false;
       REN.follow();
@@ -622,9 +754,18 @@ function player_act(kind, dx, dy) {
   }
   refresh();
 }
+function carry_locked() {
+  if (!STATE || !STATE.hero) return false;
+  var caps = carry_caps(STATE.hero);
+  return bag_weight(STATE.hero) >= caps.w_over - 1e-6;
+}
 function move_player(dx, dy) {
   var hero_ent = hero();
   if (STATE.sleep && typeof sleep_move_break == "function") sleep_move_break();
+  if (carry_locked()) {
+    log("You are too weighed down to move — drop something from your pack first.", "warn");
+    return false;
+  }
   var nx = hero_ent.pos.x + dx,
     ny = hero_ent.pos.y + dy;
   var from_x = hero_ent.pos.x,
@@ -637,6 +778,15 @@ function move_player(dx, dy) {
         return false;
       }
       swing(mob_ent);
+      return true;
+    }
+    var bact = SET.act_beast || "attack";
+    if (bact == "attack" && melee_line(hero_ent.pos.x, hero_ent.pos.y, nx, ny)) {
+      swing(mob_ent);
+      return true;
+    }
+    if (bact == "swap") {
+      swap_ent_tiles(mob_ent);
       return true;
     }
     shoo_mob(mob_ent);
@@ -663,7 +813,13 @@ function move_player(dx, dy) {
   if (typeof door_close_behind == "function") door_close_behind(from_x, from_y);
   STATE.steps++;
   ACH.counters.steps = STATE.steps;
-  AUD.play("step", 0.45, 0.9 + cell_hash(nx, ny, 601) * 0.3);
+  var step_rate = 0.9 + cell_hash(nx, ny, 601) * 0.3;
+  var step_ch = tile_at(nx, ny);
+  if (step_ch == "s" || step_ch == "a") step_rate *= 1.18;
+  if (step_ch == "R" || step_ch == "t" || step_ch == "F") step_rate *= 1.32;
+  if (step_ch == "f" || step_ch == "m") step_rate *= 0.86;
+  AUD.play("step", 0.55, step_rate);
+  if (is_swim(nx, ny) && !is_swim(from_x, from_y)) AUD.play("splash", 0.6, 1);
   tile_fx(nx, ny);
   swim_tick();
   if (STATE.phase != "play") return true;
@@ -699,6 +855,10 @@ function swap_pick_adjacent() {
 function swap_ent_tiles(ent) {
   var hero_ent = hero();
   if (stance(ent.fac, "player") < 0) return false;
+  if (carry_locked()) {
+    log("You are too weighed down to move — drop something from your pack first.", "warn");
+    return false;
+  }
   if (STATE.sleep && typeof sleep_move_break == "function") sleep_move_break();
   var ox = hero_ent.pos.x,
     oy = hero_ent.pos.y,
@@ -736,6 +896,29 @@ function turn_ms_swim() {
   if (STATE && STATE.hero && is_swim(STATE.hero.pos.x, STATE.hero.pos.y)) ms *= 2;
   return ms;
 }
+function calm_mob_act(mob_ent) {
+  var act = SET.act_beast || "attack";
+  var hero_ent = hero();
+  if (act == "attack") {
+    if (melee_line(hero_ent.pos.x, hero_ent.pos.y, mob_ent.x, mob_ent.y)) {
+      swing(mob_ent);
+      end_turn();
+      refresh();
+      return;
+    }
+    log("No clear line to strike " + mob_ent.name + ".");
+    refresh();
+    return;
+  }
+  if (act == "swap") {
+    stop_walk();
+    player_act("swap", mob_ent.x - hero_ent.pos.x, mob_ent.y - hero_ent.pos.y);
+    return;
+  }
+  beast_say(mob_ent);
+  end_turn();
+  refresh();
+}
 function act_context() {
   if (!STATE || STATE.phase != "play" || STATE.dying) return;
   stop_walk();
@@ -753,9 +936,7 @@ function act_context() {
       refresh();
       return;
     }
-    beast_say(tmp_m);
-    end_turn();
-    refresh();
+    calm_mob_act(tmp_m);
     return;
   }
   var tmp_n = adj_npc();
@@ -821,11 +1002,32 @@ function act_attack() {
   end_turn();
   refresh();
 }
+function ranged_weapon_of(hero_ent) {
+  var tmp_w = hero_ent.gear.hand_r;
+  if (tmp_w && tmp_w.range) return tmp_w;
+  tmp_w = hero_ent.gear.hand_l;
+  if (tmp_w && tmp_w.range) return tmp_w;
+  return null;
+}
+function melee_weapon_of(hero_ent) {
+  var it = hero_ent.gear.hand_r;
+  if (it && it.kind == "weapon" && !it.range) return it;
+  it = hero_ent.gear.hand_l;
+  if (it && it.kind == "weapon" && !it.range) return it;
+  return null;
+}
+function hostile_ent_at(wx, wy) {
+  var mob_ent = mob_at(wx, wy);
+  if (mob_ent && ent_hostile(mob_ent)) return mob_ent;
+  var npc_ent = npc_at(wx, wy);
+  if (npc_ent && ent_hostile(npc_ent)) return npc_ent;
+  return null;
+}
 function player_shoot() {
   if (!STATE || STATE.phase != "play") return false;
   var hero_ent = hero();
-  var tmp_w = hero_ent.gear.hand_r;
-  if (!tmp_w || !tmp_w.range) return false;
+  var tmp_w = ranged_weapon_of(hero_ent);
+  if (!tmp_w) return false;
   var ai = hero_ent.bag.findIndex((wx) => wx.kind == "ammo" && wx.name == tmp_w.ammo && (wx.n || 0) > 0);
   if (ai < 0) {
     log("Shoot failed: no " + (tmp_w.ammo || "ammo") + " left. Buy more or close in to melee.", "warn");
@@ -902,8 +1104,8 @@ function player_shoot() {
 }
 function shoot_begin() {
   var hero_ent = hero();
-  var tmp_w = hero_ent.gear.hand_r;
-  if (!tmp_w || !tmp_w.range) return false;
+  var tmp_w = ranged_weapon_of(hero_ent);
+  if (!tmp_w) return false;
   var has_ammo = hero_ent.bag.some((wx) => wx.kind == "ammo" && wx.name == tmp_w.ammo && (wx.n || 0) > 0);
   if (!has_ammo) return false;
   stop_walk();
@@ -922,9 +1124,9 @@ function shoot_cancel() {
 }
 function shoot_valid_tiles() {
   var hero_ent = hero();
-  var tmp_w = hero_ent.gear.hand_r;
+  var tmp_w = ranged_weapon_of(hero_ent);
   var out = [];
-  if (!tmp_w || !tmp_w.range) return out;
+  if (!tmp_w) return out;
   var tmp_r = tmp_w.range;
   for (var dy = -tmp_r; dy <= tmp_r; dy++)
     for (var dx = -tmp_r; dx <= tmp_r; dx++) {
@@ -935,8 +1137,8 @@ function shoot_valid_tiles() {
 }
 function shoot_tile(wx, wy) {
   var hero_ent = hero();
-  var tmp_w = hero_ent.gear.hand_r;
-  if (!tmp_w || !tmp_w.range) {
+  var tmp_w = ranged_weapon_of(hero_ent);
+  if (!tmp_w) {
     SHOOT_TGT = null;
     tgt_chip_hide();
     return false;
@@ -989,6 +1191,21 @@ function shoot_tile(wx, wy) {
   end_turn();
   return true;
 }
+function ranged_walk_shoot(wx, wy) {
+  if (!STATE || STATE.phase != "play" || STATE.dying) return false;
+  var hero_ent = hero();
+  var tmp_w = ranged_weapon_of(hero_ent);
+  if (!tmp_w) return false;
+  var tgt = hostile_ent_at(wx, wy);
+  if (!tgt) return false;
+  var has_ammo = hero_ent.bag.some((it) => it.kind == "ammo" && it.name == tmp_w.ammo && (it.n || 0) > 0);
+  if (!has_ammo) return false;
+  if (dist(hero_ent.pos.x, hero_ent.pos.y, tgt.x, tgt.y) > SHOOT_CHASE_MAX) return false;
+  if (typeof start_shoot_approach != "function") return false;
+  start_shoot_approach(tgt);
+  refresh();
+  return true;
+}
 function ammo_name_left(hero_ent, tmp_w) {
   var left = 0;
   hero_ent.bag.forEach((wx) => {
@@ -998,8 +1215,8 @@ function ammo_name_left(hero_ent, tmp_w) {
 }
 function ranged_target_at(wx, wy) {
   var hero_ent = hero();
-  var tmp_w = hero_ent.gear.hand_r;
-  if (!tmp_w || !tmp_w.range) return null;
+  var tmp_w = ranged_weapon_of(hero_ent);
+  if (!tmp_w) return null;
   var dist_val = dist(wx, wy, hero_ent.pos.x, hero_ent.pos.y);
   if (dist_val < 1 || dist_val > tmp_w.range) return null;
   if (!los_clear(hero_ent.pos.x, hero_ent.pos.y, wx, wy) && !ranged_spot_block(wx, wy)) return null;
@@ -1012,14 +1229,14 @@ function ranged_target_at(wx, wy) {
 function ranged_click_shot(wx, wy) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return false;
   var hero_ent = hero();
-  var tmp_w = hero_ent.gear.hand_r;
-  if (!tmp_w || !tmp_w.range) return false;
+  var tmp_w = ranged_weapon_of(hero_ent);
+  if (!tmp_w) return false;
   var tgt = ranged_target_at(wx, wy);
-  if (!tgt) return false;
+  if (!tgt) return ranged_walk_shoot(wx, wy);
   var ai = hero_ent.bag.findIndex((wx2) => wx2.kind == "ammo" && wx2.name == tmp_w.ammo && (wx2.n || 0) > 0);
   if (ai < 0) {
     log("Shoot failed: no " + (tmp_w.ammo || "ammo") + " left. Buy more or close in to melee.", "warn");
-    return true;
+    return false;
   }
   var ammo = hero_ent.bag[ai];
   ammo.n = (ammo.n || 1) - 1;

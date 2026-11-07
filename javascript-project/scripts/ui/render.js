@@ -26,8 +26,16 @@ var REN = {
   light: null,
   light_ctx: null,
   light_scale: 0.5,
-  light_anim: false,
+  light_on: false,
   light_t0: 0,
+  light_cam: null,
+  light_scr: null,
+  light_sctx: null,
+  light_img: null,
+  light_warm_img: null,
+  light_rift_img: null,
+  light_cap_w: 0,
+  light_cap_h: 0,
 };
 function tex_smooth(want) {
   if (!want) return false;
@@ -129,7 +137,7 @@ REN.view_stop = function () {
     REN.view_anim = null;
   }
 };
-REN.view_tween = function (target, px, py) {
+REN.view_tween = function (target, px, py, dur, snap_end) {
   if (px == null) px = REN.vw / 2;
   if (py == null) py = REN.vh / 2;
   var lim = REN.zoom_range();
@@ -138,10 +146,11 @@ REN.view_tween = function (target, px, py) {
   var anchor = REN.to_worldf(px, py);
   var z0 = REN.zoom;
   var t0 = performance.now();
-  var dur = 560;
+  var use_dur = 560;
+  if (dur) use_dur = Math.max(60, dur);
   if (target == z0) return;
   var step = function (tmp_t) {
-    var clamped = clamp((tmp_t - t0) / dur, 0, 1);
+    var clamped = clamp((tmp_t - t0) / use_dur, 0, 1);
     var tmp_e;
     if (clamped < 0.5) tmp_e = 4 * clamped * clamped * clamped;
     else tmp_e = 1 - Math.pow(-2 * clamped + 2, 3) / 2;
@@ -152,7 +161,7 @@ REN.view_tween = function (target, px, py) {
     if (clamped < 1) REN.view_anim = requestAnimationFrame(step);
     else {
       REN.view_anim = null;
-      REN.zoom_snap();
+      if (snap_end != false) REN.zoom_snap();
     }
   };
   REN.view_anim = requestAnimationFrame(step);
@@ -184,10 +193,17 @@ REN.zoom_snap = function (stops) {
   }
   if (REN.zoom <= REN.blend_lo) REN.sec_zoom = clamp(REN.zoom, REN.zmin, REN.blend_lo);
 };
+REN.zoom_idle_clear = function () {
+  if (REN.zoom_idle) {
+    clearTimeout(REN.zoom_idle);
+    REN.zoom_idle = null;
+  }
+};
 REN.zoom_at = function (tmp_f, px, py) {
   if (px == null) px = REN.vw / 2;
   if (py == null) py = REN.vh / 2;
-  if (REN.view_anim) return;
+  if (REN.view_anim) REN.view_stop();
+  REN.glide_target = null;
   var before = REN.to_worldf(px, py);
   var lim = REN.zoom_range();
   REN.zoom = clamp(REN.zoom * tmp_f, lim[0], lim[1]);
@@ -195,8 +211,23 @@ REN.zoom_at = function (tmp_f, px, py) {
   REN.cam.x += before.x - after.x;
   REN.cam.y += before.y - after.y;
   REN.request();
-  if (REN.zoom_idle) clearTimeout(REN.zoom_idle);
-  REN.zoom_idle = setTimeout(() => REN.zoom_snap(), 160);
+  REN.zoom_idle_clear();
+  REN.zoom_idle = setTimeout(() => REN.zoom_snap(), 200);
+};
+REN.zoom_glide = function (tmp_f, px, py) {
+  if (px == null) px = REN.vw / 2;
+  if (py == null) py = REN.vh / 2;
+  REN.zoom_idle_clear();
+  var lim = REN.zoom_range();
+  var from = REN.zoom;
+  if (REN.view_anim && REN.glide_target != null) from = REN.glide_target;
+  var target = clamp(from * tmp_f, lim[0], lim[1]);
+  REN.glide_target = target;
+  REN.view_tween(target, px, py, 140, false);
+  REN.zoom_idle = setTimeout(() => {
+    REN.glide_target = null;
+    REN.zoom_snap();
+  }, 260);
 };
 REN.zoom_tween = function (tmp_f, px, py) {
   if (px == null) {
@@ -359,7 +390,7 @@ function ent_sprite(name, col, ring) {
   if (tint) c2.drawImage(tint, 3, 3);
   ENT_SPRITE[key] = { cv: cv, used: REN.frame };
   ENT_SPRITE_ORDER.push(key);
-  while (ENT_SPRITE_ORDER.length > 500) {
+  while (ENT_SPRITE_ORDER.length > 240) {
     var old_k = ENT_SPRITE_ORDER.shift();
     delete ENT_SPRITE[old_k];
   }
@@ -426,7 +457,10 @@ function bake_pump_tick() {
     BAKE_PUMPING = false;
     return;
   }
-  if (typeof REN != "undefined" && REN.request) REN.request();
+  if (frame_gate(6)) {
+    if (typeof REN != "undefined" && REN.request) REN.request();
+    REN.bake_process(2);
+  }
   frame_sched(bake_pump_tick);
 }
 REN.bake_queue = [];
@@ -529,8 +563,8 @@ function ren_pooled_canvas(tmp_w, hero_ent) {
 function ren_recycle_canvas(cv) {
   if (!cv) return;
   var bytes = cv.width * cv.height * 4;
-  if (REN_CV_POOL_BYTES + bytes > 140 * 1024 * 1024) return;
-  if (REN_CV_POOL.length >= 120) return;
+  if (REN_CV_POOL_BYTES + bytes > 48 * 1024 * 1024) return;
+  if (REN_CV_POOL.length >= 48) return;
   REN_CV_POOL.push(cv);
   REN_CV_POOL_BYTES += bytes;
 }
@@ -583,7 +617,12 @@ function ren_bake_rough_underlay(c2, cx, cy, ts) {
   var sx = sec_of(cx * CS),
     sy = sec_of(cy * CS);
   var rcv = LOD_CANVAS[lod_key(sx, sy, 2)];
-  if (!rcv) return false;
+  if (!rcv) rcv = lod_build(sx, sy, 2);
+  if (!rcv) {
+    c2.fillStyle = "#0d1016";
+    c2.fillRect(0, 0, CS * ts, CS * ts);
+    return true;
+  }
   var step_px = TSEC / rcv.width;
   var fx = (cx * CS - sx * TSEC) / step_px,
     fy = (cy * CS - sy * TSEC) / step_px;
@@ -619,6 +658,13 @@ REN.draw = function () {
   )
     REN.resize();
   REN.follow();
+  if (typeof fov == "function" && typeof view_range == "function" && STATE && STATE.hero) {
+    var vr_now = view_range();
+    if (vr_now != REN.last_vr) {
+      REN.last_vr = vr_now;
+      fov();
+    }
+  }
   if (!REN.frame) REN.frame = 0;
   REN.frame++;
   SEC_SYNC.n = 1;
@@ -756,18 +802,6 @@ REN.draw_tiles = function () {
   } else {
     ren_hover(ctx, ts, vw, vh, false);
   }
-  var site = site_for();
-  if (site && STATE.phase == "play") {
-    var sx = site.x,
-      sy = site.y;
-    if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1 && seen_at(sx, sy)) {
-      var pxs = Math.round((sx - REN.cam.x) * ts + vw / 2),
-        pys = Math.round((sy - REN.cam.y) * ts + vh / 2);
-      ctx.strokeStyle = "#7aa7ff";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(pxs + 2, pys + 2, ts - 4, ts - 4);
-    }
-  }
   var draws = [];
   var drop_pick = {};
   WORLD.ground.forEach((drop) => {
@@ -785,15 +819,13 @@ REN.draw_tiles = function () {
   });
   WORLD.npcs.forEach((npc_ent) => {
     if (npc_ent.x < x0 || npc_ent.x > x1 || npc_ent.y < y0 || npc_ent.y > y1) return;
-    if (!VIS.get(npc_ent.x + "," + npc_ent.y)) return;
-    if (!ent_vis_at(npc_ent.x, npc_ent.y)) return;
+    if (!ent_is_visible(npc_ent)) return;
     draws.push({ y: npc_ent.y, x: npc_ent.x, lay: 1, kind: "npc", e: npc_ent });
   });
   WORLD.mobs.forEach((mob_ent) => {
     if (mob_ent.hp <= 0) return;
     if (mob_ent.x < x0 || mob_ent.x > x1 || mob_ent.y < y0 || mob_ent.y > y1) return;
-    if (!VIS.get(mob_ent.x + "," + mob_ent.y) && mob_ent.mark <= 0) return;
-    if (mob_ent.mark <= 0 && !ent_vis_at(mob_ent.x, mob_ent.y)) return;
+    if (mob_ent.mark <= 0 && !ent_is_visible(mob_ent)) return;
     draws.push({ y: mob_ent.y, x: mob_ent.x, lay: 1, kind: "mob", e: mob_ent });
   });
   draws.push({ y: hero_ent.pos.y, x: hero_ent.pos.x, lay: 2, kind: "hero", e: hero_ent });
@@ -818,44 +850,74 @@ REN.request_light = function () {
   if (!REN.light_ctx) {
     if (!STATE || !WORLD) return;
     var dark = night_dark();
-    if (dark > 0) {
+    if (dark > 0.02) {
       REN.ctx.fillStyle = "rgba(6,9,28," + dark + ")";
       REN.ctx.fillRect(0, 0, REN.vw, REN.vh);
     }
     return;
   }
-  if (REN.light_anim) return;
-  REN.light_anim = true;
-  REN.light_t0 = 0;
-  var step_fn = (tmp_t) => {
-    var dark = night_dark();
-    var now_t = tmp_t == null ? performance.now() : tmp_t;
-    if (
-      !STATE ||
-      !WORLD ||
-      dark <= 0.02 ||
-      document.hidden ||
-      elid("game").classList.contains("hide")
-    ) {
-      REN.light_anim = false;
-      REN.light_ctx.setTransform(1, 0, 0, 1, 0, 0);
-      REN.light_ctx.clearRect(0, 0, REN.light.width, REN.light.height);
-      return;
-    }
-    if (now_t - REN.light_t0 >= (fps_low() ? 1000 : 33)) {
-      REN.light_t0 = now_t;
-      REN.draw_light(dark, now_t);
-    }
-    frame_sched(step_fn);
-  };
-  frame_sched(step_fn);
+  if (!STATE || !WORLD) return;
+  if (typeof document != "undefined" && document.hidden) {
+    if (REN.light_on) ren_reset_light();
+    return;
+  }
+  var dark2 = night_dark();
+  if (dark2 <= 0.02) {
+    if (REN.light_on) ren_reset_light();
+    return;
+  }
+  var game_el = null;
+  if (typeof document != "undefined" && typeof elid == "function") game_el = elid("game");
+  if (game_el && game_el.classList.contains("hide")) {
+    if (REN.light_on) ren_reset_light();
+    return;
+  }
+  var now_t = performance.now();
+  var cam_moved =
+    !REN.light_cam ||
+    REN.light_cam.x != REN.cam.x ||
+    REN.light_cam.y != REN.cam.y ||
+    REN.light_cam.zoom != REN.zoom;
+  var light_gap = fps_low() ? 1000 : 33 * (SET.throttle ? 10 : 1);
+  if (cam_moved || now_t - REN.light_t0 >= light_gap) {
+    REN.light_t0 = now_t;
+    REN.draw_light(dark2, now_t);
+  }
 };
 function ren_reset_light() {
-  REN.light_anim = false;
+  REN.light_on = false;
   REN.light_t0 = 0;
+  REN.light_cam = null;
   if (!REN.light_ctx || !REN.light) return;
   REN.light_ctx.setTransform(1, 0, 0, 1, 0, 0);
   REN.light_ctx.clearRect(0, 0, REN.light.width, REN.light.height);
+}
+function ren_light_tile_open(lx, ly) {
+  if (WORLD.all_seen) return true;
+  var chunk = WORLD.chunks[chunk_key(chunk_of_x(lx), chunk_of_x(ly))];
+  if (!chunk) return false;
+  return !!chunk.seen[(ly - chunk.cy * CS) * CS + (lx - chunk.cx * CS)];
+}
+function ren_light_scratch(tw, th) {
+  if (REN.light_scr && REN.light_cap_w >= tw && REN.light_cap_h >= th) return REN.light_scr;
+  if (typeof document == "undefined" || !document.createElement) return null;
+  var scr_el = document.createElement("canvas");
+  if (!scr_el || typeof scr_el.getContext != "function") return null;
+  var ctx2 = scr_el.getContext("2d");
+  if (!ctx2 || typeof ctx2.createImageData != "function") return null;
+  var cap_w = Math.max(tw, REN.light_cap_w),
+    cap_h = Math.max(th, REN.light_cap_h);
+  scr_el.width = cap_w;
+  scr_el.height = cap_h;
+  REN.light_img = ctx2.createImageData(cap_w, cap_h);
+  REN.light_warm_img = ctx2.createImageData(cap_w, cap_h);
+  REN.light_rift_img = ctx2.createImageData(cap_w, cap_h);
+  if (!REN.light_img || !REN.light_img.data) return null;
+  REN.light_scr = scr_el;
+  REN.light_sctx = ctx2;
+  REN.light_cap_w = cap_w;
+  REN.light_cap_h = cap_h;
+  return REN.light_scr;
 }
 REN.draw_light = function (dark, tmp_t) {
   var ctx = REN.light_ctx;
@@ -864,87 +926,88 @@ REN.draw_light = function (dark, tmp_t) {
     ts = REN.zoom;
   var lsc = REN.dpr * (REN.light_scale || 0.5);
   ctx.setTransform(lsc, 0, 0, lsc, 0, 0);
+  REN.light_cam = { x: REN.cam.x, y: REN.cam.y, zoom: ts };
+  REN.light_on = true;
   ctx.globalCompositeOperation = "source-over";
+  ctx.imageSmoothingEnabled = true;
   ctx.clearRect(0, 0, vw, vh);
   ctx.fillStyle = "rgba(7,9,26," + (dark * 0.94).toFixed(3) + ")";
   ctx.fillRect(0, 0, vw, vh);
-  var hero_ent = STATE.hero;
-  var torch = typeof hero_torch_lit == "function" && hero_torch_lit();
+  if (REN.sec_alpha() > 0.5) return;
+  if (ts < 3) return;
+  if (typeof light_grid_at == "function") light_grid_at(Math.floor(REN.cam.x), Math.floor(REN.cam.y));
+  if (!LIGHT_GRID || !LIGHT_N) return;
+  var tx0 = Math.floor(REN.cam.x - vw / (2 * ts)) - 2,
+    tx1 = Math.ceil(REN.cam.x + vw / (2 * ts)) + 2;
+  var ty0 = Math.floor(REN.cam.y - vh / (2 * ts)) - 2,
+    ty1 = Math.ceil(REN.cam.y + vh / (2 * ts)) + 2;
+  var tw = tx1 - tx0 + 1,
+    th = ty1 - ty0 + 1;
+  var scr = ren_light_scratch(tw, th);
+  if (!scr || !REN.light_img) return;
+  var cap_stride = REN.light_cap_w || tw;
+  var fog_sh = 1 - fog_shadow_alpha() / 255;
+  var px = REN.light_img.data;
+  px.fill(0, 0, cap_stride * th * 4);
+  for (var li = 0; li < LIGHT_N; li++) {
+    var lx = LIGHT_IX[li];
+    if (lx < tx0 || lx > tx1) continue;
+    var ly = LIGHT_IY[li];
+    if (ly < ty0 || ly > ty1) continue;
+    if (!ren_light_tile_open(lx, ly)) continue;
+    var lv = LIGHT_LV[li];
+    if (lv <= 0.03) continue;
+    if (!VIS.get(lx + "," + ly)) lv *= fog_sh;
+    if (lv <= 0.02) continue;
+    var la = Math.min(0.96, lv) * 255;
+    var pix = (ly - ty0) * cap_stride + (lx - tx0);
+    px[pix * 4 + 3] = la;
+  }
+  REN.light_sctx.putImageData(REN.light_img, 0, 0, 0, 0, tw, th);
+  var ldx = (tx0 - REN.cam.x) * ts + vw / 2;
+  var ldy = (ty0 - REN.cam.y) * ts + vh / 2;
   ctx.globalCompositeOperation = "destination-out";
-  var flick = 0.93 + 0.06 * Math.sin(tmp_t / 260) + 0.02 * Math.sin(tmp_t / 91);
-  var hr = torch ? Math.max(2 * ts, TORCH_R * ts * flick) : Math.max(1.4 * ts, 2 * ts);
-  var hole_a = torch ? 0.97 : 0.66;
-  var gx = (hero_ent.pos.x + 0.5 - REN.cam.x) * ts + vw / 2;
-  var gy = (hero_ent.pos.y + 0.5 - REN.cam.y) * ts + vh / 2;
-  ren_light_hole(ctx, gx, gy, hr, hole_a);
-  if (STATE.extra_objs) {
-    for (var ok in STATE.extra_objs) {
-      var zpos = ok.indexOf(":");
-      var key_z = zpos >= 0 ? +ok.slice(0, zpos) : 0;
-      if (key_z != (WORLD.z || 0)) continue;
-      var xy = zpos >= 0 ? ok.slice(zpos + 1) : ok;
-      var op = xy.split(",");
-      var ox = +op[0],
-        oy = +op[1];
-      if (Math.abs(ox - hero_ent.pos.x) > 40 || Math.abs(oy - hero_ent.pos.y) > 40) continue;
-      if (!poi_seen(ox, oy)) continue;
-      var opx = (ox + 0.5 - REN.cam.x) * ts + vw / 2;
-      var opy = (oy + 0.5 - REN.cam.y) * ts + vh / 2;
-      if (opx < -120 || opy < -120 || opx > vw + 120 || opy > vh + 120) continue;
-      ren_light_hole(ctx, opx, opy, 4.5 * ts * flick, 0.7);
+  ctx.drawImage(scr, 0, 0, tw, th, ldx, ldy, tw * ts, th * ts);
+  if (LIGHT_TN > 0) {
+    var wpx = REN.light_warm_img.data;
+    var rpx = REN.light_rift_img.data;
+    var flick = 0.93 + 0.06 * Math.sin(tmp_t / 260) + 0.02 * Math.sin(tmp_t / 91);
+    wpx.fill(0, 0, cap_stride * th * 4);
+    rpx.fill(0, 0, cap_stride * th * 4);
+    for (var ti = 0; ti < LIGHT_TN; ti++) {
+      var twx = LIGHT_TX[ti];
+      if (twx < tx0 || twx > tx1) continue;
+      var twy = LIGHT_TY[ti];
+      if (twy < ty0 || twy > ty1) continue;
+      if (!ren_light_tile_open(twx, twy)) continue;
+      var tbase = ((twy - ty0) * cap_stride + (twx - tx0)) * 4;
+      var warm_v = LIGHT_TW[ti];
+      if (warm_v > 0.04) {
+        if (!VIS.get(twx + "," + twy)) warm_v *= fog_sh;
+        if (warm_v > 0.03) {
+          wpx[tbase] = 255;
+          wpx[tbase + 1] = 176;
+          wpx[tbase + 2] = 88;
+          wpx[tbase + 3] = Math.min(1, warm_v * flick) * 30;
+        }
+      }
+      var rift_v = LIGHT_TR[ti];
+      if (rift_v > 0.04) {
+        if (!VIS.get(twx + "," + twy)) rift_v *= fog_sh;
+        if (rift_v > 0.03) {
+          rpx[tbase] = 154;
+          rpx[tbase + 1] = 107;
+          rpx[tbase + 2] = 216;
+          rpx[tbase + 3] = Math.min(1, rift_v) * 26;
+        }
+      }
     }
+    ctx.globalCompositeOperation = "source-over";
+    REN.light_sctx.putImageData(REN.light_warm_img, 0, 0, 0, 0, tw, th);
+    ctx.drawImage(scr, 0, 0, tw, th, ldx, ldy, tw * ts, th * ts);
+    REN.light_sctx.putImageData(REN.light_rift_img, 0, 0, 0, 0, tw, th);
+    ctx.drawImage(scr, 0, 0, tw, th, ldx, ldy, tw * ts, th * ts);
   }
-  var moon_l = typeof moon_light == "function" ? moon_light() : full_moon() ? 1 : 0.05;
-  if (moon_l > 0.12) ren_light_hole(ctx, gx, gy, (5 + 7 * moon_l) * ts, 0.12 + 0.2 * moon_l);
-  var torch_srcs = typeof light_sources == "function" ? light_sources() : [];
-  torch_srcs.forEach((tmp_s) => {
-    if (!tmp_s.torch) return;
-    var sx2 = (tmp_s.x + 0.5 - REN.cam.x) * ts + vw / 2;
-    var sy2 = (tmp_s.y + 0.5 - REN.cam.y) * ts + vh / 2;
-    if (sx2 < -120 || sy2 < -120 || sx2 > vw + 120 || sy2 > vh + 120) return;
-    ren_light_hole(ctx, sx2, sy2, tmp_s.r * ts * flick, 0.75);
-  });
-  if (!WORLD.z)
-    WORLD.towns.forEach((tw) => {
-      if (!poi_seen(tw.x, tw.y)) return;
-      var px = (tw.x + 0.5 - REN.cam.x) * ts + vw / 2;
-      var py = (tw.y + 0.5 - REN.cam.y) * ts + vh / 2;
-      if (px < -220 || py < -220 || px > vw + 220 || py > vh + 220) return;
-      ren_light_hole(ctx, px, py, 11 * ts, 0.5);
-    });
-  if (!WORLD.z)
-    WORLD.pois.forEach((tmp_p) => {
-      if (!poi_seen(tmp_p.x, tmp_p.y)) return;
-    var px = (tmp_p.x + 0.5 - REN.cam.x) * ts + vw / 2;
-    var py = (tmp_p.y + 0.5 - REN.cam.y) * ts + vh / 2;
-    if (px < -100 || py < -100 || px > vw + 100 || py > vh + 100) return;
-    if (tmp_p.k == "rift") ren_light_hole(ctx, px, py, 5 * ts, 0.3);
-    else if (tmp_p.k == "camp") ren_light_hole(ctx, px, py, 3.5 * ts, 0.5);
-  });
-  ctx.globalCompositeOperation = "source-over";
-  if (torch) {
-    var warm = ctx.createRadialGradient(gx, gy, 0, gx, gy, hr);
-    warm.addColorStop(0, "rgba(255,176,88,0.11)");
-    warm.addColorStop(1, "rgba(255,176,88,0)");
-    ctx.fillStyle = warm;
-    ctx.beginPath();
-    ctx.arc(gx, gy, hr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  WORLD.pois.forEach((tmp_p) => {
-    if (WORLD.z) return;
-    if (tmp_p.k != "rift" || !poi_seen(tmp_p.x, tmp_p.y)) return;
-    var px = (tmp_p.x + 0.5 - REN.cam.x) * ts + vw / 2;
-    var py = (tmp_p.y + 0.5 - REN.cam.y) * ts + vh / 2;
-    if (px < -100 || py < -100 || px > vw + 100 || py > vh + 100) return;
-    var rg = ctx.createRadialGradient(px, py, 0, px, py, 5 * ts);
-    rg.addColorStop(0, "rgba(154,107,216,0.1)");
-    rg.addColorStop(1, "rgba(154,107,216,0)");
-    ctx.fillStyle = rg;
-    ctx.beginPath();
-    ctx.arc(px, py, 5 * ts, 0, Math.PI * 2);
-    ctx.fill();
-  });
 };
 var BB_HEX = {
   sys: "#5b8cff",

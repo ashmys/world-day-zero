@@ -37,8 +37,8 @@ function chunk_probe(cx, cy) {
     blocked = 0,
     natural = 0;
   for (var idx = 0; idx < 25; idx++) {
-    var wx = cx * CS + ((idx % 5) * CS) / 5 + CS / 10,
-      wy = cy * CS + (Math.floor(idx / 5) * CS) / 5 + CS / 10;
+    var wx = cx * CS + Math.floor(((idx % 5) * CS) / 5 + CS / 10),
+      wy = cy * CS + Math.floor((Math.floor(idx / 5) * CS) / 5 + CS / 10);
     var ch = chunk_ready(wx, wy) ? tile_at(wx, wy) : terrain_char_at(wx, wy, biome_table_at(wx, wy));
     tally[ch] = (tally[ch] || 0) + 1;
     if (ch == "o" || ch == "w" || ch == "v") water++;
@@ -379,6 +379,11 @@ function travel_chip_update() {
 }
 function start_travel(tx, ty, turns, segs) {
   stop_walk();
+  if (typeof carry_locked == "function" && carry_locked()) {
+    log("You are too weighed down to set out — drop something first.", "warn");
+    refresh();
+    return;
+  }
   if (typeof build_cancel == "function") build_cancel("Build cancelled.");
   TRV_HALTED = null;
   var hero_ent = hero();

@@ -408,6 +408,27 @@ UI.log_line = function () {
 UI.log_strip = function () {
   var lb = elid("logbar");
   if (!lb) return;
+  var tg = elid("logtoggle");
+  if (tg && typeof icon_el == "function" && !tg.dataset.hooked) {
+    tg.dataset.hooked = "1";
+    tg.onclick = () => UI.log_toggle();
+  }
+  if (SET.log_open === false) {
+    lb.classList.add("closed");
+    if (tg) {
+      tg.classList.add("closed");
+      if (typeof icon_el == "function" && !tg.firstChild) tg.appendChild(icon_el("arrow_down", 14));
+      tg.title = "Open the log";
+    }
+    document.documentElement.style.setProperty("--lbh", "0px");
+    return;
+  }
+  lb.classList.remove("closed");
+  if (tg) {
+    tg.classList.remove("closed");
+    if (typeof icon_el == "function" && !tg.firstChild) tg.appendChild(icon_el("arrow_up", 14));
+    tg.title = "Close the log";
+  }
   var near_bottom = lb.scrollHeight - lb.scrollTop - lb.clientHeight < 30;
   lb.innerHTML = "";
   log_view(SET.log_filter || "all")
@@ -415,6 +436,17 @@ UI.log_strip = function () {
     .forEach((tmp_l) => lb.appendChild(log_line_el(tmp_l)));
   if (near_bottom) lb.scrollTop = lb.scrollHeight;
   document.documentElement.style.setProperty("--lbh", lb.offsetHeight + "px");
+};
+UI.log_toggle = function () {
+  SET.log_open = !(SET.log_open !== false);
+  set_save();
+  var tg = elid("logtoggle");
+  if (tg && typeof icon_el == "function") {
+    tg.innerHTML = "";
+    tg.appendChild(icon_el(SET.log_open === false ? "arrow_down" : "arrow_up", 14));
+  }
+  UI.log_strip();
+  if (typeof REN != "undefined" && REN.request) REN.request();
 };
 UI.refresh = function () {
   if (!STATE) return;
@@ -497,9 +529,11 @@ function topbar() {
     var extra = caps.pack > 0 ? " Your backpack adds a flat +" + caps.pack + " kg." : "";
     if (tmp_w >= caps.bw)
       return "Carrying " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + ". At or over body weight (" + fmt_kg(caps.bw) + ") every turn is twice as slow." + extra;
+    if (tmp_w > caps.w_over)
+      return "Severely overloaded: " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + " — you cannot move until you drop weight." + extra;
     if (tmp_w > caps.w)
-      return "Overloaded: " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + " — every turn is slower. Drop items to lighten up." + extra;
-    return "Weight " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + " — past the cap you slow down, at double the cap you cannot carry more." + extra;
+      return "Overloaded: " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + " — every turn is slower; at double the cap you cannot move at all." + extra;
+    return "Weight " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + " — past the cap you slow down, at double the cap you cannot move." + extra;
   });
   tip_bind(c_gold, () => {
     return (
@@ -668,7 +702,7 @@ function build_actbar() {
   var ab = elid("actbar");
   if (!ab) return;
   ab.innerHTML = "";
-  var list = (SET.shortcuts || []).filter((id) => shortcut_def(id));
+  var list = shortcut_bar_list();
   list.forEach((id, idx) => {
     var def = shortcut_def(id);
     var elm = elv("button", null);
@@ -743,10 +777,54 @@ function save_spin(on) {
   }, wait);
 }
 function shortcuts_body() {
-  var wrap = elv("div");
-  wrap.appendChild(
-    elv("div", "mini", "Toggle the shortcut buttons shown in the bottom action bar. The first nine get keys 1-9."),
-  );
+  var wrap = elv("div", "shwrap");
+  shortcuts_body_fill(wrap);
+  return wrap;
+}
+function shortcuts_refresh() {
+  var wrap = elid("mask").querySelector(".shwrap");
+  if (!wrap) return;
+  shortcuts_body_fill(wrap);
+}
+function shortcuts_body_fill(wrap) {
+  wrap.innerHTML = "";
+  if (shortcut_bar_is_run()) {
+    wrap.appendChild(
+      elv(
+        "div",
+        "mini",
+        "You are editing the action bar of THIS RUN — the layout is stored inside this run's save, so every game can keep its own bar. Use the buttons below to keep it for new runs or go back to the default.",
+      ),
+    );
+    var runrow = elv("div", "frow");
+    var keep = elv("button", null, "Save as default for new runs");
+    keep.onclick = () => {
+      shortcut_bar_save_default();
+      notify("Action bar saved as the default for new runs.");
+      shortcuts_refresh();
+    };
+    runrow.appendChild(keep);
+    var back = elv("button", null, "Reset this run to default");
+    back.onclick = () => {
+      shortcut_bar_reset();
+      build_actbar();
+      shortcuts_refresh();
+    };
+    runrow.appendChild(back);
+    wrap.appendChild(runrow);
+  } else if (STATE && STATE.hero) {
+    wrap.appendChild(
+      elv("div", "mini", "You are editing the default bar for new runs."),
+    );
+  } else {
+    wrap.appendChild(
+      elv(
+        "div",
+        "mini",
+        "Toggle the shortcut buttons shown in the bottom action bar. The first nine get keys 1-9. Use < and > to reorder a button on the bar.",
+      ),
+    );
+  }
   var grid = elv("div", "shgrid");
   SHORTCUT_DEFS.forEach((text) => {
     grid.appendChild(shortcut_toggle_row(text[0], text[1], text[2]));
@@ -775,42 +853,56 @@ function shortcuts_body() {
     });
     wrap.appendChild(sk_grid);
   }
-  return wrap;
 }
 function shortcuts_modal() {
   modal("Action bar shortcuts", shortcuts_body(), [{ t: "Done", pri: 1 }]);
 }
 function shortcut_toggle_row(id, icon, label) {
   var row = elv("div", "optrow shcell");
-  var elm = elv("button");
-  var num = elv("span", "kbtag");
-  var sync = () => {
-    var on = (SET.shortcuts || []).indexOf(id) >= 0;
-    elm.className = on ? "sel" : null;
-    var idx = on ? (SET.shortcuts || []).indexOf(id) : -1;
-    if (on && idx < 9) {
-      num.textContent = String(idx + 1);
-      num.classList.add("on");
-    } else {
-      num.textContent = "";
-      num.classList.remove("on");
-    }
-  };
+  var arr = shortcut_bar_list();
+  var on = arr.indexOf(id) >= 0;
+  var idx = arr.indexOf(id);
+  var main = elv("div", "shmain");
+  var elm = elv("button", on ? "sel" : null);
   elm.appendChild(icon_el(icon, 14));
   elm.appendChild(document.createTextNode(" " + label));
-  elm.appendChild(num);
+  if (on && idx < 9) {
+    var num = elv("span", "kbtag on", String(idx + 1));
+    elm.appendChild(num);
+  }
   elm.onclick = () => {
-    var arr = (SET.shortcuts || []).slice();
-    var idx = arr.indexOf(id);
-    if (idx >= 0) arr.splice(idx, 1);
-    else arr.push(id);
-    SET.shortcuts = arr;
-    set_save();
+    var cur = shortcut_bar_get().slice();
+    var at = cur.indexOf(id);
+    if (at >= 0) cur.splice(at, 1);
+    else cur.push(id);
+    shortcut_bar_set(cur);
     build_actbar();
-    sync();
+    shortcuts_refresh();
   };
-  sync();
-  row.appendChild(elm);
+  main.appendChild(elm);
+  row.appendChild(main);
+  if (on) {
+    var ord = elv("div", "shorder");
+    var mv_up = elv("button", null, "<");
+    mv_up.title = "Move earlier on the action bar";
+    if (idx <= 0) mv_up.disabled = true;
+    mv_up.onclick = () => {
+      shortcut_bar_move(id, -1);
+      build_actbar();
+      shortcuts_refresh();
+    };
+    ord.appendChild(mv_up);
+    var mv_dn = elv("button", null, ">");
+    mv_dn.title = "Move later on the action bar";
+    if (idx >= arr.length - 1) mv_dn.disabled = true;
+    mv_dn.onclick = () => {
+      shortcut_bar_move(id, 1);
+      build_actbar();
+      shortcuts_refresh();
+    };
+    ord.appendChild(mv_dn);
+    row.appendChild(ord);
+  }
   return row;
 }
 var TABS = [
@@ -839,6 +931,7 @@ function panel_sheet(tab) {
     return;
   }
   UI.tab = tab;
+  UI.log_pin = tab == "others";
   UI.panel_open = true;
   UI.open_mask(false);
   var card = elv("div", "modal sheet");
@@ -852,6 +945,7 @@ function panel_sheet(tab) {
     elm.appendChild(document.createTextNode(" " + tmp_p[2]));
     elm.onclick = () => {
       UI.tab = tmp_p[0];
+      UI.log_pin = tmp_p[0] == "others";
       panel_sheet_refresh();
     };
     tabscroll.appendChild(elm);
@@ -893,9 +987,12 @@ function panel_sheet_refresh() {
 function scroll_keep(root, fill) {
   var els = null;
   var marks = [];
+  var pin_log = !!UI.log_pin;
+  UI.log_pin = false;
   if (root && root.querySelectorAll) {
     els = [root].concat(Array.prototype.slice.call(root.querySelectorAll("*")));
     els.forEach((elm, idx) => {
+      if (pin_log && elm.classList && elm.classList.contains("logv")) return;
       if (elm.scrollTop > 0 && elm.scrollHeight > elm.clientHeight + 4)
         marks.push({ idx: idx, top: elm.scrollTop, cls: elm.className });
     });
@@ -996,7 +1093,7 @@ function render_menu() {
   );
   ab.onclick = achs_modal;
   stack.appendChild(ab);
-  var mb = elv("button", null, "Mods (" + MODLIST.length + ")");
+  var mb = elv("button", null, "Mods (" + mods_user_list().length + ")");
   mb.onclick = mods_modal;
   stack.appendChild(mb);
   var hb = elv("button", null, "Help");

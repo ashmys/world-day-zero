@@ -77,7 +77,7 @@ function ev_camp_run(spot) {
   return false;
 }
 function ev_ruin_run(spot) {
-  ev_patch(spot, "r", 2);
+  ev_patch(spot, "X", 2);
   var chest_spot = spot;
   var done = WORLD.ground.some((tmp_g) => tmp_g.x == chest_spot.x && tmp_g.y == chest_spot.y);
   if (!done) WORLD.ground.push({ kind: "chest", x: chest_spot.x, y: chest_spot.y, it: gen_item(Math.max(1, danger_now())) });

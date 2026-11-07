@@ -189,6 +189,7 @@ if (shoo_spot) {
 }
 ok(shoo_mob_ent, "fauna placed adjacent for shoo test");
 if (shoo_mob_ent) {
+  SET.act_beast = "shoo";
   var shoo_hp0 = shoo_mob_ent.hp;
   var shoo_x0 = shoo_mob_ent.x,
     shoo_y0 = shoo_mob_ent.y;

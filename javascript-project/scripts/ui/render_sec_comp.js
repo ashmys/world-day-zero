@@ -121,11 +121,18 @@ function sec_comp_cell_paint(c2, sx, sy, px, py, ts, with_grid) {
     } else {
       var stale = sec_preview_stale_ok(sx, sy);
       var rcv = WORLD.z >= 1 ? null : LOD_CANVAS[lod_key(sx, sy, 2)];
+      if (!stale && !rcv && SEC_SYNC_ROUGH.n > 0 && WORLD.z < 1) {
+        SEC_SYNC_ROUGH.n--;
+        rcv = lod_build(sx, sy, 2);
+      }
       if (stale || rcv) {
-        c2.globalAlpha = 0.8;
+        c2.globalAlpha = stale ? 1 : SEC_ROUGH_ALPHA;
         sector_blit(c2, stale || rcv, px, py, ts);
         c2.globalAlpha = 1;
         painted = true;
+      } else {
+        c2.fillStyle = "#0d1016";
+        c2.fillRect(Math.round(px), Math.round(py), sec_ts_px(ts) + 1, sec_ts_px(ts) + 1);
       }
       preview_queue_add(sx, sy);
     }
@@ -134,7 +141,7 @@ function sec_comp_cell_paint(c2, sx, sy, px, py, ts, with_grid) {
     if (rough) {
       var rcv2 = lod_canvas(sx, sy, 2);
       if (rcv2) {
-        c2.globalAlpha = 0.85;
+        c2.globalAlpha = SEC_ROUGH_ALPHA;
         sector_blit(c2, rcv2, px, py, ts);
         c2.globalAlpha = 1;
         painted = true;
@@ -222,7 +229,7 @@ function sec_comp_paint(V, c2, zoom, vw, vh, cam_x, cam_y, rx0, ry0, rx1, ry1, a
   for (var ri = 0; ri < rough_cells.length; ri += 4) {
     var rcv0 = lod_canvas(rough_cells[ri], rough_cells[ri + 1], 2);
     if (rcv0) {
-      c2.globalAlpha = 0.85;
+      c2.globalAlpha = SEC_ROUGH_ALPHA;
       sector_blit(c2, rcv0, rough_cells[ri + 2], rough_cells[ri + 3], ts);
       c2.globalAlpha = 1;
     }
@@ -236,10 +243,17 @@ function sec_comp_paint(V, c2, zoom, vw, vh, cam_x, cam_y, rx0, ry0, rx1, ry1, a
     } else {
       var stale = sec_preview_stale_ok(seen_cells[ci], seen_cells[ci + 1]);
       var rcv3 = WORLD.z >= 1 ? null : LOD_CANVAS[lod_key(seen_cells[ci], seen_cells[ci + 1], 2)];
+      if (!stale && !rcv3 && SEC_SYNC_ROUGH.n > 0 && WORLD.z < 1) {
+        SEC_SYNC_ROUGH.n--;
+        rcv3 = lod_build(seen_cells[ci], seen_cells[ci + 1], 2);
+      }
       if (stale || rcv3) {
-        c2.globalAlpha = 0.8;
+        c2.globalAlpha = stale ? 1 : SEC_ROUGH_ALPHA;
         sector_blit(c2, stale || rcv3, pxs, pys, ts);
         c2.globalAlpha = 1;
+      } else {
+        c2.fillStyle = "#0d1016";
+        c2.fillRect(Math.round(pxs), Math.round(pys), sec_ts_px(ts) + 1, sec_ts_px(ts) + 1);
       }
       preview_queue_add(seen_cells[ci], seen_cells[ci + 1]);
     }
@@ -273,11 +287,32 @@ function sec_comp_paint(V, c2, zoom, vw, vh, cam_x, cam_y, rx0, ry0, rx1, ry1, a
       c2.strokeStyle = "rgba(255,215,107,0.8)";
       c2.lineWidth = 1.5;
       c2.stroke();
+      if (ts >= 26) draw_icon(c2, "house", tpx - 8, tpy - 10, 16, "#ffd76b");
+      if (ts >= 70 && ts <= 360 && typeof town_shape == "function") {
+        var tw_spots = null;
+        try {
+          tw_spots = town_shape(tw.sx, tw.sy).spots;
+        } catch (err) {}
+        if (tw_spots) {
+          c2.fillStyle = "rgba(224,163,90,0.88)";
+          c2.strokeStyle = "rgba(7,8,11,0.55)";
+          c2.lineWidth = 1;
+          tw_spots.forEach((sl) => {
+            var bpx = (sl.x - cam_x) * zoom + vw / 2,
+              bpy = (sl.y - cam_y) * zoom + vh / 2;
+            var bw = (sl.hw * 2 + 1) * zoom,
+              bh = (sl.hh * 2 + 1) * zoom;
+            if (bpx + bw < rx0 || bpy + bh < ry0 || bpx > rx1 || bpy > ry1) return;
+            c2.fillRect(bpx - bw / 2, bpy - bh / 2, bw, bh);
+            c2.strokeRect(bpx - bw / 2 + 0.5, bpy - bh / 2 + 0.5, Math.max(1, bw - 1), Math.max(1, bh - 1));
+          });
+        }
+      }
       if (ts >= 34) {
         c2.fillStyle = "#f2f0ea";
         c2.font = "10px " + UI_FONT;
         c2.textAlign = "center";
-        c2.fillText(tw.name, tpx, tpy + 14);
+        c2.fillText(tw.name, tpx, tpy + 16);
       }
     });
     V.town_px = town_px;
@@ -293,6 +328,7 @@ function sec_comp_paint(V, c2, zoom, vw, vh, cam_x, cam_y, rx0, ry0, rx1, ry1, a
     if (tmp_p.k == "lair") tmp_g = "skull";
     else if (tmp_p.k == "rift") tmp_g = "rift";
     else if (tmp_p.k == "ruin") tmp_g = "ruin";
+    else if (tmp_p.k == "mega") tmp_g = "building";
     else if (tmp_p.k == "dungeon") tmp_g = "cave";
     draw_icon(c2, tmp_g, ppx - 7, ppy - 7, 14, "#c9a3ff");
   });
@@ -312,7 +348,7 @@ function sec_view_patch(V, sx, sy) {
   var c2 = V.ctx;
   c2.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
   c2.fillStyle = "#07080b";
-  c2.fillRect(px, py, ts + 1, ts + 1);
+  c2.fillRect(px, py, sec_ts_px(ts) + 1, sec_ts_px(ts) + 1);
   sec_comp_cell_paint(c2, sx, sy, px, py, ts, true);
 }
 function sec_flag_of(sx, sy) {
@@ -350,15 +386,20 @@ function preview_pump() {
     PREVIEW_PUMPING = false;
     return;
   }
-  var t0 = performance.now();
-  while (PREVIEW_QUEUE.length && performance.now() - t0 < 1.5) {
-    var it = PREVIEW_QUEUE.shift();
-    delete PREVIEW_QUEUED[zkey(it.sx, it.sy)];
-    if (!sector_seen(it.sx, it.sy)) continue;
-    if (sec_preview_cached(it.sx, it.sy)) continue;
-    sector_preview(it.sx, it.sy);
+  if (frame_gate(6)) {
+    var t0 = performance.now();
+    var budget_ms = 4;
+    if (typeof MAP_TAB != "undefined" && MAP_TAB.cv && MAP_TAB.cv.isConnected) budget_ms = 8;
+    while (PREVIEW_QUEUE.length && performance.now() - t0 < budget_ms) {
+      var it = PREVIEW_QUEUE.shift();
+      delete PREVIEW_QUEUED[zkey(it.sx, it.sy)];
+      if (!sector_seen(it.sx, it.sy)) continue;
+      if (sec_preview_cached(it.sx, it.sy)) continue;
+      sector_preview(it.sx, it.sy);
+      if (performance.now() - t0 > budget_ms * 3) break;
+    }
+    if (typeof REN != "undefined" && REN.request) REN.request();
   }
-  if (typeof REN != "undefined" && REN.request) REN.request();
   requestAnimationFrame(preview_pump);
 }
 var REGION_SEC_ID = {};
@@ -390,7 +431,7 @@ REN.draw_sectors = function () {
     zoom = REN.zoom,
     vw = REN.vw,
     vh = REN.vh;
-  SEC_SYNC_ROUGH.n = 3;
+  SEC_SYNC_ROUGH.n = 1;
   var comp = sec_comp_get(zoom, vw, vh);
   if (comp && comp.cv) {
     ctx.imageSmoothingEnabled = tex_smooth(true);

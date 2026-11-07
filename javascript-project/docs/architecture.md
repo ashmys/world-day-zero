@@ -100,6 +100,23 @@ mobs_respawn, set_checkpoint, auto_save.
   torch objects and campfires scan the 3x3 chunks of the ACTIVE layer. REN.draw_light (render.js)
   filters STATE.extra_objs by the z prefix of the key — unprefixed keys count as z 0. night_dark()
   returns 0.62 underground; ambient_light() returns 0 there.
+- Light falloff: light_falloff(l, r, d) = l * max(0, 1 - d/r) — every source fades to zero exactly
+  at its radius (no rim ring); radii are sized to keep the SEE_LIGHT 0.3 lit reach (torch objects 9,
+  towns 16, campfires 11, camps 6, rifts 9, hero body 4, TORCH_R 12). The render carve is gated per
+  tile by exploration (ren_light_tile_open) and the shadow-fog dial: unseen tiles never brighten.
+  The scratch ImageData is grow-only (light_cap_w x light_cap_h): per-tile writes and the warm/rift
+  tint writes MUST index with cap_stride = light_cap_w, never the window width tw — a zoom-out
+  leaves cap_w > tw and stride-tw indexing shears the light map into wrong rows (the v1.48
+  "no light after zoom" bug).
+- Light data is packed: light_grid_build also fills LIGHT_IX/LIGHT_IY/LIGHT_LV + LIGHT_TX/LIGHT_TY/
+  LIGHT_TW/LIGHT_TR typed arrays (light_grid_pack) beside the LIGHT_GRID/LIGHT_TINT query Maps; the
+  renderer iterates the arrays in one pass and never touches the string keys. light_grid_reset
+  clears both views. Draw sync: request_light runs in REN.draw — cam/zoom change redraws at once
+  (zoom focus mouse or player cannot desync), the flicker refresh follows the throttle gap.
+- View radius: view_range() (world_view.js) feeds fov() only. Surface = the SET.view_rad dial
+  alone (clamped 8-72; scout/night-vision ranks stack on top) — FIXED, it never grows or shrinks
+  with zoom; underground keeps the clamp(base * 0.4, 8, 16) claustrophobic cap. REN.draw re-runs
+  fov() when the radius changes (REN.last_vr cache), which now only happens when the dial moves.
 - Doors: tile char "D" + STATE.doors[door_key] tri-state (missing/1 = closed, 0 = open;
   door_state_closed also open when an entity stands on it). Use door_set / door_toggle /
   door_close_behind — never write STATE.doors directly. Closed doors render as full planks+handle
@@ -114,10 +131,13 @@ mobs_respawn, set_checkpoint, auto_save.
   delete with ix_zap, ix_dirty() after bulk filters). Every entity carries hp/hp_max/atk/def/sight from
   BP.spawn (npc_stat_fill for townfolk — never spawn without finite hp), age+lifespan (ent_age_init),
   needs (needs_ent_init), job (ent_job_init; roles in data_classes.js DATA.jobs).
-- Mob AI: mobs_act (combat.js) -> aggro check (can_see_foe, sight + lit_here light gate) -> chase via
-  step_toward: dist<=12 -> chase_step (JPS path_find, budget 260, mob_pass + mob_terrain pass);
-  dist>12 -> greedy step first, and only when EVERY greedy option is blocked -> bounded A* (budget 220)
-  so mobs route around obstacles instead of hugging walls. chase_cc caches the chosen step for 2
+- Sight: mob_sight/npc_sight round ent.sight * ent_sight_mul() (SET.ent_sight_mul, default 1.4,
+  Advanced-tab dial 1-3). Mob AI: mobs_act (combat.js) -> aggro check (can_see_foe, sight + lit_here
+  light gate) -> chase via step_toward: dist<=12 -> chase_step (JPS path_find, budget 260, mob_pass +
+  mob_terrain pass); dist>12 -> greedy step first while it makes progress (chase_stuck_track: 3 turns
+  without closing distance switches the step to bounded A*, budget 220) so mobs route around obstacles
+  instead of hugging walls. path_find prices diagonals 1.5 (PK_DIAG_COST) with an octile heuristic and
+  h tie-break, so chase paths run straight instead of zigzagging. chase_cc caches the chosen step for 2
   extra turns. mob_pass = mob_terrain (chunk_ready + passable, refuses walls/doors/floors/water
   except "w"/"v") + no entity on tile. Never generate chunks from pathfinding.
 - Hostility marking: stance(fac,"player") drives stance_ring (fx.js); stance_ring_ent(ent) overrides
@@ -156,7 +176,18 @@ draw_tiles bakes per-chunk canvases (bake_process 2.2ms budget, pooled canvases,
 ren_bake_tile_deco paints tile texture + deco/object icons (draw_icon, cached tint); object hiding
 ren_hide_objects re-blits base tiles where objects/ground must not show out of LOS. Then entities
 (sorted y,x,lay), FX, walk path, hover, fog (ren_draw_fog ImageData), lighting (REN.request_light ->
-REN.draw_light: dark overlay + destination-out light holes for hero/torches/towns/rifts + warm tints).
+REN.draw_light, both called INSIDE the scene frame so the layer always matches the cam/zoom the
+scene used: dark overlay, then one bilinear drawImage per pass carves smooth Minecraft-style light
+from a packed ImageData scratch — light holes for hero/torches/towns/rifts + warm/rift tints, no
+per-tile fillRects, no seams).
+Entity visibility: the draw_tiles collector gates every npc on ent_is_visible(e) and every mob on
+`mob_ent.mark <= 0 && !ent_is_visible(e)` (mark = short combat-reveal grace, set by combat/talk/
+skills and decremented per draw). ent_is_visible (render_draw.js) accepts BOTH entity shapes — hero
+carries pos.x/pos.y, mobs/npcs/drops carry x/y — and shows an entity only when it is within 2 tiles
+of the hero, or on a tile in the current VIS LOS map that also passes lit_here (light at the tile).
+Remembered ground (seen_at) never grants entity sight; drops additionally require seen_at + VIS +
+ent_vis_at. ren_ent_draw itself is a pure painter (7 args, no gate) — keep visibility decisions in
+the collector; ren_draw_* and ren_ent_draw signatures are guarded by reg_v141's static arity check.
 Sector mode: SEC composite cache (render_sec_comp.js) keyed z/cam/zoom/viewport/FOG_EPOCH/
 SEC_COMP_EPOCH — invalidate with sec_comp_dirty()/sec_comp_reset(), patch via sec_comp_patch; LOD
 pyramid + SEC_PREVIEW (render_sec.js). ALL caches are z-prefixed; NEVER wholesale-nuke LRU maps —
@@ -237,8 +268,9 @@ extra_obj_key + obj_at_cache_bump.
 - Sleep/rest: combat_life.js (SLEEP_TURNS, sleep_regen_pct, sleep_move_break hook sites).
 - Doors/objects/building: world_tile.js (door_*, obj_at), tilework.js (work_tile, build_place,
   obj_kill — keep obj_at_cache_bump calls), DATA.objs / DATA.builds (data_world.js/data_items.js).
-- Lighting: game.js light_sources/torch_obj_lights/light_at (logic), render.js REN.draw_light
-  (canvas), SET.fog_shade/fog_shadow, night_dark/ambient_light.
+- Lighting: game.js light_sources/torch_obj_lights/light_at (logic), light_grid_build +
+  light_grid_pack (Map + typed-array views), render.js REN.draw_light (ImageData bilinear),
+  SET.fog_shade/fog_shadow, night_dark/ambient_light.
 - Stats panel/points: ui_panels.js hero_panel + stat_plus_row (free stat_pts), skills spend via
   tree_learn (skills.js), level-up grants in gain_xp (combat_life.js).
 - Hostile highlighting: stance_ring_ent (fx.js) + ren_draw_mob/ren_draw_npc (render_draw.js).
@@ -249,6 +281,30 @@ extra_obj_key + obj_at_cache_bump.
   assertions (retry-loop them instead, see reg_v130 task section).
 - Dev tooling: scripts/dev/api_map.js (API map + naming), name_check.js (gate), smoke.js,
   visual_check.js, run_flow_check.js (browser probes, port 8901).
+
+## Data-Oriented Design rules (keep it modular anyway)
+
+The engine stays vanilla-JS modules (plain script globals, one concern per file) but the HOT paths
+follow DOD: transform flat packed data in single passes, allocate nothing per frame, never chase
+pointers/string keys inside a loop that runs every draw. The conventions, with the canonical
+examples:
+
+- Packed SoA views beside query Maps: LIGHT_IX/LIGHT_IY/LIGHT_LV (+ tint arrays) are typed arrays
+  packed once per turn by light_grid_pack; the renderer loops them raw. Fog paints straight into an
+  ImageData buffer (ren_draw_fog). Follow this split for any new per-frame visual field: Map for
+  gameplay lookups, typed-array/packed buffer for the render pass.
+- Zero per-frame allocation in draw paths: buffers are cached and grow-only (ren_light_scratch
+  capacity reuse; canvas pools; ENT_SPRITE LRU). If a new draw feature needs a temp buffer, size it
+  to a capacity field and reuse — do not new/copy per frame.
+- Batch over per-item calls: one drawImage per light pass replaces N fillRects; chunk bake canvases
+  batch tile paints. Prefer adding one batched pass over per-tile/per-entity state changes.
+- Same-frame consistency: scene and overlay layers must sample cam/zoom in the SAME frame (light is
+  drawn inside REN.draw, not a side loop) — no cross-frame desync when zoom focus moves.
+- Turn-scoped rebuilds: per-turn data (light grid, danger zones, indices) rebuilds on an epoch key,
+  never per frame (see the cache table above).
+- Keep the module borders: DOD does NOT mean one blob — data lives with its system (game.js owns
+  light data, render.js owns buffers), files stay 100-500 lines, cross-file access goes through the
+  small API surface api_map.md documents.
 
 ## Version
 

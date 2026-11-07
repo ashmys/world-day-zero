@@ -263,6 +263,7 @@ function save_row(slot) {
       del_slot(slot);
       notify("Deleted: " + slot_name(slot));
       saves_refresh();
+      menu_rerender_if_visible();
       if (typeof vfs_enqueue == "function")
         vfs_enqueue(() => {
           saves_refresh();
@@ -276,6 +277,7 @@ function save_row(slot) {
     sv.onclick = () => {
       save_to(slot);
       saves_refresh();
+      menu_rerender_if_visible();
     };
     row.appendChild(sv);
   } else if (STATE && info) {
@@ -283,6 +285,7 @@ function save_row(slot) {
     sv2.onclick = () => {
       save_to(slot);
       saves_refresh();
+      menu_rerender_if_visible();
     };
     row.appendChild(sv2);
   }

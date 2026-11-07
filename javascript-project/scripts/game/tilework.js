@@ -54,7 +54,30 @@ function work_site_visible(text) {
 function work_tool_name(kind) {
   return TOOL_NAMES[kind] || "tool";
 }
-function work_tile(wx, wy, use_verb) {
+function work_swing_anim(hero_ent, wx, wy, tmp_s) {
+  if (typeof document == "undefined") return;
+  if (typeof ent_lunge_start != "function") return;
+  var hands = [];
+  if (hero_ent.gear.hand_r) hands.push(hero_ent.gear.hand_r);
+  if (hero_ent.gear.hand_l) hands.push(hero_ent.gear.hand_l);
+  if (!hands.length) hands.push(null);
+  var swing_ms = typeof anim_ms == "function" ? anim_ms(240) : 240;
+  var snd = "dig";
+  if (tmp_s.tool == "chop") snd = "chop";
+  else if (tmp_s.tool == "mine") snd = "mine";
+  hands.forEach((it, idx) => {
+    var wkind = weapon_item_kind(it);
+    var fire = () => {
+      if (!STATE || STATE.phase != "play" || STATE.dying) return;
+      ent_lunge_start(hero_ent, hero_ent.pos.x, hero_ent.pos.y, wx, wy, swing_ms + 80, 0.1);
+      fx_attack(hero_ent.pos.x, hero_ent.pos.y, wx, wy, "melee", null, wkind);
+      if (idx > 0) AUD.play2d(snd, wx, wy);
+    };
+    if (idx <= 0) fire();
+    else setTimeout(fire, idx * swing_ms);
+  });
+}
+function work_tile(wx, wy, use_verb, allow_bag) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return false;
   var hero_ent = hero();
   if (dist(wx, wy, hero_ent.pos.x, hero_ent.pos.y) > 1) {
@@ -91,25 +114,38 @@ function work_tile(wx, wy, use_verb) {
   if (tmp_s.tool == null) {
     log("You douse the " + tmp_s.name + ". The street is darker now.");
     obj_kill(wx, wy, tmp_s.o ? tmp_s.o.k : null);
+    if (typeof ent_lunge_cancel == "function") ent_lunge_cancel(hero_ent);
     fx_hit_mark(wx, wy);
     AUD.play2d("break", wx, wy);
     end_turn();
     return true;
   }
-  var tool = has_tool(hero_ent, tmp_s.tool);
+  var tool = work_tool_for(hero_ent, tmp_s.tool, allow_bag);
+  var hand_ok = false;
   if (!tool) {
-    log("You need a " + work_tool_name(tmp_s.tool) + " for that. Merchants sell them.", "warn");
+    if (tmp_s.kind == "obj") hand_ok = true;
+    else if (SET.act_tools == "hands") hand_ok = true;
+  }
+  if (!tool && !hand_ok) {
+    if (has_tool(hero_ent, tmp_s.tool))
+      log("You have a " + work_tool_name(tmp_s.tool) + " in your pack — equip it first, or work this tile from the inspect panel.", "warn");
+    else log("You need a " + work_tool_name(tmp_s.tool) + " for that. Merchants sell them. You can still batter objects bare-handed, but tiles want tools.", "warn");
     return false;
   }
-  var dmg = 1 + (rnd() < 0.35 ? 1 : 0);
+  var derived_w = calc_derived(hero_ent);
+  var hand_dmg = 1 + Math.round((derived_w.atk || 1) * 0.2);
+  var dmg = hand_dmg;
+  if (tool) dmg = hand_dmg + 3 + (tool.tier || 1);
+  if (rnd() < 0.35) dmg++;
   WORLD.obj_hp = WORLD.obj_hp || {};
   var key = extra_obj_key(wx, wy);
   WORLD.obj_hp[key] = (WORLD.obj_hp[key] || 0) + dmg;
   var left = tmp_s.hp - WORLD.obj_hp[key];
   fx_hit_mark(wx, wy);
-  AUD.play2d(tmp_s.tool == "chop" ? "chop" : tmp_s.tool == "mine" ? "mine" : "dig", wx, wy);
+  work_swing_anim(hero_ent, wx, wy, tmp_s);
   if (left > 0) {
-    log("You " + tmp_s.verb + " the " + tmp_s.name + " (" + left + "/" + tmp_s.hp + " left).");
+    if (tool) log("You " + tmp_s.verb + " the " + tmp_s.name + " (" + left + "/" + tmp_s.hp + " left).");
+    else log("You batter the " + tmp_s.name + " with bare hands (" + left + "/" + tmp_s.hp + " left) — a tool would be much faster.");
     end_turn();
     return true;
   }
@@ -127,6 +163,7 @@ function work_tile(wx, wy, use_verb) {
   }
   if (tmp_s.kind == "obj") obj_kill(wx, wy, tmp_s.o.k);
   else work_break_tile(wx, wy, tmp_s);
+  if (typeof ent_lunge_cancel == "function") ent_lunge_cancel(hero_ent);
   log("You " + tmp_s.verb + " the " + tmp_s.name + " apart." + (gains.length ? " It drops " + gains.join(", ") + "." : ""), "good");
   fx_break(wx, wy);
   fx_shake(3, 180);
@@ -226,6 +263,7 @@ function work_break_tile(wx, wy, text) {
   set_tile(wx, wy, to);
   if (typeof REN != "undefined") REN.tiles_dirty(wx, wy);
   if (typeof fog_touch == "function") fog_touch();
+  if (text.ch == "P" && typeof rift_seal_credit == "function") rift_seal_credit(wx, wy);
   fov();
 }
 function obj_kill(wx, wy, kind) {
@@ -251,7 +289,10 @@ function obj_shot_hit(wx, wy, dmg) {
   WORLD.obj_hp[key] = (WORLD.obj_hp[key] || 0) + dmg;
   var left = def.hp - WORLD.obj_hp[key];
   fx_hit_mark(wx, wy);
-  AUD.play2d("chop", wx, wy);
+  var shot_snd = "chop";
+  if (def.tool == "mine") shot_snd = "mine";
+  else if (def.tool == "dig") shot_snd = "dig";
+  AUD.play2d(shot_snd, wx, wy);
   if (left > 0) {
     log("Your shot thuds into the " + def.name + " (" + Math.max(0, left) + "/" + def.hp + " left) and stops there.");
     return true;
@@ -485,7 +526,7 @@ function act_work() {
         wy = hero_ent.pos.y + dy;
       if (!dx && !dy) continue;
       var tmp_s = work_site(wx, wy);
-      if (tmp_s && tmp_s.tool && has_tool(hero(), tmp_s.tool)) return work_tile(wx, wy);
+      if (tmp_s && tmp_s.tool && work_tool_for(hero(), tmp_s.tool)) return work_tile(wx, wy);
     }
   return false;
 }

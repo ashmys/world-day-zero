@@ -2,15 +2,24 @@ function bag_last() {
   return hero().bag[hero().bag.length - 1];
 }
 
+var GAIN_RAR_COL = ["#d9dde4", "#d9dde4", "#8fe0a8", "#7aa7ff", "#c9a3ff"];
+function fx_gain_item(it) {
+  if (typeof fx_gain != "function") return;
+  var hero_ent = hero();
+  if (!hero_ent || !hero_ent.pos) return;
+  var col = GAIN_RAR_COL[it && it.rar ? it.rar : 1] || "#d9dde4";
+  fx_gain(hero_ent.pos.x, hero_ent.pos.y, item_icon(it), col);
+}
 function add_item(it) {
   var hero_ent = hero();
   var tmp_m = item_mass(it);
   var caps = carry_caps(hero_ent);
-  if (bag_weight(hero_ent) + tmp_m.kg > caps.w_over + 1e-6) {
-    log("Too heavy to carry more (overload limit reached).", "warn");
+  if (bag_weight(hero_ent) + tmp_m.kg > caps.w_over * 1.5 + 1e-6) {
+    log("Far too heavy to lift at all — nothing short of a crane helps here.", "warn");
     return false;
   }
   bag_add(hero_ent, it);
+  fx_gain_item(it);
   if (hero_ent.bag.length >= 10) ach_earn("cart");
   return true;
 }
@@ -33,17 +42,20 @@ function take_ground(tmp_g, limit_mul) {
     }
     log("Player picked up " + numx(take) + " gold.", "good");
     AUD.play("coin");
+    if (typeof fx_gain == "function") fx_gain(hero_ent.pos.x, hero_ent.pos.y, "coinpile", "#ffd76b");
     return take;
   }
   if (tmp_g.kind != "item" && tmp_g.kind != "plant") return 0;
   var tmp_m = item_mass(tmp_g.it);
-  if (bag_weight(hero_ent) + tmp_m.kg > caps.w * limit_mul + 1e-6) {
-    log("Too heavy to carry " + itx(tmp_g.it.name) + ".", "warn");
+  var caps2 = carry_caps(hero_ent);
+  if (bag_weight(hero_ent) + tmp_m.kg > caps2.w_over * 1.5 + 1e-6) {
+    log("Too heavy to lift " + itx(tmp_g.it.name) + " at all.", "warn");
     return 0;
   }
   bag_add(hero_ent, tmp_g.it);
   WORLD.ground = WORLD.ground.filter((wx) => wx !== tmp_g);
   ground_cache_bump(tmp_g.x, tmp_g.y);
+  fx_gain_item(tmp_g.it);
   log("Player picked up item: " + itx(tmp_g.it.name) + ".", "good");
   AUD.play("pickup");
   if (hero_ent.bag.length >= 10) ach_earn("cart");
@@ -52,6 +64,8 @@ function take_ground(tmp_g, limit_mul) {
 
 function auto_pickup() {
   var hero_ent = hero();
+  var caps = carry_caps(hero_ent);
+  if (bag_weight(hero_ent) > caps.w + 1e-6) return;
   var piles = WORLD.ground.filter(
     (tmp_g) =>
       tmp_g.x == hero_ent.pos.x &&
@@ -99,7 +113,8 @@ function ground_take_any(tmp_g, limit_mul) {
   var hero_ent = hero();
   var tmp_w = bag_weight(hero_ent),
     caps = carry_caps(hero_ent);
-  if (tmp_w > caps.w) log("Player is overloaded: " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + " — movement slows.", "warn");
+  if (tmp_w > caps.w_over) log("Player is overloaded: " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + " — too weighed down to move until some of this is dropped.", "warn");
+  else if (tmp_w > caps.w) log("Player is overloaded: " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + " — movement slows.", "warn");
   return true;
 }
 function pickup_at(wx, wy) {
@@ -128,9 +143,37 @@ function ground_near(wx, wy, tmp_r) {
   return best;
 }
 
-function do_find() {
+function search_limit_hit(wx, wy) {
+  if (!wx && !wy) return false;
+  var key = extra_obj_key(wx, wy);
+  return !!(STATE.searched && STATE.searched[key]);
+}
+function search_mark(wx, wy) {
+  if (!wx && !wy) return;
+  STATE.searched = STATE.searched || {};
+  STATE.searched[extra_obj_key(wx, wy)] = 1;
+}
+function search_surge(wx, wy, kind) {
+  var chance_p = 0.3;
+  if (kind == "lair") chance_p = 0.45;
+  if (!chance(chance_p)) return;
+  var count_n = roll(1, 2);
+  for (var idx = 0; idx < count_n; idx++) {
+    var mob_ent = gen_mob(danger_at(wx, wy) + 1, false);
+    spawn_near(mob_ent);
+  }
+  log("Something was guarding this place — it noticed you.", "bad");
+}
+function do_find(wx, wy, kind) {
+  if (search_limit_hit(wx, wy)) {
+    log("You already turned this place over — nothing left to find here.", "sys");
+    return false;
+  }
   var hero_ent = hero(),
     tmp_f = pick(DATA.finds);
+  search_mark(wx, wy);
+  search_surge(wx, wy, kind);
+  AUD.play("search", 0.6, 1);
   if (tmp_f.indexOf("pouch") >= 0 || tmp_f.indexOf("cart") >= 0) {
     var roll_val = roll(6, 18) + STATE.act * 4;
     hero_ent.gold += roll_val;
@@ -148,8 +191,6 @@ function do_find() {
         "Search result: " + tmp_f + ". Item stored: " + bag_last().name + ".",
         "good",
       );
-  } else if (chance(0.3)) {
-    open_dilemma();
   } else {
     var it = gen_item(STATE.act);
     if (add_item(it))

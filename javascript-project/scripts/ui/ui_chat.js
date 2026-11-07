@@ -25,8 +25,9 @@ function chat_fill(container) {
 }
 function chat_scroll_end(container) {
   requestAnimationFrame(() => {
-    var sc = container.closest(".vtabbody") || container.closest(".mb") || container;
-    sc.scrollTop = sc.scrollHeight;
+    container.scrollTop = container.scrollHeight;
+    var sc = container.closest(".vtabbody") || container.closest(".mb") || null;
+    if (sc && sc.scrollHeight > sc.clientHeight) sc.scrollTop = sc.scrollHeight;
   });
 }
 function chat_refresh() {

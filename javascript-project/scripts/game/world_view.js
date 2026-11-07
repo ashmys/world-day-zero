@@ -19,11 +19,14 @@ function ensure_line(x0, y0, x1, y1) {
 }
 
 function view_range() {
-  var base = clamp(Math.round(+SET.view_rad || 36), 8, 56);
+  var base = clamp(Math.round(+SET.view_rad || 36), 8, 72);
   if (STATE && STATE.hero) base += tree_rank(STATE.hero, "scout1") * 4;
   if (STATE && STATE.hero && (WORLD.z >= 1 || night_dark() > 0.25)) base += tree_rank(STATE.hero, "night_vision") * 4;
-  if (WORLD.z >= 1) base = clamp(base * 0.4, 8, 16);
-  return Math.max(2, Math.round(base));
+  if (WORLD.z >= 1) {
+    base = clamp(base * 0.4, 8, 16);
+    return Math.max(2, Math.round(base));
+  }
+  return Math.max(2, Math.min(Math.round(base), 72));
 }
 
 function fog_unexplored_alpha() {
@@ -64,7 +67,7 @@ function fov() {
   if (STATE.spot) {
     WORLD.npcs.forEach((npc_ent) => {
       if (npc_ent.hp != null && npc_ent.hp <= 0) return;
-      if (!VIS[npc_ent.x + "," + npc_ent.y]) return;
+      if (!VIS.get(npc_ent.x + "," + npc_ent.y)) return;
       if (!lit_here(npc_ent.x, npc_ent.y)) return;
       if (STATE.met[npc_ent.id]) return;
       STATE.spot[npc_ent.id] = { fac: npc_ent.fac, role: npc_ent.role };

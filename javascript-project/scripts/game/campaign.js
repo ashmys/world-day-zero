@@ -111,7 +111,7 @@ function drift_relations() {
 function rift_spawn_tick() {
   var hero_ent = hero();
   WORLD.pois.forEach((tmp_p) => {
-    if (tmp_p.k != "rift") return;
+    if (tmp_p.k != "rift" || tmp_p.sealed) return;
     if (dist(tmp_p.x, tmp_p.y, hero_ent.pos.x, hero_ent.pos.y) > 50) return;
     if (!chance(0.3)) return;
     var roll_val = roll(1, 2);
@@ -132,6 +132,43 @@ function rift_spawn_tick() {
   });
 }
 
+function rift_poi_near(wx, wy, tmp_r) {
+  var best = null;
+  var bd = 1e9;
+  WORLD.pois.forEach((tmp_p) => {
+    if (tmp_p.k != "rift" || tmp_p.sealed) return;
+    var dv = dist(tmp_p.x, tmp_p.y, wx, wy);
+    if (dv > tmp_r || dv >= bd) return;
+    bd = dv;
+    best = tmp_p;
+  });
+  return best;
+}
+function rift_seal_tiles(poi) {
+  if (!poi) return;
+  poi.sealed = 1;
+  for (var dy = -2; dy <= 2; dy++)
+    for (var dx = -2; dx <= 2; dx++) {
+      var wx = poi.x + dx,
+        wy = poi.y + dy;
+      if (!chunk_ready(wx, wy)) continue;
+      if (tile_at(wx, wy) != "P") continue;
+      set_tile(wx, wy, "k");
+      if (typeof REN != "undefined" && REN.tiles_dirty) REN.tiles_dirty(wx, wy);
+    }
+  if (typeof fog_touch == "function") fog_touch();
+  if (typeof obj_at_cache_bump == "function") obj_at_cache_bump();
+}
+function rift_seal_credit(wx, wy) {
+  var poi = rift_poi_near(wx, wy, 3);
+  if (!poi) return;
+  poi.sealed = 1;
+  rift_seal_tiles(poi);
+  fame(1);
+  AUD.play("seal", 0.7, 1);
+  log("The rift collapses into fused stone. Sealed for good.", "good");
+  if (poi.act == STATE.act && goal_for().t == "seal" && !STATE.flags["done" + STATE.act]) goal_done();
+}
 function seal_rift(how) {
   var hero_ent = hero();
   if (how == "gold" && hero_ent.gold >= 20) {
@@ -146,6 +183,7 @@ function seal_rift(how) {
     log("Seal failed: need 20 gold.");
     return;
   }
+  rift_seal_tiles(rift_poi_near(hero_ent.pos.x, hero_ent.pos.y, 3));
   fame(1);
   goal_done();
 }
@@ -239,6 +277,7 @@ function gen_end(res) {
 function goal_done() {
   var tmp_a = STATE.act;
   fame(2);
+  AUD.play("quest", 0.7, 1);
   log("Goal complete: " + goal_text() + ". Fame +2.", "sys", "player");
   STATE.flags["done" + tmp_a] = 1;
   camp_goal_hook(tmp_a);
@@ -332,6 +371,58 @@ function apply_dilemma(ev, idx) {
 }
 var CAMP_KINDS = ["explore", "talk", "fetch", "descend"];
 var CAMP_TALK_R = 42;
+function lair_spawn_spot(lair, min_d) {
+  for (var idx = 0; idx < 24; idx++) {
+    var ang = cell_hash(lair.x + idx * 3, lair.y - idx * 5, 701 + idx) * Math.PI * 2;
+    var rad = min_d + ((cell_hash(lair.x - idx * 5, lair.y + idx * 3, 731 + idx) * 3) | 0);
+    var wx = lair.x + Math.round(Math.cos(ang) * rad);
+    var wy = lair.y + Math.round(Math.sin(ang) * rad);
+    if (!chunk_ready(wx, wy) || !passable(wx, wy) || mob_at(wx, wy) || npc_at(wx, wy)) continue;
+    if (dist(wx, wy, STATE.hero.pos.x, STATE.hero.pos.y) < 5) continue;
+    return { x: wx, y: wy };
+  }
+  return null;
+}
+function lair_boss_tick() {
+  if (!STATE || STATE.phase != "play" || STATE.dying) return;
+  if (WORLD.z >= 1) return;
+  var lair = lair_for(STATE.act);
+  if (!lair || !lair.boss) return;
+  if (STATE.flags["done" + lair.act]) return;
+  var hero_ent = hero();
+  if (!hero_ent || !hero_ent.pos) return;
+  if (dist(hero_ent.pos.x, hero_ent.pos.y, lair.x, lair.y) > 18) return;
+  var boss_ent = WORLD.mobs.find((mob_ent) => mob_ent.boss && dist(mob_ent.x, mob_ent.y, lair.x, lair.y) <= 12);
+  if (!boss_ent) {
+    var spot = lair_spawn_spot(lair, 0);
+    if (spot) {
+      var tmp_b = clone(lair.boss);
+      tmp_b.x = spot.x;
+      tmp_b.y = spot.y;
+      tmp_b.goal = lair.act;
+      tmp_b.final = lair.final;
+      tmp_b.asleep = 0;
+      tmp_b.calm = 0;
+      tmp_b.player_aggressor = 1;
+      add_mob(tmp_b);
+      if (VIS.get(spot.x + "," + spot.y))
+        log(tmp_b.name + " strides back into " + (lair.name || "its lair") + " — the keeper will not let you linger.", "warn");
+    }
+  } else if (boss_ent.asleep) {
+    boss_ent.asleep = 0;
+    if (VIS.get(boss_ent.x + "," + boss_ent.y)) log(boss_ent.name + " snaps awake — an intruder stirs the lair.", "warn");
+  }
+  var guards = WORLD.mobs.filter((mob_ent) => !mob_ent.boss && !mob_ent.prey && dist(mob_ent.x, mob_ent.y, lair.x, lair.y) <= 10).length;
+  for (var idx = guards; idx < 2; idx++) {
+    var gs = lair_spawn_spot(lair, 3);
+    if (!gs) break;
+    var gm = gen_mob(danger_for(lair.act) + 1, false);
+    gm.x = gs.x;
+    gm.y = gs.y;
+    gm.asleep = 0;
+    add_mob(gm);
+  }
+}
 var CAMP_ROLE_LABELS = {
   elder: "elder",
   king: "king",
@@ -507,7 +598,7 @@ function camp_stage_target(st) {
   var wx = st.x;
   var wy = st.y;
   if (st.kind == "act") {
-    var site = lair_for(st.act) || site_for(st.act);
+    var site = site_for(st.act);
     if (!site) return null;
     wx = site.x;
     wy = site.y;
@@ -519,6 +610,7 @@ function camp_stage_complete(st) {
   if (st.done) return;
   st.done = 1;
   fame(1);
+  AUD.play("quest", 0.6, 1.2);
   log("Main quest stage complete: " + camp_stage_title(st) + ".", "good", "player");
   notify("Stage complete: " + camp_stage_title(st));
   camp_idx_sync();

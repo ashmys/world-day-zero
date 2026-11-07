@@ -12,6 +12,7 @@ DATA.tiles = [
   { c: "n", name: "snow", pass: 1, fx: "cold", col: "#8ba0b8", ink: "#4a5a70", cost: 1.35, tags: { cold: 1 } },
   { c: "a", name: "ashland", pass: 1, fx: "ash", col: "#46322f", ink: "#c07a5a", cost: 1.5, tags: { danger: 1 } },
   { c: "r", name: "ruins", pass: 1, fx: "ruin", col: "#57503f", ink: "#b0a684", cost: 1.25, tags: { wild: 1 } },
+  { c: "X", name: "diggable ruins", pass: 1, fx: "ruin", col: "#5f5642", ink: "#d8c890", cost: 1.25, tags: { wild: 1, search: 1 } },
   { c: "R", name: "road", pass: 1, col: "#6e5f4b", ink: "#c7b790", cost: 0.7, tags: { road: 1 } },
   { c: "t", name: "town", pass: 1, col: "#77664a", ink: "#ffd76b", cost: 0.8, tags: { safe: 1 } },
   { c: "b", name: "building", pass: 0, opq: 1, col: "#57402e", ink: "#c7a37a", cost: 9, tags: {} },
@@ -45,27 +46,30 @@ DATA.tiles.forEach((tmp_t) => {
 });
 DATA.biomes = {
   fan: [
-    ["g", 6.5],
+    ["g", 6],
     ["f", 3.5],
     ["h", 2],
-    ["s", 2],
+    ["s", 1.8],
     ["m", 1],
     ["n", 1.5],
   ],
   grim: [
-    ["f", 5],
+    ["f", 4.5],
     ["g", 4],
-    ["h", 3],
-    ["m", 1],
+    ["h", 2.5],
+    ["m", 1.2],
     ["n", 2],
     ["s", 1.5],
   ],
   sys: [
-    ["a", 5],
-    ["r", 3],
-    ["g", 2],
-    ["h", 2],
-    ["s", 2],
+    ["g", 3],
+    ["a", 2.6],
+    ["r", 2.4],
+    ["h", 2.2],
+    ["s", 1.8],
+    ["f", 1.6],
+    ["m", 1],
+    ["n", 1.1],
   ],
 };
 DATA.flavors = [
@@ -100,6 +104,7 @@ DATA.tile_icon = {
   f: "tree",
   M: "mountain",
   r: "ruin",
+  X: "ruin",
   D: "door",
   u: "chest",
   d: "skull",
@@ -140,19 +145,19 @@ DATA.tile_work = {
   q: { tool: "mine", verb: "mine", hp: 9, yield: { "stone block": [2, 4] }, to: "j" },
 };
 DATA.objs = {
-  tree: { icon: "tree", tool: "chop", verb: "chop", hp: 4, yield: { wood: [2, 3] }, name: "tree", block: 1, grow: 1, desc: "A living tree. It bars the way — chop it with an axe for wood, and the ground may grow another in time." },
-  stump: { icon: "tree", tool: "chop", verb: "clear", hp: 2, yield: { wood: [1, 1] }, name: "stump", solid: 1, desc: "The remains of a felled tree. Clear it with an axe." },
-  rock: { icon: "rock", tool: "mine", verb: "mine", hp: 3, yield: { "stone block": [1, 2] }, name: "rock", grow: 1, solid: 1, desc: "A loose rock. Mine it with a pickaxe for stone blocks." },
-  torch: { icon: "torch", tool: null, verb: "douse", hp: 1, yield: { wood: [0, 1] }, name: "torch", desc: "A pitch torch on a pole. Towns and caves light their ways with these." },
-  lantern: { icon: "lantern", tool: null, verb: "admire", hp: 1, name: "shrine lantern", desc: "A small lantern left burning at a roadside shrine. It keeps the dark honest." },
+  tree: { icon: "tree", tool: "chop", verb: "chop", hp: 24, yield: { wood: [2, 3] }, name: "tree", block: 1, grow: 1, desc: "A living tree. It bars the way — chop it with an axe for wood, and the ground may grow another in time." },
+  stump: { icon: "tree", tool: "chop", verb: "clear", hp: 8, yield: { wood: [1, 1] }, name: "stump", solid: 1, desc: "The remains of a felled tree. Clear it with an axe." },
+  rock: { icon: "rock", tool: "mine", verb: "mine", hp: 20, yield: { "stone block": [1, 2] }, name: "rock", grow: 1, solid: 1, desc: "A loose rock. Mine it with a pickaxe for stone blocks." },
+  torch: { icon: "torch", tool: null, verb: "douse", hp: 2, yield: { wood: [0, 1] }, name: "torch", desc: "A pitch torch on a pole. Towns and caves light their ways with these." },
+  lantern: { icon: "lantern", tool: null, verb: "admire", hp: 2, name: "shrine lantern", desc: "A small lantern left burning at a roadside shrine. It keeps the dark honest." },
   grass: { icon: "grass", tool: "dig", verb: "cut", hp: 1, name: "wild grass", grow: 1, desc: "A tuft of wild grass. Cut it with a shovel." },
   flower: { icon: "flower", tool: "dig", verb: "pick", hp: 1, name: "wildflowers", grow: 1, desc: "A cluster of wildflowers. Pretty, and gone with one touch." },
   shell: { icon: "shell", tool: "dig", verb: "pick", hp: 1, name: "seashell", desc: "A pale shell half-sunk in the sand. Some folk collect them." },
   skull: { icon: "skull", tool: null, verb: "read", hp: 1, name: "old skull", desc: "A weathered skull resting on old stones. Rest well, whoever you were." },
-  chair: { icon: "chair", tool: "chop", verb: "sit", hp: 2, yield: { wood: [1, 1] }, name: "chair", solid: 1, desc: "A plain wooden chair. Sit a while and rest your legs." },
-  chest: { icon: "chest", tool: null, verb: "open", hp: 3, name: "chest", solid: 1, desc: "A sturdy chest with a heavy lid. Every townfolk household keeps one — locked while its owner lives." },
+  chair: { icon: "chair", tool: "chop", verb: "sit", hp: 6, yield: { wood: [1, 1] }, name: "chair", solid: 1, desc: "A plain wooden chair. Sit a while and rest your legs." },
+  chest: { icon: "chest", tool: null, verb: "open", hp: 12, name: "chest", solid: 1, desc: "A sturdy chest with a heavy lid. Every townfolk household keeps one — locked while its owner lives." },
 };
-DATA.tile_obj_chance = { k: 0.5, h: 0.3, s: 0.12, g: 0.34, t: 0.085, f: 0.55, m: 0.16, n: 0.08, M: 0.14, C: 0.04, r: 0.2 };
+DATA.tile_obj_chance = { k: 0.5, h: 0.3, s: 0.12, g: 0.34, t: 0.085, f: 0.55, m: 0.16, n: 0.08, M: 0.14, C: 0.04, r: 0.2, X: 0.12 };
 DATA.builds = [
   { id: "wall", name: "Hollow wall", cost: { "stone block": 4 }, tile: "O", icon: "wall", desc: "A stone hollow wall. Blocks walkers, not sight. Break it later with a pickaxe." },
   { id: "door", name: "Door", cost: { wood: 3 }, tile: "D", icon: "door", desc: "A hinged door. It hangs closed by default; interact to open or shut it, and it bars sight while closed." },
@@ -177,6 +182,7 @@ DATA.tile_inspect = {
   n: "snow",
   a: "ash",
   r: "ruin",
+  X: "ruindig",
   R: "road",
   t: "road",
   b: "building",
@@ -319,3 +325,15 @@ DATA.fac_names = {
   drifter: "free drifters",
 };
 DATA.stance_names = { "-1": "hostile", 0: "neutral", 1: "allied" };
+DATA.fac_desc = {
+  player: "You — a stranger from another world. Factions judge you by what you do, not what you click.",
+  town: "Townfolk — settlers, farmers and guards bound to their walls. They trade, take in wanderers, and remember every kindness and every theft.",
+  wanderer: "Wanderers — armed travelers who walk the roads between towns. Wary but fair; they fight for coin and company.",
+  beast: "Beasts — the wild animals of the land. Prey flees, predators bite, and wolves only turn on you if they see you make a kill.",
+  bandit: "Bandits — road-thieves and cutthroats who claim the wilds between towns. They take what packs shine.",
+  undead: "The undead — the restless dead that claw out of old graves and barrow deeps. They do not tire, do not talk, and do not stop.",
+  riftspawn: "Riftspawn — things that crawl out of the tears in the world. Reality frays around them, and so does sanity.",
+  cult: "The hollow cult — worshippers of the wounds in the world. They hear the rifts whisper and call it scripture.",
+  legion: "The rust legion — a marching order of old war-machines and their drill-masters. Nobody remembers who built them, or who they still obey.",
+  drifter: "Free drifters — folk who quit every flag. Handy in a fight, gone by morning, loyal only to their own.",
+};

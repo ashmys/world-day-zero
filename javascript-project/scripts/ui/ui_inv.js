@@ -64,6 +64,7 @@ function item_direct_use(it) {
 }
 function item_use_verb(it) {
   if (it.kind == "ammo") return "Info";
+  if (it.kind == "mat") return "Info";
   if (it.kind != "use") return "Equip";
   if (it.raw) return cook_spot_near(hero().pos.x, hero().pos.y) ? "Cook" : "Eat";
   if (it.torch) return hero().torch_on ? "Douse" : "Light";
@@ -196,6 +197,7 @@ function item_quick_acts(row) {
   var hero_ent = STATE.hero;
   var acts = elv("div", "qarow");
   var live = () => hero_ent.bag.findIndex((wx) => wx.id == row.id);
+  var verb = item_use_verb(row);
   if (row.raw) {
     acts.appendChild(
       qa_btn("Cook", () => {
@@ -204,18 +206,27 @@ function item_quick_acts(row) {
       }),
     );
   }
-  acts.appendChild(
-    qa_btn(item_use_verb(row), () => {
-      stop_walk();
-      use_item(live());
-    }, 1),
-  );
+  if (verb != "Info")
+    acts.appendChild(
+      qa_btn(verb, () => {
+        stop_walk();
+        use_item(live());
+      }, 1),
+    );
   if (row.kind == "use")
     acts.appendChild(
       qa_btn("Apply to...", () => {
         apply_menu(live());
       }),
     );
+  acts.appendChild(
+    qa_btn("Drop 1", () => {
+      stop_walk();
+      var di = live();
+      if (di < 0) return;
+      drop_item(di, 1);
+    }),
+  );
   return acts;
 }
 function item_menu(idx) {
@@ -428,10 +439,10 @@ function inv_panel(tmp_p) {
     tmp_p.appendChild(chip);
   } else {
     tmp_p.appendChild(
-      qf_bar("inv", () => {
+      qf_bar("inv", (src) => {
         qpage_reset("inv");
         panel();
-        qf_refocus("inv");
+        if (src == "search") qf_refocus("inv");
       }, { sorts: BAG_SORTS }),
     );
   }
@@ -442,17 +453,24 @@ function inv_panel(tmp_p) {
       tmp_p.appendChild(elv("div", "mini", "No compatible item carried for this slot."));
     else tmp_p.appendChild(elv("div", "mini", "No item matches this filter."));
   }
-  var per = qpage_size("inv", 12);
+  var holder = elv("div", "invfill");
+  tmp_p.appendChild(holder);
+  qpage_fit("inv", holder, (per) => inv_fill_rows(holder, list, per), 4, 40);
+}
+function inv_fill_rows(holder, list, per) {
+  holder.innerHTML = "";
+  var box = elv("div", "listfill");
+  holder.appendChild(box);
   var p_start = qpage_start("inv", per);
   var shown = Math.min(per, Math.max(0, list.length - p_start));
   list.slice(p_start, p_start + per).forEach((row) => {
     if (row.coin) {
-      tmp_p.appendChild(coin_li(row));
+      box.appendChild(coin_li(row));
       return;
     }
-    tmp_p.appendChild(inv_row_el(row));
+    box.appendChild(inv_row_el(row));
   });
-  expand_nav(tmp_p, shown, list.length, "inv", 12, () => panel());
+  expand_nav(holder, shown, list.length, "inv", per, () => panel(), true);
 }
 function inv_row_el(row) {
   var hero_ent = STATE.hero;
@@ -470,6 +488,7 @@ function inv_row_el(row) {
   r2.appendChild(
     elv("span", "itw", fmt_kg3(tmp_m.kg) + " · " + Math.round((row.price || 0) * eff_price()) + "g"),
   );
+  r2.appendChild(item_quick_acts(row));
   li.appendChild(r2);
   if (typeof drag_hook == "function") drag_hook(li, () => hero_ent.bag[hero_ent.bag.indexOf(row)], "inv");
   li.onclick = (ev) => {
@@ -553,6 +572,10 @@ if (typeof DRAG != "undefined" && typeof drag_ghost_show == "function") {
             if (pend.from == "inv") {
               if (pend.it.kind == "use") {
                 notify("Consumables cannot be equipped.");
+                return;
+              }
+              if (pend.it.kind == "mat") {
+                notify("Materials cannot be equipped.");
                 return;
               }
               if (!gear_slot_fits(pend.it, slot)) {

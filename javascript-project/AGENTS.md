@@ -2,7 +2,7 @@
 
 "Unknown World" — open-world turn-based roguelike RPG in vanilla HTML/CSS/JS. No frameworks, no
 build step, no dependencies: double-click `index.html` and it runs from `file://`. Deliverable is
-this folder. Current version: v1.37.0 (see `docs/changelogs/v1.37.0.md`).
+this folder. Current version: v1.49.0 (see `docs/changelogs/v1.49.0.md`).
 
 ## Hard rules
 
@@ -54,6 +54,23 @@ ui_trade -> ui_cont -> ui_panels -> ui_inv -> ui_create -> ui_saves -> ui_mods -
 
 Document behavioral changes in `docs/changelogs/<version>.md`, not in AGENTS.md. AGENTS.md is rules
 only: keep it under 100 lines with no line over 300 characters.
+
+## Bug-fix procedure (follow in order, do not wander)
+
+1. Locate, do not explore: pick the exact symbol from the report, `grep -n` it, read the matching
+   region ±40 lines. `docs/architecture.md` is the map; `docs/gotchas.md` lists the traps. Read a
+   file region ONCE; never re-read whole files.
+2. Notes first: if `AGENT_NOTES.md` (repo root, gitignored scratchpad) is missing, create it
+   BEFORE reading any code; one line per finding — file, line, symbol, decision. After any
+   context compaction, re-read AGENT_NOTES.md FIRST; never re-explore code it already covers.
+3. One scoped bug = one agent. Do not spawn subagents for it; their context is not shared and their
+   summaries re-enter as if new.
+4. Before changing any shared function's signature, grep ALL call sites and list them in
+   AGENT_NOTES.md. Prefer gating at call sites over adding required parameters (see gotchas:
+   "Gate entity drawing in the draw_tiles collector"). reg_v141 fails on extra-argument calls.
+5. Verify: `node scripts/dev/name_check.js` then `node tests/runner.js` (default), plus
+   `node tests/runner.js bot` for behavioral changes. Add or update a reg suite for the bug
+   (rule 8); a bug without a failing-then-passing test is not fixed.
 
 ## Version invariants worth remembering
 

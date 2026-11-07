@@ -406,10 +406,57 @@ function town_npc_make(reg, slot) {
     tmp_n.anchor_r = 14;
   } else {
     tmp_n = gen_npc_wander(slot.role, slot.x, slot.y);
-    if (slot.kind == "villager") tmp_n.fac = "town";
+    if (slot.kind == "villager") {
+      tmp_n.fac = "town";
+      var hspot = town_house_claim(reg, tmp_n);
+      if (hspot) {
+        tmp_n.house = { x: hspot.x, y: hspot.y, hw: hspot.hw, hh: hspot.hh };
+        tmp_n.anchor = { x: hspot.x, y: hspot.y };
+        tmp_n.anchor_r = 9;
+      }
+    }
   }
   tmp_n.tn = slot.tn;
   return tmp_n;
+}
+
+function town_house_claim(reg, npc_ent) {
+  if (!STATE || !reg) return null;
+  var spots = town_building_spots(reg.sx, reg.sy, reg.x, reg.y);
+  var houses = spots.filter((sl) => !sl.kind);
+  if (!houses.length) return null;
+  STATE.house_claims = STATE.house_claims || {};
+  var prefix = reg.sx + "_" + reg.sy + "_";
+  var own_key = null;
+  Object.keys(STATE.house_claims).forEach((hk) => {
+    if (own_key || hk.indexOf(prefix) != 0) return;
+    var rec = STATE.house_claims[hk];
+    if (rec && npc_ent.tn && rec.tn == npc_ent.tn) own_key = hk;
+  });
+  if (own_key) {
+    var bits = own_key.slice(prefix.length).split(",");
+    var own_x = +bits[0],
+      own_y = +bits[1];
+    var mine = null;
+    houses.forEach((sl) => {
+      if (!mine && sl.x == own_x && sl.y == own_y) mine = sl;
+    });
+    if (mine) {
+      STATE.house_claims[own_key] = { id: npc_ent.id, tn: npc_ent.tn || "" };
+      return mine;
+    }
+  }
+  var taken = {};
+  Object.keys(STATE.house_claims).forEach((hk) => {
+    if (hk.indexOf(prefix) != 0) return;
+    var rec = STATE.house_claims[hk];
+    if (rec && rec.id && rec.id != npc_ent.id && rec.tn != npc_ent.tn && npc_by_tn(rec.tn)) taken[hk.slice(prefix.length)] = 1;
+  });
+  var free = houses.filter((sl) => !taken[sl.x + "," + sl.y]);
+  var pick_from = free.length ? free : houses;
+  var sl = pick_from[hash("hs" + npc_ent.id) % pick_from.length];
+  STATE.house_claims[prefix + sl.x + "," + sl.y] = { id: npc_ent.id, tn: npc_ent.tn || "" };
+  return sl;
 }
 
 function town_beds(reg) {

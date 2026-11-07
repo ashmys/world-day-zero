@@ -274,6 +274,56 @@ function pack_world() {
     npcs: WORLD.npcs,
   };
 }
+function chunk_grid_migrate(list) {
+  var out = [];
+  var parts = {};
+  (list || []).forEach((tmp_c) => {
+    if (!tmp_c || !tmp_c.t || !tmp_c.k) return;
+    if (tmp_c.t.length == CS * CS) {
+      out.push(tmp_c);
+      return;
+    }
+    var key_xy = tmp_c.k.split(",");
+    var ocx = +key_xy[0],
+      ocy = +key_xy[1];
+    if (isNaN(ocx) || isNaN(ocy)) return;
+    var old_cs = Math.round(Math.sqrt(tmp_c.t.length));
+    if (!old_cs || old_cs * old_cs != tmp_c.t.length || old_cs == CS) return;
+    var old_seen = rle_unpack(tmp_c.s, old_cs * old_cs);
+    for (var ly = 0; ly < old_cs; ly++)
+      for (var lx = 0; lx < old_cs; lx++) {
+        var idx = ly * old_cs + lx;
+        var wx = ocx * old_cs + lx,
+          wy = ocy * old_cs + ly;
+        var ncx = Math.floor(wx / CS),
+          ncy = Math.floor(wy / CS);
+        var nk = ncx + "," + ncy;
+        if (!parts[nk]) parts[nk] = { cells: {}, n: 0 };
+        var slot = (wy - ncy * CS) * CS + (wx - ncx * CS);
+        if (parts[nk].cells[slot]) continue;
+        parts[nk].cells[slot] = { t: tmp_c.t[idx], s: old_seen[idx] || 0 };
+        parts[nk].n++;
+      }
+  });
+  for (var pk in parts) {
+    var part = parts[pk];
+    if (part.n < CS * CS) continue;
+    var nt = "";
+    var ns = new Uint8Array(CS * CS);
+    var full = true;
+    for (var slot2 = 0; slot2 < CS * CS; slot2++) {
+      if (!part.cells[slot2]) {
+        full = false;
+        break;
+      }
+      nt += part.cells[slot2].t;
+      ns[slot2] = part.cells[slot2].s;
+    }
+    if (!full) continue;
+    out.push({ k: pk, v: 1, s: rle_pack(ns), t: nt });
+  }
+  return out;
+}
 function unpack_world(tmp_d) {
   if (typeof obj_at_cache_bump == "function") obj_at_cache_bump();
   WORLD = {
@@ -288,7 +338,7 @@ function unpack_world(tmp_d) {
     z: tmp_d.z || 0,
     layers: {},
   };
-  (tmp_d.chunks || []).forEach((tmp_c) => {
+  chunk_grid_migrate(tmp_d.chunks).forEach((tmp_c) => {
     var text = tmp_c.k.split(",");
     WORLD.chunks[tmp_c.k] = {
       cx: +text[0],
@@ -301,7 +351,7 @@ function unpack_world(tmp_d) {
   });
   if (tmp_d.other && tmp_d.other.chunks) {
     var stash = { chunks: {}, mobs: tmp_d.other.mobs || [], npcs: tmp_d.other.npcs || [], ground: tmp_d.other.ground || [] };
-    tmp_d.other.chunks.forEach((tmp_c) => {
+    chunk_grid_migrate(tmp_d.other.chunks).forEach((tmp_c) => {
       var text2 = tmp_c.k.split(",");
       stash.chunks[tmp_c.k] = {
         cx: +text2[0],
@@ -339,12 +389,14 @@ function state_migrate(st) {
   if (!st.extra_objs) st.extra_objs = {};
   if (!st.doors) st.doors = {};
   if (!st.bed_claims) st.bed_claims = {};
+  if (!st.house_claims) st.house_claims = {};
   if (!st.chest_open) st.chest_open = {};
   if (!st.chest_store) st.chest_store = {};
   if (!st.town_chests) st.town_chests = {};
   if (!st.obj_regrow) st.obj_regrow = {};
   if (!st.grow_count) st.grow_count = {};
   st.sleep = null;
+  if (!st.searched) st.searched = {};
   if (!st.hints) st.hints = {};
   if (st.intro_seen == null) st.intro_seen = 1;
   if (st.ev_cd == null) st.ev_cd = 0;
@@ -367,6 +419,8 @@ function state_migrate(st) {
     if (st.hero.extra_passives == null) st.hero.extra_passives = [];
     if (st.hero.neg_skills == null) st.hero.neg_skills = [];
   }
+  if (!st.shortcuts) st.shortcuts = null;
+  if (!st.counter_debt) st.counter_debt = 0;
 }
 function slot_name(slot) {
   if (slot == "auto") return "Autosave";
@@ -704,6 +758,10 @@ function ls_store_raw(slot, raw) {
     return;
   }
   ls_set("slot_" + slot, raw);
+}
+function slot_readable(slot) {
+  var tmp_d = save_decode(ls_get("slot_" + slot));
+  return !!tmp_d && !!tmp_d.S;
 }
 function slot_info(slot) {
   var tmp_d = save_decode(ls_get("slot_" + slot));

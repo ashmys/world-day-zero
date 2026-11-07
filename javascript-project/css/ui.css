@@ -1104,15 +1104,19 @@ body.light .modal.sheet {
 }
 .qarow {
         display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-        margin-top: 6px;
+        flex: none;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 4px;
+        margin-left: 2px;
 }
 .qarow .qa {
-        padding: 3px 9px;
-        font-size: 11.5px;
+        padding: 2px 7px;
+        font-size: 11px;
         min-width: 0;
         min-height: 0;
+        flex: none;
+        white-space: nowrap;
 }
 button.arm {
         filter: brightness(1.35);
@@ -1121,6 +1125,51 @@ button.arm {
 }
 .faclist .ds {
         margin-top: 4px;
+}
+.faclist .row {
+        flex-wrap: nowrap;
+}
+.faclist .relfac {
+        font-weight: 600;
+}
+.stchip {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 9px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+}
+.stbad {
+        color: #ff8f7a;
+        background: rgba(224, 86, 86, 0.16);
+}
+.stgood {
+        color: #8fe0a8;
+        background: rgba(76, 192, 122, 0.16);
+}
+.stmid {
+        color: #d8c48a;
+        background: rgba(216, 196, 110, 0.14);
+}
+#perfbox {
+        position: absolute;
+        top: calc(var(--tbh, 44px) + var(--lbh, 88px) + 10px);
+        left: 6px;
+        z-index: 30;
+        background: rgba(7, 9, 14, 0.82);
+        border: 1px solid var(--line2);
+        border-radius: 6px;
+        padding: 5px 8px;
+        font: 10.5px/1.5 "JetBrains Mono", ui-monospace, monospace;
+        color: #cfd6e0;
+        pointer-events: none;
+        white-space: pre;
+}
+#perfbox .phead {
+        color: #8fe0a8;
+        font-weight: 700;
 }
 .talkhead .mini {
         white-space: nowrap;
@@ -1776,4 +1825,190 @@ button.arm {
         bottom: 0;
         background: var(--bg);
         padding: 10px 0 2px;
+}
+
+/* v1.38: action-bar shortcut editor reorder controls */
+.shcell {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 4px;
+}
+.shcell .shmain {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+}
+.shcell .shmain > button {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+}
+.shorder {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        width: 30px;
+        flex: none;
+}
+.shorder button {
+        flex: 1;
+        min-height: 0;
+        min-width: 0;
+        padding: 0 2px;
+        font-size: 11px;
+        line-height: 1.2;
+}
+.shorder button:disabled {
+        opacity: 0.35;
+}
+
+/* v1.38: item panels pin Prev/Next to the bottom, rows fill the space between */
+.invfill,
+.colfill {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+}
+.listfill {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding-right: 2px;
+}
+.pagenav.pagefoot {
+        margin: 6px 0 0;
+        padding-top: 7px;
+        border-top: 1px solid var(--line2);
+}
+.pagenav.pagefoot button {
+        flex: 1;
+        min-height: 32px;
+        padding: 5px 12px;
+        font-size: 12.5px;
+}
+.equipbody .invside {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+}
+.modal.sheet .tradebody {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+}
+.tradebody .tradecols {
+        flex: 1;
+        min-height: 200px;
+}
+.tradebody .tradeinv {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+}
+@media (orientation: portrait) {
+        .invfill,
+        .colfill {
+                flex: none;
+        }
+        .listfill {
+                overflow-y: visible;
+        }
+        .pagenav.pagefoot button {
+                min-height: 30px;
+        }
+}
+
+/* v1.44: character creation fixed nav + top-left step indicator */
+.create2 {
+        padding-bottom: 96px;
+}
+.create2 .crenav {
+        position: fixed;
+        right: 18px;
+        bottom: 16px;
+        margin: 0;
+        padding: 8px 10px;
+        background: var(--bar);
+        border: 1px solid var(--line2);
+        border-radius: 10px;
+        z-index: 40;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.create2 .crenav button {
+        min-width: 96px;
+}
+.create2 .cresteps {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        z-index: 40;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        max-width: 52vw;
+        justify-content: flex-start;
+}
+.create2 .crestep {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 4px 10px;
+        border: 1px solid var(--line2);
+        border-radius: 999px;
+        font-size: 13px;
+        color: var(--dim);
+        background: var(--bar2);
+        white-space: nowrap;
+}
+.create2 .crestep .num {
+        font-weight: 700;
+        font-size: 12px;
+        opacity: 0.85;
+}
+.create2 .crestep.on {
+        color: var(--acc);
+        border-color: var(--acc);
+        background: var(--bar);
+        font-weight: 700;
+}
+.create2 .crestep.done {
+        color: var(--good);
+        border-color: var(--good);
+        opacity: 0.8;
+}
+@media (max-width: 720px) {
+        .create2 .cresteps {
+                max-width: 94vw;
+                top: 6px;
+                left: 6px;
+        }
+        .create2 .crestep {
+                font-size: 12px;
+                padding: 3px 8px;
+        }
+        .create2 .crenav {
+                right: 8px;
+                bottom: 10px;
+        }
+}
+/* v1.44: character template cards */
+.tplcard .tplact {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 4px;
+}
+.tplcard .tpldel:hover {
+        color: var(--bad);
+}
+.tplcard .tpled:hover {
+        color: var(--acc);
+}
+.inspic canvas {
+        width: 48px;
+        height: 48px;
+        display: block;
+        border-radius: 7px;
 }

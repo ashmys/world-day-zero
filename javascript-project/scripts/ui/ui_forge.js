@@ -4,10 +4,11 @@ function mods_body() {
     elv(
       "div",
       "mini",
-      "Mods merge into the content pools. Drop a folder with a mod.json into the mods/ folder next to index.html and it loads on boot — locally, on http hosting and on itch.io.",
+      "Mods merge into the content pools. Drop a folder with a mod.json into the mods/ folder next to index.html and it loads on boot — locally, on http hosting and on itch.io. The list below shows your custom mods only; built-in packs stay active without cluttering it.",
     ),
   );
-  MODLIST.forEach((mob_ent) => {
+  var user_list = mods_user_list();
+  user_list.forEach((mob_ent) => {
     var li = elv("div", "li");
     var row = elv("div", "row");
     row.appendChild(elv("span", "nm", mob_ent.name));
@@ -46,6 +47,8 @@ function mods_body() {
     li.appendChild(elv("div", "ds", parts.join(" · ")));
     elm.appendChild(li);
   });
+  if (!user_list.length)
+    elm.appendChild(elv("div", "mini", "No custom mods yet — the built-in starter pack is active in the background."));
   elm.appendChild(elv("div", "mini", "Folder mods live in mods/<folder>/mod.json next to index.html and load on boot."));
   var forge = elv("button", "pri", "Open structure forge");
   forge.onclick = () => {

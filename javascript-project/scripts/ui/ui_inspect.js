@@ -71,10 +71,11 @@ function ins_btns(body, defs) {
   });
   body.appendChild(row);
 }
-function ins_portrait(body, icon, col, name, sub) {
+function ins_portrait(body, icon, col, name, sub, pic_el) {
   var head = elv("div", "inshead");
   var pic = elv("div", "inspic");
-  pic.appendChild(icon_el(icon, 44, col || "var(--gold)"));
+  if (pic_el) pic.appendChild(pic_el);
+  else pic.appendChild(icon_el(icon, 44, col || "var(--gold)"));
   head.appendChild(pic);
   var tx = elv("div", "instx");
   tx.appendChild(elv("div", "nm", name));
@@ -82,6 +83,21 @@ function ins_portrait(body, icon, col, name, sub) {
   head.appendChild(tx);
   body.appendChild(head);
   return head;
+}
+function ins_tile_pic(wx, wy, ch) {
+  var cv = elv("canvas");
+  cv.width = 48;
+  cv.height = 48;
+  var c2 = cv.getContext("2d");
+  var off_x = (wx % 8) * 6;
+  var off_y = (wy % 8) * 6;
+  c2.save();
+  c2.translate(-off_x, -off_y);
+  try {
+    tile_tex(c2, ch, wx, wy, off_x, off_y, 48, DATA.tile_idx[ch]);
+  } catch (err) {}
+  c2.restore();
+  return cv;
 }
 function ent_job_line(ent) {
   var job = job_of(ent);
@@ -115,12 +131,14 @@ function inspect_tile(wx, wy) {
   var body = elv("div");
   var ch = tile_at(wx, wy);
   var tile_ent = DATA.tile_idx[ch];
+  var tile_pic = seen ? ins_tile_pic(wx, wy, ch) : null;
   ins_portrait(
     body,
     DATA.tile_inspect[ch] || DATA.tile_icon[ch] || "map",
     tile_ent ? tile_ent.ink : "#888",
     "Tile " + wx + ", " + wy + " — " + (tile_ent ? tile_ent.name : "unknown"),
     desc_tile(ch) + " · Distance " + dist_val + " · danger " + Math.round(danger_at(wx, wy)) + (seen ? "" : " · unexplored"),
+    tile_pic,
   );
   var tacts = [];
   if (dist_val == 0) {
@@ -228,9 +246,12 @@ function inspect_tile(wx, wy) {
       ins_row(box, "HP", Math.max(0, mob_ent.hp) + "/" + mob_ent.hp_max);
       ins_row(box, "Attack", mob_ent.atk);
       ins_row(box, "Defense", mob_ent.def);
+      ins_row(box, "Crit rating", ent_crit_rating(mob_ent));
+      ins_row(box, "Dodge rating", ent_dodge_rating(mob_ent));
       ins_row(box, "Sex", mob_ent.sex || "unknown");
       ins_row(box, "Age", age_text(mob_ent));
       ins_row(box, "Faction", fac_label(mob_ent.fac) + " (" + stance_desc(stance(mob_ent.fac, "player")) + ")");
+      box.appendChild(elv("div", "ds", desc_fac(mob_ent.fac)));
       ins_row(box, "Class", ent_job_line(mob_ent));
       ins_row(box, "Danger tier", mob_ent.danger);
       if (mob_ent.range > 0) ins_row(box, "Ranged", "range " + mob_ent.range + " · ammo " + (mob_ent.ammo || 0));
@@ -287,11 +308,14 @@ function inspect_tile(wx, wy) {
     );
     ins_stats_toggle(nb, (box) => {
       ins_row(box, "Faction", fac_label(npc_ent.fac) + " (" + stance_desc(stance(npc_ent.fac, "player")) + ")");
+      box.appendChild(elv("div", "ds", desc_fac(npc_ent.fac)));
       ins_row(box, "Role", npc_ent.role);
       ins_row(box, "Sex", npc_ent.sex || "unknown");
       ins_row(box, "Age", age_text(npc_ent));
       ins_row(box, "Class", ent_job_line(npc_ent));
       ins_row(box, "HP", Math.max(0, npc_ent.hp == null ? 1 : npc_ent.hp) + "/" + (npc_ent.hp_max || 1));
+      ins_row(box, "Crit rating", ent_crit_rating(npc_ent));
+      ins_row(box, "Dodge rating", ent_dodge_rating(npc_ent));
       if (npc_ent.inv && npc_ent.inv.length) ins_row(box, "Pack", npc_ent.inv.map((wx_2) => wx_2.name + (wx_2.n ? " x" + wx_2.n : "")).join(", "));
     });
     var nacts = [];
@@ -394,13 +418,13 @@ function inspect_tile(wx, wy) {
           },
         });
       } else {
-        var tool_ok = !!has_tool(STATE.hero, ws.tool);
+        var tool_ok = !!work_tool_for(STATE.hero, ws.tool, true);
         if (tool_ok)
           wacts.push({
             t: ws.verb.charAt(0).toUpperCase() + ws.verb.slice(1) + " (" + work_tool_name(ws.tool) + ")",
             pri: 1,
             fn: () => {
-              work_tile(wx, wy);
+              work_tile(wx, wy, false, true);
               refresh();
             },
           });
