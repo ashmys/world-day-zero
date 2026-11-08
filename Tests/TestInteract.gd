@@ -88,9 +88,9 @@ func _teleport(h: Dictionary, wx: int, wy: int) -> void:
 	WORLD.fov()
 	WORLD.ensure_chunks()
 
-func _bag_index_of(h: Dictionary, name: String) -> int:
+func _bag_index_of(h: Dictionary, item_name: String) -> int:
 	for i in range((h["bag"] as Array).size()):
-		if str(h["bag"][i].get("name", "")) == name:
+		if str(h["bag"][i].get("name", "")) == item_name:
 			return i
 	return -1
 

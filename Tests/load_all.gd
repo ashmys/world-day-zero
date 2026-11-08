@@ -18,17 +18,17 @@ func _scan(path: String) -> void:
 		failures += 1
 		return
 	dir.list_dir_begin()
-	var name := dir.get_next()
-	while name != "":
-		var full := path + "/" + name
+	var entry := dir.get_next()
+	while entry != "":
+		var full := path + "/" + entry
 		if dir.current_is_dir():
 			_scan(full)
-		elif name.ends_with(".gd"):
+		elif entry.ends_with(".gd"):
 			var res := ResourceLoader.load(full, "Script", ResourceLoader.CACHE_MODE_REPLACE)
 			if res == null:
 				print("FAIL: " + full)
 				failures += 1
 			else:
 				print("PASS: " + full)
-		name = dir.get_next()
+		entry = dir.get_next()
 	dir.list_dir_end()

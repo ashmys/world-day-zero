@@ -1,7 +1,8 @@
 # World Day Zero — Agent Rules
 
-Godot 4.7.x project (`godot` alias on PATH). MCP toolkit exists but is optional — never use
-it unless explicitly asked. Read **Docs/architecture.md** before exploring code, and
+Godot 4.7.x project (`godot` alias on PATH). Use both paths for Godot work: the MCP toolkit
+(**Docs/mcp_toolkit.md**) for editor-driven edits/inspection/validation, and files + CLI —
+verify either way. Read **Docs/architecture.md** before exploring code, and
 **Docs/godot_docs.md** for the CLI. Changelog lives in **Docs/changelog/** — AGENTS.md is
 rules only, not a changelog or manual.
 
@@ -43,6 +44,7 @@ rules only, not a changelog or manual.
 |---|---|
 | `Docs/architecture.md` | System map, data model, turn pipeline, conventions. Read this instead of scanning every file. |
 | `Docs/godot_docs.md` | Condensed CLI reference + pointers for reading further (`godot -h`, official docs, `--doctool`). |
+| `Docs/mcp_toolkit.md` | MCP toolkit: config location, tool groups, doc/fix workflow, driving the bridge directly. |
 | `Docs/changelog/*.md` | Changelog entries. **Keep only the latest 3**; move nothing here into AGENTS.md. |
 | `CONVERSION.md` | JS→Godot port status and file mapping. |
 
@@ -60,6 +62,7 @@ godot --path . res://Scenes/Main.tscn -- --auto-run --capture=3 --capture-every=
 godot --path . --resolution 1280x720 res://Tests/Profile.tscn -- --profile-frames=400 --profile-turns=50
 godot --path . --frame-delay 18 --print-fps res://Tests/Profile.tscn   # 10x CPU throttle
 godot --doctool godot_docs_xml                        # dump engine API XML (gitignored) for grep/xmlstarlet lookups
+python -I tools/docquery.py <cmd> ...                 # query godot_docs_xml without godot/xmlstarlet (Docs/godot_docs.md)
 ```
 - Test scenes: `Smoke`, `TestTravel`, `TestBgm`, `TestMods`, `TestAdv`, `TestInteract`,
   `LoadAll` (compile check), `Profile`/`TurnMicro` (budgets), `UiTour` (windowed UI walkthrough

@@ -43,3 +43,14 @@
   identity, zero-warning policy with whole-function rename checks).
 - Intermittent "2 ObjectDB instances leaked at exit" observed once on a headless run,
   not reproducible since; watch it.
+- Round-2 warnings audit via MCP `lsp_project_diagnostics` found 11 residual warnings
+  (6 files, mostly Tests/) — fixed: unused `hero`/`did`/`ground_before` removed, shadowed
+  `name` renamed (`entry` in load_all.gd, `item_name` in TestInteract.gd), narrowing
+  `Performance.get_monitor` results wrapped in `int()` (profile.gd), intended integer
+  divisions annotated (TestTravel.gd), and the instance call repointed to
+  `Minimap._sector_chunk_char` (TestTravel.gd). LSP re-scan: 54/54 files clean;
+  Smoke/TestTravel/TestInteract/LoadAll all green.
+- MCP toolkit registered in `.zcode/config.json` under `mcp.servers` — the addon-written
+  root `.mcp.json` is not read by the harness. New `Docs/mcp_toolkit.md`;
+  `godot_docs.md` gains the xmlstarlet (`xml.exe`) / `MSYS_NO_PATHCONV=1` caveat and
+  `tools/docquery.py`; `AGENTS.md` intro now points at the toolkit.

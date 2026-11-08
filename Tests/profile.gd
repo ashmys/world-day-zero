@@ -29,7 +29,7 @@ func _ready() -> void:
 	var h = STATE.hero()
 	var derived := Hero.calc_derived(h)
 	h["hp"] = int(derived["hp_max"])
-	mem_start = Performance.get_monitor(Performance.MEMORY_STATIC)
+	mem_start = int(Performance.get_monitor(Performance.MEMORY_STATIC))
 	mem_max = mem_start
 	frame_ticks = Time.get_ticks_usec()
 
@@ -45,10 +45,10 @@ func _process(_delta: float) -> void:
 		setup_ms_samples.append(RenderingServer.get_frame_setup_time_cpu())
 		var mem := Performance.get_monitor(Performance.MEMORY_STATIC)
 		if mem > mem_max:
-			mem_max = mem
+			mem_max = int(mem)
 		var dc := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		if dc > draw_calls_max:
-			draw_calls_max = dc
+			draw_calls_max = int(dc)
 	frames_done += 1
 	if frames_done >= frames_total:
 		phase = "turns"

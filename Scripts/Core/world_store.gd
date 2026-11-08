@@ -1004,7 +1004,6 @@ func swap_world_layer(new_z: int) -> void:
 	fov()
 
 func stash_layer(zv: int) -> void:
-	var hero = STATE.hero()
 	var keep := {}
 	var kept := 0
 	var keys: Array = world[&"chunks"].keys()

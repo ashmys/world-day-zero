@@ -44,16 +44,26 @@ Everything after `--` reaches `OS.get_cmdline_user_args()`. Project harnesses us
 `godot --doctool godot_docs_xml` regenerates `godot_docs_xml/` (gitignored, ~1000 class XMLs).
 The schema is `<class name="X" inherits="Y">` with `<brief_description>`, `<methods>`,
 `<members>`, `<signals>`, `<constants>`, plus `<annotation>` entries in `@GDScript.xml`.
+`--gdscript-docs` needs the `res://` path form (`--doctool <out> --gdscript-docs res://Scripts`);
+a bare relative path crashes 4.7.2-steam. It dumps one XML per script class (structure only in
+this zero-comment project).
 Query patterns:
 ```bash
 grep -rn "method name=\"queue_free\"" godot_docs_xml/                     # find a method
-xmlstarlet sel -t -v "/class/@inherits" godot_docs_xml/doc/classes/CharacterBody2D.xml
+python -I tools/docquery.py method CharacterBody2D move_and_slide          # project helper
+python -I tools/docquery.py enum INLINE_ALIGNMENT                          # enums live in @GlobalScope.xml
+MSYS_NO_PATHCONV=1 xmlstarlet sel -t -v "/class/@inherits" godot_docs_xml/doc/classes/CharacterBody2D.xml
 find godot_docs_xml -iname "*button*.xml"                                 # class by name
-python -I -c "..."                                                        # no xmlstarlet installed; python works too
 ```
-Note: the dump's `<description>` bodies can be empty in Steam builds; for prose use the
-official docs. GDScript analyzer warnings (`STATIC_CALLED_ON_INSTANCE`, …) are editor-side
-only — they never appear in runtime/headless console output.
+xmlstarlet is installed (choco) as **`xml.exe`**; in Git Bash every XPath starting with `/`
+needs the `MSYS_NO_PATHCONV=1` prefix or it is rewritten to `C:/Program Files/Git/...`.
+`tools/docquery.py` subcommands: brief, inherits, methods, method, signals, members,
+constants, enum, find, search, subclasses.
+Note: the dump's `<description>` bodies are empty in Steam builds — for prose use the
+official docs or MCP `lsp_hover` (see `mcp_toolkit.md`). Signals appear only in the class
+that declares them (`pressed`/`toggled` are BaseButton's, not Button's). GDScript analyzer
+warnings (`STATIC_CALLED_ON_INSTANCE`, …) are editor-side only — they never appear in
+runtime/headless console output; audit with MCP `lsp_project_diagnostics`.
 
 ## Engine conventions enforced in this project
 - Indentation: TABS ONLY (Godot default; space-indented GDScript is a bug).

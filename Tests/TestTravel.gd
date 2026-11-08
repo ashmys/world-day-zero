@@ -21,7 +21,9 @@ func _pick_target(hx: int, hy: int) -> Variant:
 				var sy := hsy + dy
 				if Travel.sector_impassable(sx, sy):
 					continue
+				@warning_ignore("integer_division")
 				var probe_x: int = sx * DATA.TSEC + DATA.TSEC / 2
+				@warning_ignore("integer_division")
 				var probe_y: int = sy * DATA.TSEC + DATA.TSEC / 2
 				if not Travel.travel_probe_open(probe_x, probe_y):
 					continue
@@ -116,7 +118,7 @@ func _ready() -> void:
 		if str(mk["kind"]) == "town":
 			town_found = true
 	check(town_found, "spawn town marker discovered")
-	var ch: Variant = mm._sector_chunk_char(int(nh2["pos"]["x"]), int(nh2["pos"]["y"]))
+	var ch: Variant = Minimap._sector_chunk_char(int(nh2["pos"]["x"]), int(nh2["pos"]["y"]))
 	check(ch != null, "hero tile char readable from seen chunk")
 	mm.set_mode("near")
 	mm.queue_redraw()

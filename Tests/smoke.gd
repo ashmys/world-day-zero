@@ -33,11 +33,9 @@ func _ready() -> void:
 	var moved := 0
 	for i in range(60):
 		var dirs := [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1]]
-		var did := false
 		for d in dirs:
 			if Act.move_player(int(d[0]), int(d[1])):
 				moved += 1
-				did = true
 				Turn.end_turn()
 				break
 	check(moved > 40, "hero moved " + str(moved) + "/60")
@@ -75,7 +73,6 @@ func _ready() -> void:
 		steps += 1
 	check(STATE.state.get("sleep", null) == null, "sleep completes")
 	check(int(STATE.state["day"]) >= 1, "day advances")
-	var ground_before: int = (WORLD.world["ground"] as Array).size()
 	WORLD.world["ground"].append({"kind": "gold", "x": int(h["pos"]["x"]), "y": int(h["pos"]["y"]), "n": 25})
 	Act.pickup()
 	check(int(h["gold"]) >= 25, "gold pickup")
