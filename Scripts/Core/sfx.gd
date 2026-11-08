@@ -1,3 +1,4 @@
+class_name SfxStore
 extends Node
 
 const SAMPLE_RATE: int = 22050

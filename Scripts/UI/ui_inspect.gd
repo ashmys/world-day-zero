@@ -79,13 +79,14 @@ static func inspect_tile(wx: int, wy: int) -> void:
 		return
 	if UI.modal_open():
 		UI.close_modal()
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	var dist_val := Rng.dist(wx, wy, int(h["pos"]["x"]), int(h["pos"]["y"]))
 	var seen := WORLD.seen_at(wx, wy)
 	var vis := WORLD.vis_has(wx, wy)
 	var ch := WORLD.tile_at(wx, wy)
-	var td = WorldStore.tile_def(ch)
+	var td: Variant = WorldStore.tile_def(ch)
 	WorldRenderer.overlay_state["ins"] = {"x": wx, "y": wy}
+	WorldRenderer.request_frame()
 	var v: VBoxContainer = UI._modal_base("Inspect tile")["v"]
 	var head := "Tile " + str(wx) + ", " + str(wy)
 	if td != null:
@@ -115,6 +116,7 @@ static func inspect_tile(wx: int, wy: int) -> void:
 
 static func inspect_close() -> void:
 	WorldRenderer.overlay_state.erase("ins")
+	WorldRenderer.request_frame()
 	UI.close_modal()
 
 static func _yes_no(val: bool) -> String:
@@ -123,7 +125,7 @@ static func _yes_no(val: bool) -> String:
 	return "no"
 
 static func _tile_desc(ch: String) -> String:
-	var td = WorldStore.tile_def(ch)
+	var td: Variant = WorldStore.tile_def(ch)
 	if td == null:
 		return "Unknown ground."
 	if TILE_DESC.has(ch):
@@ -233,7 +235,7 @@ static func _ins_hero(v: VBoxContainer, h: Dictionary) -> void:
 	_ins_row(v, "Gold", str(int(h["gold"])) + " coins")
 
 static func _ins_mob(v: VBoxContainer, wx: int, wy: int, vis: bool, dist_val: int) -> void:
-	var m = WORLD.mob_at(wx, wy)
+	var m: Variant = WORLD.mob_at(wx, wy)
 	if m == null or (not vis and int(m.get("mark", 0)) <= 0):
 		return
 	UI._row(v, str(m["name"]), Color(0.9, 0.65, 0.6))
@@ -268,7 +270,7 @@ static func _ins_mob(v: VBoxContainer, wx: int, wy: int, vis: bool, dist_val: in
 		UI._row(v, "Tap the tile to auto-walk closer.", Color(0.75, 0.8, 0.9))
 
 static func _ins_npc(v: VBoxContainer, wx: int, wy: int, vis: bool, dist_val: int) -> void:
-	var n = WORLD.npc_at(wx, wy)
+	var n: Variant = WORLD.npc_at(wx, wy)
 	if n == null or not vis:
 		return
 	UI._row(v, str(n["name"]), Color(0.6, 0.8, 0.9))
@@ -295,7 +297,7 @@ static func _ins_npc(v: VBoxContainer, wx: int, wy: int, vis: bool, dist_val: in
 static func _ins_ground(v: VBoxContainer, wx: int, wy: int, seen: bool, dist_val: int) -> void:
 	if not seen:
 		return
-	var g = WORLD.ground_at(wx, wy)
+	var g: Variant = WORLD.ground_at(wx, wy)
 	if g == null:
 		return
 	var gname := "gold x" + str(int(g.get("n", 0)))
@@ -321,10 +323,10 @@ static func _ins_ground(v: VBoxContainer, wx: int, wy: int, seen: bool, dist_val
 static func _ins_site(v: VBoxContainer, wx: int, wy: int, seen: bool, dist_val: int) -> void:
 	if not seen:
 		return
-	var o = WORLD.obj_at(wx, wy)
+	var o: Variant = WORLD.obj_at(wx, wy)
 	if o == null:
 		var ch := WORLD.tile_at(wx, wy)
-		var tw = DATA.world["tile_work"].get(ch, null)
+		var tw: Variant = DATA.world["tile_work"].get(ch, null)
 		if tw == null:
 			return
 		UI._row(v, str(WorldStore.tile_def(ch).get("name", ch)), Color(0.8, 0.75, 0.6))

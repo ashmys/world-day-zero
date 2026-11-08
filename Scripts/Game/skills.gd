@@ -107,7 +107,7 @@ static func skill_def(id: String) -> Variant:
 		for sk in cc[&"skills"]:
 			if sk[&"id"] == id:
 				return sk
-	var art = TREE_ARTS.get(id, null)
+	var art: Variant = TREE_ARTS.get(id, null)
 	if art != null:
 		return {"id": id, "name": art[&"name"], "mp": art[&"mp"], "txt": art[&"txt"], "art": 1}
 	return null
@@ -116,7 +116,7 @@ static func skill_shape(id: String) -> Dictionary:
 	return SKILL_SHAPES.get(id, {"shape": "single", "reach": 1})
 
 static func tree_art_ok(h: Dictionary, id: String) -> bool:
-	var art = TREE_ARTS.get(id, null)
+	var art: Variant = TREE_ARTS.get(id, null)
 	if art == null:
 		return true
 	if int(h.get(&"mp", 0)) < int(art[&"mp"]):
@@ -211,12 +211,14 @@ static func tgt_begin(id: String) -> void:
 	var sp := skill_shape(id)
 	WorldRenderer.overlay_state[&"tgt"] = {"id": id, "shape": str(sp[&"shape"]), "reach": int(sp[&"reach"])}
 	WorldRenderer.mode_stamp()
+	WorldRenderer.request_frame()
 	LOG.notify(str(sk[&"name"]) + ": pick a highlighted tile — Esc or Cancel aborts.")
 
 static func tgt_cancel() -> void:
 	if not tgt_active():
 		return
 	WorldRenderer.overlay_state.erase(&"tgt")
+	WorldRenderer.request_frame()
 	LOG.notify("Targeting cancelled.")
 
 static func tgt_tap(wx: int, wy: int) -> void:
@@ -228,6 +230,7 @@ static func tgt_tap(wx: int, wy: int) -> void:
 		LOG.notify("No valid target there — pick a highlighted tile, or Cancel.")
 		return
 	WorldRenderer.overlay_state.erase(&"tgt")
+	WorldRenderer.request_frame()
 	use_skill(id, {"x": wx, "y": wy})
 
 static func ranged_spot_block(wx: int, wy: int) -> bool:
@@ -316,7 +319,7 @@ static func tgt_hot_tiles(id: String) -> Array:
 static func cast_skill(id: String, tgt) -> void:
 	var h = STATE.hero()
 	var sk = skill_def(id)
-	var art = TREE_ARTS.get(id, null)
+	var art: Variant = TREE_ARTS.get(id, null)
 	var cost := int(sk[&"mp"])
 	if art != null and int(art.get(&"stam", 0)) > 0:
 		h[&"stam"] = int(h[&"stam"]) - int(art[&"stam"])

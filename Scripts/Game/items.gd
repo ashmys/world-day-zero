@@ -217,14 +217,14 @@ static func has_tool(ent: Dictionary, kind: String) -> Variant:
 	for slot in ["hand_r", "hand_l"]:
 		if found != null:
 			break
-		var git = ent[&"gear"].get(slot, null)
+		var git: Variant = ent[&"gear"].get(slot, null)
 		if git != null and item_tool(git) == kind:
 			found = git
 	return found
 
 static func wielded_tool(ent: Dictionary, kind: String) -> Variant:
 	for slot in ["hand_r", "hand_l", "hand_b1", "hand_b2"]:
-		var it = ent[&"gear"].get(slot, null)
+		var it: Variant = ent[&"gear"].get(slot, null)
 		if it != null and item_tool(it) == kind:
 			return it
 	return null
@@ -483,6 +483,7 @@ static func throw_begin(idx: int) -> bool:
 	Walk.stop_walk()
 	WorldRenderer.overlay_state[&"throw"] = {"idx": idx}
 	WorldRenderer.mode_stamp()
+	WorldRenderer.request_frame()
 	LOG.notify("Pick a tile to throw the item — Esc or Cancel aborts.")
 	return true
 
@@ -497,6 +498,7 @@ static func throw_gold_begin(amount: int) -> bool:
 	Walk.stop_walk()
 	WorldRenderer.overlay_state[&"throw"] = {"gold": n}
 	WorldRenderer.mode_stamp()
+	WorldRenderer.request_frame()
 	LOG.notify("Pick a tile to throw the gold — Esc or Cancel aborts.")
 	return true
 
@@ -504,6 +506,7 @@ static func throw_cancel() -> void:
 	if not throw_active():
 		return
 	WorldRenderer.overlay_state.erase(&"throw")
+	WorldRenderer.request_frame()
 	LOG.notify("Throw cancelled.")
 
 static func throw_tap(wx: int, wy: int) -> void:
@@ -511,6 +514,7 @@ static func throw_tap(wx: int, wy: int) -> void:
 		return
 	var armed: Dictionary = WorldRenderer.overlay_state[&"throw"]
 	WorldRenderer.overlay_state.erase(&"throw")
+	WorldRenderer.request_frame()
 	if armed.has(&"gold"):
 		var n: int = int(armed[&"gold"])
 		if int(STATE.hero()[&"gold"]) < n:

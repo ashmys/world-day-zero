@@ -37,7 +37,14 @@ var preview_order: Array = []
 var build_queue: Array = []
 var queued: Dictionary = {}
 var dirty_preview: Dictionary = {}
-var epoch: String = ""
+var _ep_seed: String = ""
+var _ep_z: int = 2147483647
+var _ep_all: int = -1
+var _force_draw: bool = true
+var _last_h := Vector2i(2147483647, 2147483647)
+var _last_turn: int = -1
+var _last_q: int = -1
+var _sort_center := Vector2.ZERO
 var drag_from: Vector2 = Vector2.ZERO
 var dragging: bool = false
 var drag_moved: bool = false
@@ -75,13 +82,18 @@ func _process(_delta: float) -> void:
 	var should := STATE.state != null and str(STATE.state[&"phase"]) == "play"
 	if visible != should:
 		visible = should
+		_force_draw = true
 	if not enabled or not is_visible_in_tree():
 		return
 	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
 		return
-	var ep := _cache_epoch()
-	if ep != epoch:
-		epoch = ep
+	var seed_txt := str(STATE.state["seed_text"])
+	var zv := WORLD.z()
+	var all_seen := int(WORLD.world.get("all_seen", 0))
+	if seed_txt != _ep_seed or zv != _ep_z or all_seen != _ep_all:
+		_ep_seed = seed_txt
+		_ep_z = zv
+		_ep_all = all_seen
 		rough_tex = {}
 		rough_order = []
 		preview_tex = {}
@@ -89,12 +101,21 @@ func _process(_delta: float) -> void:
 		build_queue = []
 		queued = {}
 		dirty_preview = {}
+		_force_draw = true
 	_pump_build()
-	queue_redraw()
+	var h: Variant = STATE.hero()
+	var hp := Vector2i(int(h["pos"]["x"]), int(h["pos"]["y"]))
+	var t := int(STATE.state["turn"])
+	if _force_draw or hp != _last_h or t != _last_turn or build_queue.size() != _last_q:
+		_force_draw = false
+		_last_h = hp
+		_last_turn = t
+		_last_q = build_queue.size()
+		queue_redraw()
 
 func _view_center() -> Vector2:
 	if follow:
-		var h = STATE.hero()
+		var h: Variant = STATE.hero()
 		if h != null:
 			return Vector2(float(int(h["pos"]["x"])), float(int(h["pos"]["y"])))
 	return cam
@@ -146,17 +167,8 @@ func _pump_build() -> void:
 	build_queue = keep
 	if build_queue.is_empty():
 		return
-	var sort_center := c0
-	build_queue.sort_custom(func(a, b):
-		var pa := 0
-		if str(a["kind"]) == "preview":
-			pa = 1
-		var pb := 0
-		if str(b["kind"]) == "preview":
-			pb = 1
-		if pa != pb:
-			return pa < pb
-		return _sec_dist(int(a["sx"]), int(a["sy"]), sort_center) < _sec_dist(int(b["sx"]), int(b["sy"]), sort_center))
+	_sort_center = c0
+	build_queue.sort_custom(_cmp_build)
 	var n := 0
 	while build_queue.size() > 0 and n < 2:
 		var it2: Dictionary = build_queue.pop_front()
@@ -166,6 +178,17 @@ func _pump_build() -> void:
 		else:
 			build_preview_tex(int(it2["sx"]), int(it2["sy"]))
 		n += 1
+
+func _cmp_build(a: Dictionary, b: Dictionary) -> bool:
+	var pa := 0
+	if str(a["kind"]) == "preview":
+		pa = 1
+	var pb := 0
+	if str(b["kind"]) == "preview":
+		pb = 1
+	if pa != pb:
+		return pa < pb
+	return _sec_dist(int(a["sx"]), int(a["sy"]), _sort_center) < _sec_dist(int(b["sx"]), int(b["sy"]), _sort_center)
 
 func _erase_order(order: Array, key: String) -> void:
 	var idx := order.find(key)
@@ -369,7 +392,7 @@ func _struct_char_cands(wx: int, wy: int, cands: Variant, sx: int, sy: int) -> S
 func _rough_known(sx: int, sy: int) -> bool:
 	if WORLD.world == null or WORLD.z() >= 1:
 		return false
-	var hero = STATE.hero()
+	var hero: Variant = STATE.hero()
 	if hero == null:
 		return false
 	var hsx: int = WorldStore.sec_of(int(hero["pos"]["x"]))
@@ -611,7 +634,7 @@ func _draw() -> void:
 	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
 		_draw_chrome()
 		return
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	var c := _view_center()
 	if mode == "sector":
 		_draw_sector(c, h)
@@ -713,11 +736,11 @@ func _draw_sector_towns(c: Vector2, sc: float, ts: float) -> void:
 	if WORLD.z() > 0:
 		return
 	for t in WORLD.world["towns"]:
-		if not _poi_seen(int(t["x"]), int(t["y"])):
-			continue
 		var tpos := _w2s(float(int(t["x"])) + 0.5, float(int(t["y"])) + 0.5, c, sc)
 		var trr: float = maxf(2.5, float(t.get("r", DATA.TOWN_R)) * sc)
 		if tpos.x < -trr - 60.0 or tpos.y < -trr - 40.0 or tpos.x > size.x + trr + 60.0 or tpos.y > size.y + trr + 40.0:
+			continue
+		if not _poi_seen(int(t["x"]), int(t["y"])):
 			continue
 		draw_circle(tpos, trr, TOWN_FILL)
 		draw_arc(tpos, trr, 0, TAU, 40, TOWN_LINE, 1.5)
@@ -729,10 +752,10 @@ func _draw_sector_pois(c: Vector2, sc: float) -> void:
 	if WORLD.z() > 0:
 		return
 	for p in WORLD.world["pois"]:
-		if not _poi_seen(int(p["x"]), int(p["y"])):
-			continue
 		var ppos := _w2s(float(int(p["x"])) + 0.5, float(int(p["y"])) + 0.5, c, sc)
 		if ppos.x < -20.0 or ppos.y < -20.0 or ppos.x > size.x + 20.0 or ppos.y > size.y + 20.0:
+			continue
+		if not _poi_seen(int(p["x"]), int(p["y"])):
 			continue
 		_draw_icon_at(_poi_icon(str(p["k"])), ppos, POI_TINT, 14.0)
 

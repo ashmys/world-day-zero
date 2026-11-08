@@ -119,7 +119,7 @@ static func buy_from(n: Dictionary, stock_idx: int) -> void:
 	var stock: Array = n.get("stock", [])
 	if stock_idx < 0 or stock_idx >= stock.size():
 		return
-	var it = stock[stock_idx]
+	var it: Variant = stock[stock_idx]
 	if it == null:
 		return
 	if it.get("sold_t", 0):
@@ -202,7 +202,7 @@ static func propose(n: Dictionary) -> void:
 	LOG.log_line(str(rec["name"]) + " says: Where you go, I go. That was the deal — and now the vow.", "sys")
 	var rival: Variant = null
 	for c in STATE.state["npcs"]["comps"]:
-		if c == rec:
+		if is_same(c, rec):
 			continue
 		if int(c.get("bond", 0)) >= 5:
 			rival = c
@@ -215,7 +215,7 @@ static func rival_of(n: Dictionary) -> Variant:
 	var rec: Variant = Companion.record_of(n)
 	if rec == null:
 		return null
-	if STATE.state["npcs"].get("rival", null) == rec:
+	if is_same(STATE.state["npcs"].get("rival", null), rec):
 		return rec
 	return null
 

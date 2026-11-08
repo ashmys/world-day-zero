@@ -242,7 +242,7 @@ static func job_of(ent: Dictionary) -> String:
 static func job_stats_apply(ent: Dictionary) -> void:
 	if ent.get(&"job_done", 0) or not ent.has(&"job"):
 		return
-	var jd = DATA.jobs.get(ent[&"job"], null)
+	var jd: Variant = DATA.jobs.get(ent[&"job"], null)
 	if jd == null:
 		return
 	var stats: Dictionary = jd.get(&"stats", {})
@@ -259,7 +259,7 @@ static func job_stats_apply(ent: Dictionary) -> void:
 static func job_flat(ent, key: String) -> int:
 	if ent == null or not (ent is Dictionary):
 		return 0
-	var jd = DATA.jobs.get(job_of(ent), null)
+	var jd: Variant = DATA.jobs.get(job_of(ent), null)
 	if jd == null:
 		return 0
 	return int(jd.get(&"stats", {}).get(key, 0))
@@ -267,10 +267,10 @@ static func job_flat(ent, key: String) -> int:
 static func job_skill_id(ent) -> String:
 	if ent == null or not (ent is Dictionary):
 		return ""
-	var jd = DATA.jobs.get(job_of(ent), null)
+	var jd: Variant = DATA.jobs.get(job_of(ent), null)
 	if jd == null:
 		return ""
-	var sk = jd.get(&"skill", null)
+	var sk: Variant = jd.get(&"skill", null)
 	if sk == null:
 		return ""
 	return str(sk.get(&"id", ""))
@@ -287,7 +287,7 @@ static func job_pack_bonus(ent: Dictionary) -> int:
 		return 0
 	var near := 0
 	for m in WORLD.world[&"mobs"]:
-		if m == ent or int(m[&"hp"]) <= 0 or str(m[&"fac"]) != str(ent[&"fac"]):
+		if is_same(m, ent) or int(m[&"hp"]) <= 0 or str(m[&"fac"]) != str(ent[&"fac"]):
 			continue
 		if Rng.dist(int(m[&"x"]), int(m[&"y"]), int(ent[&"x"]), int(ent[&"y"])) <= 4:
 			near += 1

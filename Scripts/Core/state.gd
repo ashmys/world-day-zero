@@ -1,3 +1,4 @@
+class_name StateStore
 extends Node
 
 const DAY_LEN: int = 1440

@@ -89,7 +89,7 @@ static func obj_shot_hit(wx: int, wy: int, dmg: int) -> bool:
 
 static func tile_shot_hit(wx: int, wy: int, dmg: int) -> bool:
 	var ch := WORLD.tile_at(wx, wy)
-	var tw = DATA.world[&"tile_work"].get(ch, null)
+	var tw: Variant = DATA.world[&"tile_work"].get(ch, null)
 	if tw == null:
 		return false
 	var hp := int(tw[&"hp"])
@@ -147,7 +147,7 @@ static func work_tile(wx: int, wy: int) -> bool:
 			return false
 	else:
 		var ch := WORLD.tile_at(wx, wy)
-		var tw = DATA.world[&"tile_work"].get(ch, null)
+		var tw: Variant = DATA.world[&"tile_work"].get(ch, null)
 		if tw == null:
 			LOG.log_line("Nothing here to work.")
 			return false

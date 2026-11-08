@@ -592,7 +592,7 @@ static func camp_token_consume(tid: String) -> void:
 		return
 	var bag: Array = h["bag"]
 	for i in range(bag.size()):
-		var it = bag[i]
+		var it: Variant = bag[i]
 		if it is Dictionary and str(it.get("qst", "")) == tid:
 			bag.remove_at(i)
 			return

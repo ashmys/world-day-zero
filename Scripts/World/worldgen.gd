@@ -105,7 +105,7 @@ static func region_theme_at(wx: int, wy: int) -> Dictionary:
 	var gx := int(floor(float(wx) / REGION_GRID))
 	var gy := int(floor(float(wy) / REGION_GRID))
 	var key := str(gx) + "," + str(gy)
-	var hit = region_cache.get(key, null)
+	var hit: Variant = region_cache.get(key, null)
 	if hit != null:
 		return hit
 	var reg := {}
@@ -159,7 +159,7 @@ static func biome_table_at(wx: int, wy: int) -> Array:
 	if STATE.state != null:
 		flavor = STATE.flavor_key()
 	var key := flavor + "|" + str(reg["id"])
-	var hit = biome_table_cache.get(key, null)
+	var hit: Variant = biome_table_cache.get(key, null)
 	if hit != null:
 		return hit
 	var biomes: Dictionary = DATA.world["biomes"]
@@ -167,7 +167,7 @@ static func biome_table_at(wx: int, wy: int) -> Array:
 	var out := []
 	for row in bi:
 		var w := float(row[1])
-		var bmul = reg["bias"].get(row[0], null)
+		var bmul: Variant = reg["bias"].get(row[0], null)
 		if bmul != null:
 			w *= float(bmul)
 		out.append([row[0], w])
@@ -198,7 +198,7 @@ static func w_pick(weights: Array, r: float, t: float) -> String:
 
 static func bio_seed(gx: int, gy: int) -> Dictionary:
 	var key := str(gx) + "," + str(gy)
-	var hit = bio_cell_cache.get(key, null)
+	var hit: Variant = bio_cell_cache.get(key, null)
 	if hit != null:
 		return hit
 	var sd_x: int = gx * BIO_CELL + int(cell_hash(gx, gy, 314) * BIO_CELL)
@@ -315,7 +315,7 @@ static func cave_mouth_at(wx: int, wy: int) -> bool:
 
 static func sector_terrain(sx: int, sy: int) -> Dictionary:
 	var key := str(sx) + "," + str(sy)
-	var hit = sec_terrain_cache.get(key, null)
+	var hit: Variant = sec_terrain_cache.get(key, null)
 	if hit != null:
 		return hit
 	var counts := {}

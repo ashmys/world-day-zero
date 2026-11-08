@@ -108,7 +108,7 @@ static func animal_pop(cx: int, cy: int, tile_chars: Array) -> int:
 		var kinds := fauna_for_tile(ch)
 		if kinds.is_empty():
 			continue
-		var ck = WORLD.world["chunks"].get(WorldStore.chunk_key(cx, cy), null)
+		var ck: Variant = WORLD.world["chunks"].get(WorldStore.chunk_key(cx, cy), null)
 		if ck == null:
 			continue
 		for idx in range(ck["t"].length()):

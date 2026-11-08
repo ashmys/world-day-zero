@@ -7,6 +7,10 @@ const HOLD_MS: float = 0.4
 const PAN_PX: float = 8.0
 
 static var overlay_state: Dictionary = {}
+static var frame_dirty: bool = false
+
+static func request_frame() -> void:
+	frame_dirty = true
 
 static func mode_stale() -> bool:
 	if STATE.state == null:
@@ -23,6 +27,21 @@ static func mode_stamp() -> void:
 
 var icon_cache: Dictionary = {}
 var enabled: bool = false
+var _obj_defs: Dictionary = {}
+var _last_hp := Vector2i(2147483647, 2147483647)
+var _last_z: int = 2147483647
+var _last_turn: int = -1
+var _last_phase: String = ""
+var _last_mouse := Vector2(-1.0e9, -1.0e9)
+var _mark_acc: float = 0.0
+var _mark_dec: int = 0
+var _derived_turn: int = -2147483648
+var _derived: Dictionary = {}
+var _tgt_key: String = ""
+var _tgt_valid: Array = []
+var _tgt_hot: Array = []
+var _throw_key: String = ""
+var _throw_ok: Dictionary = {}
 var press_active: bool = false
 var press_moved: bool = false
 var hold_fired: bool = false
@@ -83,11 +102,37 @@ func setup() -> void:
 	_mm_epoch += 1
 	queue_redraw()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_hold_maybe()
 	_mm_poll()
-	if enabled:
+	if not enabled:
+		return
+	_mark_acc = minf(_mark_acc + delta * 60.0, 240.0)
+	_mark_dec = int(_mark_acc)
+	_mark_acc -= float(_mark_dec)
+	if frame_dirty:
+		frame_dirty = false
 		queue_redraw()
+		return
+	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
+		return
+	var h: Variant = STATE.hero()
+	var hp := Vector2i(int(h["pos"]["x"]), int(h["pos"]["y"]))
+	var t := int(STATE.state["turn"])
+	var zv := WORLD.z()
+	var ph := str(STATE.state["phase"])
+	if hp != _last_hp or t != _last_turn or zv != _last_z or ph != _last_phase:
+		_last_hp = hp
+		_last_turn = t
+		_last_z = zv
+		_last_phase = ph
+		queue_redraw()
+		return
+	if overlay_state.has("bld"):
+		var m := get_viewport().get_mouse_position()
+		if m != _last_mouse:
+			_last_mouse = m
+			queue_redraw()
 
 func icon_path_for(icon: String) -> String:
 	for bucket: String in ["entity", "items", "object", "tiles", "ui"]:
@@ -119,7 +164,7 @@ func draw_icon(icon: String, center: Vector2, tint: Color, size: float = ICON) -
 func _mm_epoch_changed() -> bool:
 	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
 		return false
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	var ht := Vector2i(int(h["pos"]["x"]), int(h["pos"]["y"]))
 	var t := int(STATE.state["turn"])
 	var zv := WORLD.z()
@@ -132,13 +177,13 @@ func _mm_epoch_changed() -> bool:
 
 func _mm_icon_id(icon: String) -> int:
 	if _mm_name_idx.has(icon):
-		return int(_mm_name_idx[name])
-	_mm_name_idx[name] = _mm_names.size()
-	_mm_names.append(name)
+		return int(_mm_name_idx[icon])
+	_mm_name_idx[icon] = _mm_names.size()
+	_mm_names.append(icon)
 	return _mm_names.size() - 1
 
 func _mm_snapshot() -> void:
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	var hx := int(h["pos"]["x"])
 	var hy := int(h["pos"]["y"])
 	var half_t := float(TILE) * 0.5
@@ -245,7 +290,7 @@ func _mm_tile_def_cached(code: int) -> Variant:
 	var ch := _mm_tile_ids_cached(code)
 	if _mm_tile_defs.has(ch):
 		return _mm_tile_defs[ch]
-	var td = WorldStore.tile_def(ch)
+	var td: Variant = WorldStore.tile_def(ch)
 	_mm_tile_defs[ch] = td
 	return td
 
@@ -264,22 +309,23 @@ func _push_instance(arr: PackedFloat32Array, cx: float, cy: float, col: Color) -
 func _mm_poll() -> void:
 	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
 		return
+	if _mm_task_running:
+		return
 	if _mm_epoch_changed():
 		_mm_snapshot()
 		_mm_dispatch()
 		return
-	if not _mm_task_running:
-		var swap: Dictionary = {}
-		_mm_mutex.lock()
-		if _mm_ready:
-			swap = _mm_out
-			_mm_out = {}
-			_mm_ready = false
-		_mm_mutex.unlock()
-		if swap.is_empty():
-			return
-		_mm_root.position = _mm_root_pos
-		_mm_commit(swap)
+	var swap: Dictionary = {}
+	_mm_mutex.lock()
+	if _mm_ready:
+		swap = _mm_out
+		_mm_out = {}
+		_mm_ready = false
+	_mm_mutex.unlock()
+	if swap.is_empty():
+		return
+	_mm_root.position = _mm_root_pos
+	_mm_commit(swap)
 
 func _mm_commit(swap: Dictionary) -> void:
 	var solid: PackedFloat32Array = swap.get("__solid", PackedFloat32Array())
@@ -327,39 +373,43 @@ func _mm_set_instance(mm: MultiMesh, idx: int, arr: PackedFloat32Array, rec: int
 func _draw() -> void:
 	if not enabled or STATE.state == null or STATE.hero() == null or WORLD.world == null:
 		return
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	var hx := int(h["pos"]["x"])
 	var hy := int(h["pos"]["y"])
 	var radius := WORLD.view_range()
 	var rx := clampi(radius + 4, 12, 60)
 	var ry := clampi(int(rx * 0.6), 8, 40)
-	var ents_drawn := {}
 	for m in WORLD.world["mobs"]:
 		if int(m["hp"]) <= 0:
 			continue
 		if not _ent_visible(m):
 			continue
 		_draw_ent(m, Color("#e57373"), false)
-		ents_drawn[WorldStore.gkey(int(m["x"]), int(m["y"]))] = true
 	for n in WORLD.world["npcs"]:
 		if n.has("hp") and int(n["hp"]) <= 0:
 			continue
 		if not _ent_visible(n):
 			continue
 		_draw_ent(n, Color("#7fb2d0"), true)
-		ents_drawn[WorldStore.gkey(int(n["x"]), int(n["y"]))] = true
 	var hpos := Vector2(float(hx * TILE), float(hy * TILE))
 	draw_icon(str(h.get("icon", "comp")), hpos + Vector2(TILE * 0.5, TILE * 0.5), Color("#ffeb3b"))
 	draw_arc(hpos + Vector2(TILE * 0.5, TILE * 0.5), TILE * 0.52, 0, TAU, 24, Color(1, 0.95, 0.5, 0.8), 1.5)
-	var derived := Hero.calc_derived(h)
+	var derived := _hero_derived(h)
 	draw_rect(Rect2(hpos + Vector2(2, TILE - 5), Vector2((TILE - 4) * clampf(float(h["hp"]) / float(derived["hp_max"]), 0.0, 1.0), 3)), Color(0.85, 0.25, 0.25))
 	if STATE.state.get("sleep", null) != null:
 		var font := ThemeDB.fallback_font
 		draw_string(font, hpos + Vector2(-40, -14), "sleeping...", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.7, 0.8, 1.0))
-	_draw_sparse(rx, ry, hx, hy, ents_drawn)
+	_draw_sparse(rx, ry, hx, hy)
 	_draw_overlays()
 
-func _draw_sparse(rx: int, ry: int, hx: int, hy: int, _ents_drawn: Dictionary) -> void:
+func _hero_derived(h: Dictionary) -> Dictionary:
+	var t := int(STATE.state["turn"])
+	if t != _derived_turn:
+		_derived_turn = t
+		_derived = Hero.calc_derived(h)
+	return _derived
+
+func _draw_sparse(rx: int, ry: int, hx: int, hy: int) -> void:
 	var cave := WORLD.z() >= 1
 	for wy in range(hy - ry, hy + ry + 1):
 		for wx in range(hx - rx, hx + rx + 1):
@@ -371,15 +421,21 @@ func _draw_sparse(rx: int, ry: int, hx: int, hy: int, _ents_drawn: Dictionary) -
 			if cave and not vis:
 				bright = 0.08
 			var tint := Color(bright, bright, bright)
-			var o = WORLD.obj_at(wx, wy)
+			var o: Variant = WORLD.obj_at(wx, wy)
 			if o != null:
-				var od: Dictionary = DATA.world["objs"][o["k"]]
+				var ok := str(o["k"])
+				var od: Dictionary
+				if _obj_defs.has(ok):
+					od = _obj_defs[ok]
+				else:
+					od = DATA.world["objs"][ok]
+					_obj_defs[ok] = od
 				var ohp := WORLD.obj_hp_left(wx, wy)
 				var o_bright := bright * 0.9
 				if ohp == int(od["hp"]):
 					o_bright = bright
 				draw_icon(str(od["icon"]), pos + Vector2(TILE * 0.5, TILE * 0.5), Color(o_bright, o_bright, o_bright), 18.0)
-			var g = WORLD.ground_at(wx, wy)
+			var g: Variant = WORLD.ground_at(wx, wy)
 			if g != null:
 				var gi := "gold"
 				if g["kind"] == "item" and g["it"] != null:
@@ -391,7 +447,7 @@ func _draw_sparse(rx: int, ry: int, hx: int, hy: int, _ents_drawn: Dictionary) -
 				draw_icon(gi, pos + Vector2(TILE * 0.5, TILE * 0.28), tint, 14.0)
 
 func _ent_visible(e: Dictionary) -> bool:
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	var d := Rng.dist(int(e["x"]), int(e["y"]), int(h["pos"]["x"]), int(h["pos"]["y"]))
 	if d <= 2:
 		return true
@@ -416,7 +472,7 @@ func _draw_ent(e: Dictionary, ring: Color, is_npc: bool) -> void:
 	if asleep:
 		draw_string(ThemeDB.fallback_font, pos + Vector2(6, 8), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.7, 0.8, 1.0))
 	if int(e.get("mark", 0)) > 0:
-		e["mark"] = int(e["mark"]) - 1
+		e["mark"] = maxi(0, int(e["mark"]) - _mark_dec)
 	if e.has("hp") and e.has("hp_max"):
 		var frac := clampf(float(e["hp"]) / maxf(1.0, float(e["hp_max"])), 0.0, 1.0)
 		draw_rect(Rect2(pos + Vector2(2, TILE - 5), Vector2(TILE - 4, 3)), Color(0.15, 0.15, 0.15))
@@ -522,7 +578,7 @@ func _draw_overlays() -> void:
 		_draw_inspect_outline()
 
 func _draw_build_overlay() -> void:
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	var hx := int(h["pos"]["x"])
 	var hy := int(h["pos"]["y"])
 	var def: Dictionary = overlay_state["bld"]["def"]
@@ -548,28 +604,40 @@ func _draw_build_overlay() -> void:
 
 func _draw_skill_overlay() -> void:
 	var id := str(overlay_state["tgt"]["id"])
-	for t in Skills.tgt_valid_tiles(id):
+	var h: Variant = STATE.hero()
+	var key := id + "|" + str(int(h["pos"]["x"])) + "," + str(int(h["pos"]["y"])) + "|" + str(int(STATE.state["turn"]))
+	if key != _tgt_key:
+		_tgt_key = key
+		_tgt_valid = Skills.tgt_valid_tiles(id)
+		_tgt_hot = Skills.tgt_hot_tiles(id)
+	for t in _tgt_valid:
 		var pos := Vector2(float(int(t[0]) * TILE), float(int(t[1]) * TILE))
 		draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(0.48, 0.65, 1.0, 0.16))
-	for t in Skills.tgt_hot_tiles(id):
+	for t in _tgt_hot:
 		var pos := Vector2(float(int(t[0]) * TILE), float(int(t[1]) * TILE))
 		draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(0.48, 0.65, 1.0, 0.34))
 		draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(0.48, 0.65, 1.0, 0.85), false, 1.5)
 
 func _draw_throw_overlay() -> void:
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	var hx := int(h["pos"]["x"])
 	var hy := int(h["pos"]["y"])
+	var key := str(hx) + "," + str(hy) + "|" + str(int(STATE.state["turn"]))
+	if key != _throw_key:
+		_throw_key = key
+		_throw_ok = {}
+		for dy in range(-4, 5):
+			for dx in range(-4, 5):
+				var dd := maxi(absi(dx), absi(dy))
+				if dd < 1 or dd > 4:
+					continue
+				if Path.los_clear(hx, hy, hx + dx, hy + dy):
+					_throw_ok[str(dx) + "," + str(dy)] = true
 	for dy in range(-4, 5):
 		for dx in range(-4, 5):
-			var dd := maxi(absi(dx), absi(dy))
-			if dd < 1 or dd > 4:
+			if not _throw_ok.has(str(dx) + "," + str(dy)):
 				continue
-			var wx := hx + dx
-			var wy := hy + dy
-			if not Path.los_clear(hx, hy, wx, wy):
-				continue
-			var pos := Vector2(float(wx * TILE), float(wy * TILE))
+			var pos := Vector2(float((hx + dx) * TILE), float((hy + dy) * TILE))
 			draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(1.0, 0.84, 0.42, 0.16))
 
 func _draw_inspect_outline() -> void:

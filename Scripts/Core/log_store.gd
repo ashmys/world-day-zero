@@ -1,3 +1,4 @@
+class_name LogStore
 extends Node
 
 const LOG_MERGE_WINDOW: int = 25

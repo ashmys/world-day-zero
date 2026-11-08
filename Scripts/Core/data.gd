@@ -1,3 +1,4 @@
+class_name DataStore
 extends Node
 
 var world: Dictionary = {}

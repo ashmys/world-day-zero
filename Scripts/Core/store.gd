@@ -71,7 +71,7 @@ static func load_from(slot: String) -> bool:
 	return true
 
 static func rle_pack(arr: PackedByteArray) -> String:
-	var out := ""
+	var parts := PackedStringArray()
 	var cur := 0
 	var count := 0
 	if arr.size() > 0:
@@ -83,14 +83,14 @@ static func rle_pack(arr: PackedByteArray) -> String:
 			var tag := "a"
 			if cur == 1:
 				tag = "b"
-			out += tag + str(count)
+			parts.append(tag + str(count))
 			cur = arr[idx]
 			count = 1
 	var tail := "a"
 	if cur == 1:
 		tail = "b"
-	out += tail + str(count)
-	return out
+	parts.append(tail + str(count))
+	return "".join(parts)
 
 static func rle_unpack(text: String, len_v: int) -> PackedByteArray:
 	var out := PackedByteArray()
@@ -173,7 +173,7 @@ static func set_checkpoint() -> void:
 	STATE.state[&"checkpoint"] = {"S": Rng.clone(STATE.state), "W": null}
 
 static func restore_checkpoint() -> void:
-	var cp = STATE.state.get(&"checkpoint", null)
+	var cp: Variant = STATE.state.get(&"checkpoint", null)
 	if cp == null or cp.get(&"S", null) == null:
 		respawn_fallback()
 		return

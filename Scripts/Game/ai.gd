@@ -357,7 +357,7 @@ static func step_toward(ent: Dictionary, pos: Dictionary) -> void:
 	var px := int(pos[&"x"])
 	var py := int(pos[&"y"])
 	var far_step := Rng.dist(ex, ey, px, py) > 12
-	var cc = ent.get(&"chase_cc", null)
+	var cc: Variant = ent.get(&"chase_cc", null)
 	if cc != null and far_step == cc.get(&"far", false) and int(cc.get(&"tx", 0)) == px and int(cc.get(&"ty", 0)) == py and int(cc.get(&"left", 0)) > 0:
 		var cdx: int = int(cc.get(&"dx", 0))
 		var cdy: int = int(cc.get(&"dy", 0))

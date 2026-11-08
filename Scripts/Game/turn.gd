@@ -17,21 +17,30 @@ static func tick_buffs() -> void:
 
 static func prune_world() -> void:
 	var h = STATE.hero()
-	var keep_mobs := []
-	for m in WORLD.world[&"mobs"]:
+	var idx: int = WORLD.world[&"mobs"].size() - 1
+	while idx >= 0:
+		var m: Dictionary = WORLD.world[&"mobs"][idx]
 		if m.get(&"boss", false) or m.get(&"rival_mob", false) or m.get(&"goal", 0) or Rng.dist(int(m[&"x"]), int(m[&"y"]), int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"])) < 70:
-			keep_mobs.append(m)
-	WORLD.world[&"mobs"] = keep_mobs
-	var keep_ground := []
-	for g in WORLD.world[&"ground"]:
+			idx -= 1
+			continue
+		WORLD.world[&"mobs"].remove_at(idx)
+		idx -= 1
+	idx = WORLD.world[&"ground"].size() - 1
+	while idx >= 0:
+		var g: Dictionary = WORLD.world[&"ground"][idx]
 		if g.get(&"goal", 0) or Rng.dist(int(g[&"x"]), int(g[&"y"]), int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"])) < 70:
-			keep_ground.append(g)
-	WORLD.world[&"ground"] = keep_ground
-	var keep_npcs := []
-	for n in WORLD.world[&"npcs"]:
+			idx -= 1
+			continue
+		WORLD.world[&"ground"].remove_at(idx)
+		idx -= 1
+	idx = WORLD.world[&"npcs"].size() - 1
+	while idx >= 0:
+		var n: Dictionary = WORLD.world[&"npcs"][idx]
 		if not n.get(&"wander", 0) or Rng.dist(int(n[&"x"]), int(n[&"y"]), int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"])) < 70:
-			keep_npcs.append(n)
-	WORLD.world[&"npcs"] = keep_npcs
+			idx -= 1
+			continue
+		WORLD.world[&"npcs"].remove_at(idx)
+		idx -= 1
 	WORLD.world[&"ix_dirty"] = true
 
 static func npc_stock_tick() -> void:
@@ -207,10 +216,18 @@ static func sleep_begin(kind: String) -> bool:
 	LOG.log_line("You settle down " + sleep_where_txt(kind) + " — eight hours of drifting off. Any wound snaps you awake.", "sys")
 	return true
 
-static func sleep_process(budget_turns: int = 8) -> bool:
+static func sleep_process(batch_turns: int = -1) -> bool:
 	if STATE.state == null or STATE.state.get(&"sleep", null) == null:
 		return false
-	for idx in range(budget_turns):
+	var batch := batch_turns
+	var budget_us: int = -1
+	if batch < 0:
+		batch = clampi(ceili(float(SLEEP_TURNS) / 60.0), 1, 24)
+		budget_us = 6000
+	var t0 := Time.get_ticks_usec()
+	for idx in range(batch):
+		if budget_us >= 0 and idx > 0 and Time.get_ticks_usec() - t0 > budget_us:
+			return true
 		if STATE.state.get(&"sleep", null) == null:
 			return false
 		STATE.state[&"sleep"][&"left"] = int(STATE.state[&"sleep"][&"left"]) - 1

@@ -189,7 +189,7 @@ static func needs_ent_seek_food(ent: Dictionary) -> bool:
 			here = g
 			break
 	if here != null:
-		var it = here[&"it"]
+		var it: Variant = here[&"it"]
 		ent[&"feed"] = minf(100.0, float(ent[&"feed"]) + float(it.get(&"feed", 40)))
 		ent[&"hydr"] = minf(100.0, float(ent[&"hydr"]) + float(it.get(&"hydr", 20)))
 		WORLD.world[&"ground"].erase(here)
@@ -327,7 +327,7 @@ static func needs_ent_food_merchant(ent: Dictionary) -> Variant:
 	var best: Variant = null
 	var bd := 99999
 	for shop in WORLD.world[&"npcs"]:
-		if shop == ent:
+		if is_same(shop, ent):
 			continue
 		if shop.has(&"hp") and int(shop[&"hp"]) <= 0:
 			continue

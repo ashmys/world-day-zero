@@ -1,3 +1,4 @@
+class_name UiStore
 extends CanvasLayer
 
 var root: Control
@@ -29,6 +30,7 @@ func _ready() -> void:
 	_build_act_bar()
 	_build_sheet()
 	STATE.state_changed.connect(refresh)
+	LOG.toast_added.connect(_on_toast)
 	LOG.line_added.connect(func(_t, _c): _refresh_log())
 	_refresh_log()
 	refresh()
@@ -133,7 +135,7 @@ func _build_act_bar() -> void:
 func _rebuild_act_bar() -> void:
 	for c in act_bar.get_children():
 		c.queue_free()
-	var hero = STATE.hero()
+	var hero: Variant = STATE.hero()
 	if hero == null:
 		return
 	act_bar.add_child(_btn("Wait [Space]", func():
@@ -219,7 +221,7 @@ func _clear_body() -> void:
 
 func _render_tab() -> void:
 	_clear_body()
-	var hero = STATE.hero()
+	var hero: Variant = STATE.hero()
 	if hero == null:
 		return
 	var v := VBoxContainer.new()
@@ -274,7 +276,7 @@ func _tab_hero(v: VBoxContainer, hero: Dictionary) -> void:
 func _tab_equip(v: VBoxContainer, hero: Dictionary) -> void:
 	_row(v, "GEAR", Color(1.0, 0.9, 0.6))
 	for slot in DATA.GEAR_SLOTS:
-		var it = hero["gear"].get(slot, null)
+		var it: Variant = hero["gear"].get(slot, null)
 		var item_desc := "—"
 		if it != null:
 			item_desc = str(it["name"]) + " (atk " + str(it.get("atk", 0)) + " def " + str(it.get("def", 0))
@@ -329,7 +331,7 @@ func _tab_skills(v: VBoxContainer, hero: Dictionary) -> void:
 	_row(v, "Skill points: " + str(int(hero.get("skill_pts", 0))), Color(0.8, 0.9, 0.6))
 	_row(v, "KNOWN SKILLS", Color(1.0, 0.9, 0.6))
 	for sid in hero["skill_ids"]:
-		var sk = Skills.skill_def(str(sid))
+		var sk: Variant = Skills.skill_def(str(sid))
 		if sk == null:
 			continue
 		_row(v, str(sk["name"]) + " (" + str(sk["mp"]) + " MP): " + str(sk["txt"]))
@@ -355,10 +357,10 @@ func _tab_skills(v: VBoxContainer, hero: Dictionary) -> void:
 					_render_tab()))
 
 func _skill_target(_sid: String) -> Dictionary:
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	for dy in range(-3, 4):
 		for dx in range(-3, 4):
-			var e = WORLD.ent_any_at(int(h["pos"]["x"]) + dx, int(h["pos"]["y"]) + dy)
+			var e: Variant = WORLD.ent_any_at(int(h["pos"]["x"]) + dx, int(h["pos"]["y"]) + dy)
 			if e != null and Combat.ent_hostile(e):
 				return {"x": int(e["x"]), "y": int(e["y"])}
 	return {"x": int(h["pos"]["x"]), "y": int(h["pos"]["y"])}
@@ -370,7 +372,7 @@ func _tab_quests(v: VBoxContainer, hero: Dictionary) -> void:
 		_row(v, "STAGE: " + Quests.camp_stage_title(stage), Color(0.9, 0.85, 0.6))
 		_row(v, Quests.camp_stage_text(stage), Color(0.75, 0.8, 0.65))
 	_row(v, Quests.goal_text())
-	var site = Quests.site_for()
+	var site: Variant = Quests.site_for()
 	if site != null:
 		var d := Rng.dist(int(site["x"]), int(site["y"]), int(hero["pos"]["x"]), int(hero["pos"]["y"]))
 		_row(v, "Objective at (" + str(site["x"]) + ", " + str(site["y"]) + ") — " + Rng.compass(int(site["x"]) - int(hero["pos"]["x"]), int(site["y"]) - int(hero["pos"]["y"])) + ", " + str(d) + " tiles", Color(0.75, 0.8, 0.6))
@@ -380,7 +382,7 @@ func _tab_quests(v: VBoxContainer, hero: Dictionary) -> void:
 		if q.get("done", 0):
 			continue
 		any = true
-		var def = Quests.quest_def(str(q["id"]))
+		var def: Variant = Quests.quest_def(str(q["id"]))
 		_row(v, str(def["name"]) + " (" + str(Quests.quest_progress(q)) + "/" + str(q["goal"]) + "): " + str(def["txt"]))
 	if not any:
 		_row(v, "None yet — ask an elder, teacher, librarian, priest, captain or healer.", Color(0.6, 0.6, 0.55))
@@ -440,7 +442,7 @@ func _refresh_log() -> void:
 	log_label.text = bb.replace("[lb]", "[")
 
 func refresh() -> void:
-	var hero = STATE.hero()
+	var hero: Variant = STATE.hero()
 	if hero == null:
 		hud_box.visible = false
 		act_bar.get_parent().visible = false
@@ -476,8 +478,13 @@ func _process(delta: float) -> void:
 				t["label"].queue_free()
 			toast_list.erase(t)
 
-func _refresh_toasts() -> void:
-	pass
+func _on_toast(txt: String) -> void:
+	var lbl := Label.new()
+	lbl.text = str(txt)
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_color_override("font_color", Color(0.95, 0.93, 0.82))
+	toasts_box.add_child(lbl)
+	toast_list.append({"label": lbl, "t": 3.0})
 
 func _modal_base(title: String) -> Dictionary:
 	var mask := ColorRect.new()
@@ -670,7 +677,7 @@ func show_npc_panel(n: Dictionary, is_companion: bool) -> void:
 	if Talk.rival_of(n) != null:
 		m["v"].add_child(_btn("Rival", func():
 			_row(m["v"], Talk.rival_line(n), Color(0.85, 0.6, 0.55))))
-	var q = Quests.quest_offer_for(n)
+	var q: Variant = Quests.quest_offer_for(n)
 	if q != null:
 		_row(m["v"], str(q), Color(0.9, 0.85, 0.6))
 	m["v"].add_child(_btn("Leave", func():

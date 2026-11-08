@@ -1,3 +1,4 @@
+class_name AchStore
 extends Node
 
 var earned: Dictionary = {}

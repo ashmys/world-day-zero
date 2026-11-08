@@ -78,7 +78,7 @@ static func passive_fx_for(h: Dictionary) -> Dictionary:
 	var out := {"hp": 0, "mp": 0, "crit": 0, "dodge": 0, "def": 0, "atk": 0, "hp_mul": 1.0, "mp_mul": 1.0, "atk_mul": 1.0, "stam_mul": 1.0}
 	var ids := []
 	if h.get("job", "") != "" and DATA.jobs.has(h["job"]):
-		var sk = DATA.jobs[h["job"]].get("skill", null)
+		var sk: Variant = DATA.jobs[h["job"]].get("skill", null)
 		if sk != null:
 			ids.append(str(sk["id"]))
 	for pid in h.get("extra_passives", []):
@@ -124,7 +124,7 @@ static func calc_derived(h: Dictionary) -> Dictionary:
 	var vit: int = int(h["stats"]["vit"])
 	var def: int = int(h.get("def_base", 0))
 	for key in DATA.GEAR_SLOTS:
-		var it = h["gear"].get(key, null)
+		var it: Variant = h["gear"].get(key, null)
 		if it == null:
 			continue
 		var cond_mul := gear_cond_mul(it)
@@ -170,7 +170,7 @@ static func calc_derived(h: Dictionary) -> Dictionary:
 static func ent_crit_rating(ent) -> int:
 	if ent == null:
 		return 10
-	if ent is Dictionary and (ent.has("pos") or ent == STATE.hero()):
+	if ent is Dictionary and (ent.has("pos") or is_same(ent, STATE.hero())):
 		return int(calc_derived(ent)["crit"])
 	var danger := int(ent.get("danger", 1))
 	var val := 8.0 + float(danger) * 2.5
@@ -183,7 +183,7 @@ static func ent_crit_rating(ent) -> int:
 static func ent_dodge_rating(ent) -> int:
 	if ent == null:
 		return 8
-	if ent is Dictionary and (ent.has("pos") or ent == STATE.hero()):
+	if ent is Dictionary and (ent.has("pos") or is_same(ent, STATE.hero())):
 		return int(calc_derived(ent)["dodge"])
 	var danger := int(ent.get("danger", 1))
 	var val := 6.0 + float(danger) * 2.0
@@ -200,7 +200,7 @@ static func dodge_chance_of(def_rating: int, att_rating: int) -> float:
 	return clampf(6.0 + (float(def_rating) - float(att_rating)) * 0.4, 2.0, 60.0)
 
 static func pack_carry_kg(h: Dictionary) -> int:
-	var it = h["gear"].get("back", null)
+	var it: Variant = h["gear"].get("back", null)
 	if it == null or not it.has("pack_w"):
 		return 0
 	return int(it["pack_w"])
@@ -399,7 +399,7 @@ static func equip_item(h: Dictionary, it: Dictionary, slot: String = "", silent:
 			s = "leg_r"
 	if not Items.slot_fits(it, s):
 		return false
-	var prev = h["gear"].get(s, null)
+	var prev: Variant = h["gear"].get(s, null)
 	h["bag"].erase(it)
 	h["gear"][s] = it
 	if prev != null:
@@ -410,7 +410,7 @@ static func equip_item(h: Dictionary, it: Dictionary, slot: String = "", silent:
 	return true
 
 static func unequip(h: Dictionary, slot: String) -> bool:
-	var it = h["gear"].get(slot, null)
+	var it: Variant = h["gear"].get(slot, null)
 	if it == null:
 		return false
 	h["gear"][slot] = null
@@ -421,7 +421,7 @@ static func unequip(h: Dictionary, slot: String) -> bool:
 	return true
 
 static func ranged_weapon_of(h: Dictionary) -> Variant:
-	var w = h["gear"].get("hand_r", null)
+	var w: Variant = h["gear"].get("hand_r", null)
 	if w != null and w.has("range"):
 		return w
 	w = h["gear"].get("hand_l", null)
@@ -430,7 +430,7 @@ static func ranged_weapon_of(h: Dictionary) -> Variant:
 	return null
 
 static func melee_weapon_of(h: Dictionary) -> Variant:
-	var it = h["gear"].get("hand_r", null)
+	var it: Variant = h["gear"].get("hand_r", null)
 	if it != null and str(it.get("kind", "")) == "weapon" and not it.has("range"):
 		return it
 	it = h["gear"].get("hand_l", null)
@@ -439,7 +439,7 @@ static func melee_weapon_of(h: Dictionary) -> Variant:
 	return null
 
 static func weapon_kind_of(h: Dictionary) -> String:
-	var it = h["gear"].get("hand_r", null)
+	var it: Variant = h["gear"].get("hand_r", null)
 	if it == null:
 		it = h["gear"].get("hand_l", null)
 	if it == null:

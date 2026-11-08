@@ -64,7 +64,7 @@ static func dismiss(n: Dictionary) -> void:
 		return
 	STATE.state["npcs"]["comps"].erase(rec)
 	var love: Variant = STATE.state["npcs"].get("love", null)
-	if love == rec:
+	if is_same(love, rec):
 		STATE.state["npcs"]["love"] = null
 		LOG.log_line(str(rec["name"]) + " leaves your party, and your romance ends in quiet heartbreak.", "sys")
 	else:

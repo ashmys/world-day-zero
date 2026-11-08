@@ -205,7 +205,7 @@ static func shot_block_kind(wx: int, wy: int) -> String:
 		return "tile"
 	var o = WORLD.obj_at(wx, wy)
 	if o != null:
-		var d = DATA.world[&"objs"].get(o[&"k"], null)
+		var d: Variant = DATA.world[&"objs"].get(o[&"k"], null)
 		if d != null and (d.get(&"block", 0) or d.get(&"solid", 0)):
 			return "obj"
 	var td = WorldStore.tile_def(WORLD.tile_at(wx, wy))
@@ -563,7 +563,7 @@ static func ent_drop_inv(wx: int, wy: int, inv: Array) -> void:
 		WORLD.world[&"ground"].append({"kind": "item", "x": wx, "y": wy, "it": it})
 
 static func drop_held_gear(m: Dictionary) -> void:
-	var held = m.get(&"gear", {}).get(&"hand_r", null)
+	var held: Variant = m.get(&"gear", {}).get(&"hand_r", null)
 	if held == null or not held.has(&"kind"):
 		return
 	var out := STATE.rng.rnd()
@@ -710,7 +710,7 @@ static func easy_revive() -> void:
 	h[&"stam"] = int(derived[&"stam_max"])
 	h[&"poison"] = null
 	h[&"buff"] = {}
-	var cp = STATE.state.get(&"checkpoint", null)
+	var cp: Variant = STATE.state.get(&"checkpoint", null)
 	if cp != null and cp.has(&"S") and cp[&"S"].has(&"hero"):
 		h[&"pos"] = Rng.clone(cp[&"S"][&"hero"][&"pos"])
 	else:

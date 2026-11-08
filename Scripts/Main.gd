@@ -122,8 +122,7 @@ func _process(delta: float) -> void:
 	if STATE.state == null:
 		return
 	if STATE.state.get("sleep", null) != null:
-		Turn.sleep_process(6)
-		UI.refresh()
+		Turn.sleep_process()
 	_follow_camera(delta)
 	walk_accum += delta
 	var ms := float(SET.getv("turn_ms")) / 1000.0
@@ -137,7 +136,7 @@ func _process(delta: float) -> void:
 		UI.refresh()
 
 func _follow_camera(delta: float) -> void:
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	if h == null:
 		return
 	@warning_ignore("integer_division")
@@ -145,7 +144,7 @@ func _follow_camera(delta: float) -> void:
 	camera.position = camera.position.lerp(target, clampf(delta * 10.0, 0.0, 1.0))
 
 func _snap_camera() -> void:
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	if h == null:
 		return
 	@warning_ignore("integer_division")
@@ -181,7 +180,7 @@ static func act(kind: String) -> void:
 	if Travel.cancel_if_active("Travel cancelled."):
 		UI.refresh()
 		return
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	match kind:
 		"wait":
 			if Act.tile_interactable(int(h["pos"]["x"]), int(h["pos"]["y"])):
@@ -204,7 +203,7 @@ static func act(kind: String) -> void:
 			if Act.interact():
 				Turn.end_turn()
 		"talk":
-			var n = Act.adj_npc()
+			var n: Variant = Act.adj_npc()
 			if n != null:
 				Talk.interact_npc(n)
 			else:
@@ -219,10 +218,10 @@ static func act(kind: String) -> void:
 	UI.refresh()
 
 static func _swap_action() -> void:
-	var h = STATE.hero()
+	var h: Variant = STATE.hero()
 	var dirs := [[1, 0], [0, -1], [-1, 0], [0, 1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
 	for d in dirs:
-		var ent = WORLD.npc_at(int(h["pos"]["x"]) + d[0], int(h["pos"]["y"]) + d[1])
+		var ent: Variant = WORLD.npc_at(int(h["pos"]["x"]) + d[0], int(h["pos"]["y"]) + d[1])
 		if ent == null:
 			ent = WORLD.mob_at(int(h["pos"]["x"]) + d[0], int(h["pos"]["y"]) + d[1])
 		if ent != null and Combat.stance(str(ent["fac"]), "player") >= 0:

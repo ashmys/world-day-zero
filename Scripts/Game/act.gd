@@ -166,7 +166,7 @@ static func pickup_at(wx: int, wy: int) -> bool:
 		if WORLD.vis_has(wx, wy):
 			LOG.log_line("You gather " + str(n) + " gold.", "good")
 		return true
-	var it = g[&"it"]
+	var it: Variant = g[&"it"]
 	if it == null:
 		WORLD.world[&"ground"].erase(g)
 		return false
@@ -540,6 +540,7 @@ static func build_begin(id: String) -> void:
 		Skills.tgt_cancel()
 	WorldRenderer.overlay_state[&"bld"] = {"id": id, "name": str(def[&"name"]), "def": def}
 	WorldRenderer.mode_stamp()
+	WorldRenderer.request_frame()
 	LOG.notify(str(def[&"name"]) + ": tap a highlighted tile — far tiles auto-walk you there first.")
 
 static func build_tap(wx: int, wy: int) -> void:
@@ -558,6 +559,7 @@ static func build_tap(wx: int, wy: int) -> void:
 			LOG.log_line("Build failed: " + str(err), "warn")
 			return
 		WorldRenderer.overlay_state.erase(&"bld")
+		WorldRenderer.request_frame()
 		if Tilework.build_place(bid, wx, wy):
 			Turn.end_turn()
 		return
@@ -580,6 +582,7 @@ static func build_arrive(job: Dictionary) -> void:
 	if not build_active():
 		return
 	WorldRenderer.overlay_state.erase(&"bld")
+	WorldRenderer.request_frame()
 	var h = STATE.hero()
 	if Rng.dist(int(job[&"tx"]), int(job[&"ty"]), int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"])) > 1:
 		LOG.log_line("Build failed: never reached the spot next to the tile.", "warn")
@@ -598,6 +601,7 @@ static func build_cancel(msg: String) -> void:
 	if not build_active():
 		return
 	WorldRenderer.overlay_state.erase(&"bld")
+	WorldRenderer.request_frame()
 	if msg != "":
 		LOG.notify(msg)
 

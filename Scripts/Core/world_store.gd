@@ -184,7 +184,7 @@ func obj_blocks_at(wx: int, wy: int) -> bool:
 	var o = obj_at(wx, wy)
 	if o == null:
 		return false
-	var d = DATA.world[&"objs"].get(o[&"k"], null)
+	var d: Variant = DATA.world[&"objs"].get(o[&"k"], null)
 	if d == null:
 		return false
 	return d.get(&"block", 0) == 1
@@ -280,7 +280,7 @@ func danger_level(wx: int, wy: int, wz = null) -> int:
 	var base := 2 + int(danger_town_sec(wx, wy) / DATA.DL_TOWN_STEP)
 	var dl := base
 	if depth <= 0:
-		var bmod = DATA.DL_BIOME.get(WorldGen.sector_terrain(sec_of(wx), sec_of(wy))[&"ch"], null)
+		var bmod: Variant = DATA.DL_BIOME.get(WorldGen.sector_terrain(sec_of(wx), sec_of(wy))[&"ch"], null)
 		if bmod != null:
 			dl += int(bmod)
 	var rgx := int(floor(float(wx) / WorldGen.REGION_GRID))
@@ -397,7 +397,7 @@ func obj_at_bump() -> void:
 	obj_at_epoch += 1
 
 func obj_at(wx: int, wy: int) -> Variant:
-	if obj_at_cache_state != STATE.state or obj_at_cache.size() > 60000 or obj_at_cache.get(&"_epoch", -1) != obj_at_epoch:
+	if not is_same(obj_at_cache_state, STATE.state) or obj_at_cache.size() > 60000 or obj_at_cache.get(&"_epoch", -1) != obj_at_epoch:
 		obj_at_cache = {"_epoch": obj_at_epoch}
 		obj_at_cache_state = STATE.state
 	var key := extra_obj_key(wx, wy)
@@ -410,12 +410,12 @@ func obj_at(wx: int, wy: int) -> Variant:
 func obj_at_calc(wx: int, wy: int, key: String) -> Variant:
 	if STATE.state[&"obj_dead"].has(key):
 		return null
-	var ex = STATE.state[&"extra_objs"].get(key, null)
+	var ex: Variant = STATE.state[&"extra_objs"].get(key, null)
 	if ex != null and DATA.world[&"objs"].has(ex):
 		return {"k": ex, "hp": int(DATA.world[&"objs"][ex].get(&"hp", 1))}
 	var ch: String = tile_at(wx, wy)
 	var def := ""
-	var oc = DATA.world[&"tile_obj_chance"].get(ch, null)
+	var oc: Variant = DATA.world[&"tile_obj_chance"].get(ch, null)
 	if oc != null and WorldGen.cell_hash(wx, wy, 77) < float(oc):
 		if ch == "g":
 			if WorldGen.cell_hash(wx, wy, 88) < 0.14:
@@ -484,7 +484,7 @@ func obj_hp_left(wx: int, wy: int) -> int:
 func door_state_closed(wx: int, wy: int) -> bool:
 	if tile_at(wx, wy) != "D":
 		return false
-	var val = STATE.state[&"doors"].get(extra_obj_key(wx, wy), null)
+	var val: Variant = STATE.state[&"doors"].get(extra_obj_key(wx, wy), null)
 	if val == 0:
 		return false
 	if mob_at(wx, wy) != null or npc_at(wx, wy) != null:
@@ -591,7 +591,7 @@ func mob_at(wx: int, wy: int) -> Variant:
 		return null
 	if world.get(&"ix", null) == null or world.get(&"ix_dirty", true):
 		ix_rebuild()
-	var b = world[&"ix"][&"m"].get(gkey(wx, wy), null)
+	var b: Variant = world[&"ix"][&"m"].get(gkey(wx, wy), null)
 	if b == null:
 		return null
 	for m in b:
@@ -604,7 +604,7 @@ func npc_at(wx: int, wy: int) -> Variant:
 		return null
 	if world.get(&"ix", null) == null or world.get(&"ix_dirty", true):
 		ix_rebuild()
-	var b = world[&"ix"][&"n"].get(gkey(wx, wy), null)
+	var b: Variant = world[&"ix"][&"n"].get(gkey(wx, wy), null)
 	if b == null or b.is_empty():
 		return null
 	return b[0]
@@ -820,18 +820,25 @@ func light_sources() -> Array:
 	if hero != null:
 		var cx0 := chunk_of_x(int(hero[&"pos"][&"x"]))
 		var cy0 := chunk_of_x(int(hero[&"pos"][&"y"]))
+		var code_c: int = "c".unicode_at(0)
+		var code_t: int = "t".unicode_at(0)
+		var code_C: int = "C".unicode_at(0)
+		var code_F: int = "F".unicode_at(0)
+		var code_J: int = "J".unicode_at(0)
 		for cy in range(cy0 - 1, cy0 + 2):
 			for cx in range(cx0 - 1, cx0 + 2):
-				var ck = world[&"chunks"].get(chunk_key(cx, cy), null)
+				var ck: Variant = world[&"chunks"].get(chunk_key(cx, cy), null)
 				if ck == null:
 					continue
-				for idx in range(ck[&"t"].length()):
-					var ch: String = ck[&"t"][idx]
+				var ct: String = ck[&"t"]
+				for idx in range(ct.length()):
+					var code := ct.unicode_at(idx)
 					var wx: int = cx * DATA.CS + (idx % DATA.CS)
-					var wy: int = cy * DATA.CS + int(idx / float(DATA.CS))
-					if ch == "c":
+					@warning_ignore("integer_division")
+					var wy: int = cy * DATA.CS + idx / DATA.CS
+					if code == code_c:
 						out.append({"x": wx, "y": wy, "r": 11, "l": 0.9})
-					elif ch == "t" or ch == "C" or ch == "F" or ch == "J":
+					elif code == code_t or code == code_C or code == code_F or code == code_J:
 						var o = obj_at(wx, wy)
 						if o != null and o[&"k"] == "torch":
 							out.append({"x": wx, "y": wy, "r": 9, "l": 0.88, "torch": 1})
@@ -873,7 +880,7 @@ func hero_torch_lit() -> bool:
 		if it is Dictionary and it.get(&"torch", 0):
 			found = true
 	for slot in DATA.HAND_SLOT_KEYS:
-		var git = hero[&"gear"].get(slot, null)
+		var git: Variant = hero[&"gear"].get(slot, null)
 		if git != null and git.get(&"torch", 0):
 			found = true
 	if not found:
@@ -983,7 +990,7 @@ func swap_world_layer(new_z: int) -> void:
 	var old_z: int = int(world.get(&"z", 0))
 	stash_layer(old_z)
 	layer_stash_trim(new_z, -1)
-	var next = world[&"layers"].get(str(new_z), null)
+	var next: Variant = world[&"layers"].get(str(new_z), null)
 	if next == null:
 		next = {"chunks": {}, "mobs": [], "npcs": [], "ground": []}
 	world[&"layers"][str(new_z)] = null

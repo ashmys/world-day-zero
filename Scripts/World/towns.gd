@@ -55,7 +55,7 @@ static func town_raw(sx: int, sy: int) -> bool:
 
 static func has_town(sx: int, sy: int) -> bool:
 	var key := str(sx) + "," + str(sy)
-	var hit = WorldGen.town_ok_cache.get(key, null)
+	var hit: Variant = WorldGen.town_ok_cache.get(key, null)
 	if hit != null:
 		return hit == 1
 	var keep := town_raw(sx, sy)
@@ -477,7 +477,7 @@ static func town_shape_ok(sh: Dictionary) -> bool:
 
 static func town_shape(sx: int, sy: int) -> Dictionary:
 	var key := str(sx) + "," + str(sy)
-	var hit = shape_cache.get(key, null)
+	var hit: Variant = shape_cache.get(key, null)
 	if hit != null:
 		return hit
 	var sh := town_build_cached(sx, sy, 1.0, 2)
@@ -500,7 +500,7 @@ static func town_shape(sx: int, sy: int) -> Dictionary:
 
 static func town_build_cached(sx: int, sy: int, scale: float, margin: int) -> Dictionary:
 	var bkey := str(sx) + "," + str(sy) + "|" + str(scale) + "|" + str(margin)
-	var hit = build_cache.get(bkey, null)
+	var hit: Variant = build_cache.get(bkey, null)
 	if hit != null:
 		return hit
 	var sh := town_shape_build(sx, sy, scale, margin)
@@ -632,6 +632,13 @@ static func town_plan_specials(sh: Dictionary, px: int, py: int) -> Array:
 			out.append(spot)
 	return out
 
+static func town_plain_count(out: Array) -> int:
+	var n := 0
+	for sl in out:
+		if not sl.has("kind"):
+			n += 1
+	return n
+
 static func town_plan_houses(sh: Dictionary, out: Array, px: int, py: int) -> void:
 	var sx: int = sh["sx"]
 	var sy: int = sh["sy"]
@@ -643,7 +650,7 @@ static func town_plan_houses(sh: Dictionary, out: Array, px: int, py: int) -> vo
 		var kb := (int(b["x"]) + int(b["y"]) * 3) * 7 + int(b["ci"])
 		return WorldGen.thash(sx, sy, 63, ka % 977) < WorldGen.thash(sx, sy, 63, kb % 977))
 	for li in range(lane.size()):
-		if out.filter(func(sl): return not sl.has("kind")).size() >= want:
+		if town_plain_count(out) >= want:
 			break
 		var cl: Dictionary = lane[li]
 		var offs := [3, 4, 5]
@@ -670,7 +677,7 @@ static func town_plan_houses(sh: Dictionary, out: Array, px: int, py: int) -> vo
 					out.append(sl2)
 					placed = true
 	var fill := 0
-	while fill < 420 and out.filter(func(sl): return not sl.has("kind")).size() < want:
+	while fill < 420 and town_plain_count(out) < want:
 		var ang := WorldGen.thash(sx, sy, 55, fill) * PI * 2.0
 		var lr := town_radius_at(sh["rads"], int(round(cos(ang))), int(round(sin(ang))))
 		var fr_lo := 0.24 + 0.1 * WorldGen.thash(sx, sy, 58, fill)
@@ -951,7 +958,7 @@ static func stamp_town_house(chunk: Dictionary, sx: int, sy: int, px: int, py: i
 	var wall_ch := "H"
 	if dist == 0:
 		wall_ch = "b"
-	var door = sl.get("door", null)
+	var door: Variant = sl.get("door", null)
 	var door_x: int = hcx
 	var door_y: int = hcy + hh
 	var door_wall: int = 1
@@ -995,7 +1002,7 @@ static func stamp_town_special(chunk: Dictionary, sx: int, sy: int, _px: int, _p
 	var hcy := int(sl["y"])
 	var hw := int(sl["hw"])
 	var hh := int(sl["hh"])
-	var door = sl.get("door", null)
+	var door: Variant = sl.get("door", null)
 	var win_p := 0.4
 	if sl["kind"] == "stall":
 		stamp_set(chunk, hcx - 1, hcy, "L")
@@ -1469,7 +1476,7 @@ static func town_house_claim(reg: Dictionary, n: Dictionary) -> Variant:
 	for hk in claims.keys():
 		if own_key != "" or hk.find(prefix) != 0:
 			continue
-		var rec = claims[hk]
+		var rec: Variant = claims[hk]
 		if rec != null and n.get("tn", "") != "" and rec.get("tn", "") == n["tn"]:
 			own_key = hk
 	if own_key != "":
@@ -1484,7 +1491,7 @@ static func town_house_claim(reg: Dictionary, n: Dictionary) -> Variant:
 	for hk in claims.keys():
 		if hk.find(prefix) != 0:
 			continue
-		var rec = claims[hk]
+		var rec: Variant = claims[hk]
 		if rec != null and rec.has("id") and int(rec["id"]) != int(n["id"]) and rec.get("tn", "") != n.get("tn", "") and npc_by_tn(rec["tn"]) != null:
 			taken[hk.substr(prefix.length())] = 1
 	var free := []

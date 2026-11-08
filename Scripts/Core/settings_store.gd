@@ -1,3 +1,4 @@
+class_name SettingsStore
 extends Node
 
 const DEFAULTS: Dictionary = {
