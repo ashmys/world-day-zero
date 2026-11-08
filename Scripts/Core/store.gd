@@ -117,7 +117,6 @@ static func rle_unpack(text: String, len_v: int) -> PackedByteArray:
 	return out
 
 static func pack_world() -> Dictionary:
-	var h = STATE.hero()
 	var arr := []
 	for key in WORLD.world[&"chunks"].keys():
 		var chunk: Dictionary = WORLD.world[&"chunks"][key]

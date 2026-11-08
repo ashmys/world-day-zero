@@ -114,6 +114,7 @@ static func twist_fire() -> void:
 	if t.get("fx", {}).has("reveal"):
 		var site = site_for()
 		if site != null:
+			@warning_ignore("integer_division")
 			STATE.state["rough_known"][str(int(site["x"]) / DATA.TSEC) + "," + str(int(site["y"]) / DATA.TSEC)] = 1
 		LOG.log_line("Twist effect: the shape of the lands around your goal surfaces in your mind.", "sys")
 
@@ -147,10 +148,10 @@ static func finish_run(res: String) -> void:
 	STATE.state["res"] = res
 	STATE.state["ending"] = gen_end(res)
 	Ach.ach_earn("win1")
-	var sign := "b"
+	var sgn := "b"
 	if int(STATE.hero().get("karma", 0)) > 0:
-		sign = "g"
-	Ach.ach_see_end(res + "_" + sign)
+		sgn = "g"
+	Ach.ach_see_end(res + "_" + sgn)
 	if str(STATE.state["mode"]) == "hard":
 		Ach.ach_earn("hard1")
 	if str(STATE.state["mode"]) == "random":
@@ -678,11 +679,40 @@ static func quest_offer_for(n: Dictionary) -> Variant:
 	return line
 
 static func allies_tick() -> void:
-	var comps: Array = STATE.state["npcs"]["comps"]
-	for c in comps:
-		if not c.get("ent_id", 0):
+	for ally in WORLD.world[&"mobs"]:
+		if not bool(ally.get(&"ally", 0)) or int(ally[&"hp"]) <= 0:
 			continue
-	var h = STATE.hero()
+		var prey: Variant = null
+		var pd := 9
+		for tmp_m in WORLD.world[&"mobs"]:
+			if is_same(tmp_m, ally) or int(tmp_m[&"hp"]) <= 0 or bool(tmp_m.get(&"ally", 0)):
+				continue
+			if Combat.stance(str(tmp_m[&"fac"]), "player") >= 0:
+				continue
+			var prey_d := Rng.dist(int(ally[&"x"]), int(ally[&"y"]), int(tmp_m[&"x"]), int(tmp_m[&"y"]))
+			if prey_d < pd:
+				pd = prey_d
+				prey = tmp_m
+		if prey == null:
+			continue
+		if pd <= 1:
+			var atk_f: float = float(ally.get(&"atk", 3))
+			if atk_f == 0.0:
+				atk_f = 3.0
+			var def_f: float = float(prey.get(&"def", 0))
+			var dmg := maxi(1, int(round(atk_f * (0.8 + STATE.rng.rnd() * 0.4) - def_f * 0.3)))
+			prey[&"hp"] = int(prey[&"hp"]) - dmg
+			LOG.log_line("Skeleton ally strikes " + str(prey[&"name"]) + " for " + str(dmg) + ".", "sys")
+			if int(prey[&"hp"]) <= 0:
+				Combat.mob_die(prey, "your skeleton ally")
+		elif pd <= 8:
+			AI.step_toward(ally, prey)
+	var keep: Array = []
+	for m in WORLD.world[&"mobs"]:
+		if int(m[&"hp"]) > 0 or int(m.get(&"ally", 0)) != 1:
+			keep.append(m)
+	WORLD.world[&"mobs"] = keep
+	WORLD.world[&"ix_dirty"] = true
 
 static func add_companion(n: Dictionary) -> void:
 	var comps: Array = STATE.state["npcs"]["comps"]

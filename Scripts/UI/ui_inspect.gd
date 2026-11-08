@@ -84,7 +84,7 @@ static func inspect_tile(wx: int, wy: int) -> void:
 	var seen := WORLD.seen_at(wx, wy)
 	var vis := WORLD.vis_has(wx, wy)
 	var ch := WORLD.tile_at(wx, wy)
-	var td = WORLD.tile_def(ch)
+	var td = WorldStore.tile_def(ch)
 	WorldRenderer.overlay_state["ins"] = {"x": wx, "y": wy}
 	var v: VBoxContainer = UI._modal_base("Inspect tile")["v"]
 	var head := "Tile " + str(wx) + ", " + str(wy)
@@ -123,7 +123,7 @@ static func _yes_no(val: bool) -> String:
 	return "no"
 
 static func _tile_desc(ch: String) -> String:
-	var td = WORLD.tile_def(ch)
+	var td = WorldStore.tile_def(ch)
 	if td == null:
 		return "Unknown ground."
 	if TILE_DESC.has(ch):
@@ -327,7 +327,7 @@ static func _ins_site(v: VBoxContainer, wx: int, wy: int, seen: bool, dist_val: 
 		var tw = DATA.world["tile_work"].get(ch, null)
 		if tw == null:
 			return
-		UI._row(v, str(WORLD.tile_def(ch).get("name", ch)), Color(0.8, 0.75, 0.6))
+		UI._row(v, str(WorldStore.tile_def(ch).get("name", ch)), Color(0.8, 0.75, 0.6))
 		UI._row(v, "Part of the terrain. Break it down with the right tool.", Color(0.8, 0.8, 0.75))
 		_ins_row(v, "Condition", str(maxi(0, int(tw["hp"]) - int(WORLD.world["obj_hp"].get(WORLD.extra_obj_key(wx, wy), 0)))) + "/" + str(tw["hp"]))
 		if dist_val <= 1:

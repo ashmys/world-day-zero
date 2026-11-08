@@ -208,7 +208,7 @@ static func shot_block_kind(wx: int, wy: int) -> String:
 		var d = DATA.world[&"objs"].get(o[&"k"], null)
 		if d != null and (d.get(&"block", 0) or d.get(&"solid", 0)):
 			return "obj"
-	var td = WORLD.tile_def(WORLD.tile_at(wx, wy))
+	var td = WorldStore.tile_def(WORLD.tile_at(wx, wy))
 	if td != null and int(td.get(&"pass", 1)) == 0 and int(td.get(&"swim", 0)) != 1:
 		return "tile"
 	return ""
@@ -241,7 +241,7 @@ static func shot_first_block(sx: int, sy: int, tx: int, ty: int) -> Variant:
 			return out
 	return null
 
-static func shot_absorb(block: Dictionary, dm: int, who: String) -> bool:
+static func shot_absorb(block: Dictionary, dm: int, _who: String) -> bool:
 	if block[&"kind"] == "ent":
 		return false
 	if block[&"kind"] == "obj":
@@ -372,7 +372,7 @@ static func swing_skill(m: Dictionary, h: Dictionary, derived: Dictionary, mul: 
 	if int(m[&"hp"]) <= 0:
 		mob_die(m, "")
 
-static func deal_player_damage(e, dm: int, label: String) -> void:
+static func deal_player_damage(e, dm: int, _label: String) -> void:
 	if e == null:
 		return
 	e[&"hp"] = int(e[&"hp"]) - dm

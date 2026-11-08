@@ -3,10 +3,10 @@ extends RefCounted
 
 static func local_towns(chunk: Dictionary) -> Array:
 	var out := []
-	var s0 := WORLD.chunk_of_x(int(chunk["cx"]) * DATA.CS) - 1
-	var s1 := WORLD.chunk_of_x(int(chunk["cx"]) * DATA.CS + DATA.CS - 1) + 1
-	var t0 := WORLD.chunk_of_x(int(chunk["cy"]) * DATA.CS) - 1
-	var t1 := WORLD.chunk_of_x(int(chunk["cy"]) * DATA.CS + DATA.CS - 1) + 1
+	var s0 := WorldStore.chunk_of_x(int(chunk["cx"]) * DATA.CS) - 1
+	var s1 := WorldStore.chunk_of_x(int(chunk["cx"]) * DATA.CS + DATA.CS - 1) + 1
+	var t0 := WorldStore.chunk_of_x(int(chunk["cy"]) * DATA.CS) - 1
+	var t1 := WorldStore.chunk_of_x(int(chunk["cy"]) * DATA.CS + DATA.CS - 1) + 1
 	for sy in range(t0, t1 + 1):
 		for sx in range(s0, s1 + 1):
 			if not Towns.has_town(sx, sy):
@@ -36,7 +36,7 @@ static func chunk_pop(chunk: Dictionary) -> void:
 			var wx: int = int(chunk["cx"]) * DATA.CS + lx + jx
 			var wy: int = int(chunk["cy"]) * DATA.CS + ly + jy
 			var ch: String = chunk["t"][(ly + jy) * DATA.CS + (lx + jx)]
-			var td = WORLD.tile_def(ch)
+			var td = WorldStore.tile_def(ch)
 			if td == null or int(td.get("pass", 0)) != 1:
 				continue
 			if "tRbHUDFuLVEOW".find(ch) >= 0:
@@ -108,7 +108,7 @@ static func animal_pop(cx: int, cy: int, tile_chars: Array) -> int:
 		var kinds := fauna_for_tile(ch)
 		if kinds.is_empty():
 			continue
-		var ck = WORLD.world["chunks"].get(WORLD.chunk_key(cx, cy), null)
+		var ck = WORLD.world["chunks"].get(WorldStore.chunk_key(cx, cy), null)
 		if ck == null:
 			continue
 		for idx in range(ck["t"].length()):
@@ -125,7 +125,9 @@ static func animal_pop(cx: int, cy: int, tile_chars: Array) -> int:
 			plan.append({"t_idx": spot["t_idx"], "kind": STATE.rng.pick(spot["kinds"])})
 	)
 	var made := 0
+	@warning_ignore("integer_division")
 	var mid_x: int = cx * DATA.CS + DATA.CS / 2
+	@warning_ignore("integer_division")
 	var mid_y: int = cy * DATA.CS + DATA.CS / 2
 	for p in plan:
 		var wx: int = cx * DATA.CS + int(p["t_idx"]) % DATA.CS

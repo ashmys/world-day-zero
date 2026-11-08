@@ -399,7 +399,7 @@ static func stamp_structure(chunk: Dictionary, sd: Dictionary, ox: int, oy: int)
 				continue
 			var sym := row.substr(rx, 1)
 			if sym == "$":
-				WORLD.set_chunk_tile(chunk, wx, wy, "F")
+				WorldStore.set_chunk_tile(chunk, wx, wy, "F")
 				if not ground_at_coords(wx, wy):
 					WORLD.world["ground"].append({"kind": "chest", "x": wx, "y": wy, "it": Items.gen_item(tier, "")})
 				continue
@@ -408,7 +408,7 @@ static func stamp_structure(chunk: Dictionary, sd: Dictionary, ox: int, oy: int)
 				continue
 			if not DATA.tile_idx.has(str(ch)):
 				continue
-			WORLD.set_chunk_tile(chunk, wx, wy, str(ch))
+			WorldStore.set_chunk_tile(chunk, wx, wy, str(ch))
 
 static func chunk_stamp(chunk: Dictionary) -> void:
 	var x0: int = int(chunk["cx"]) * DATA.CS
@@ -459,10 +459,10 @@ static func place_at(sd: Dictionary, wx: int, wy: int) -> bool:
 	if stw <= 0 or sth <= 0:
 		LOG.notify("Structure has no rows.")
 		return false
-	var cx0 := WORLD.chunk_of_x(wx)
-	var cy0 := WORLD.chunk_of_x(wy)
-	var cx1 := WORLD.chunk_of_x(wx + stw - 1)
-	var cy1 := WORLD.chunk_of_x(wy + sth - 1)
+	var cx0 := WorldStore.chunk_of_x(wx)
+	var cy0 := WorldStore.chunk_of_x(wy)
+	var cx1 := WorldStore.chunk_of_x(wx + stw - 1)
+	var cy1 := WorldStore.chunk_of_x(wy + sth - 1)
 	var stamped := false
 	for cy in range(cy0, cy1 + 1):
 		for cx in range(cx0, cx1 + 1):

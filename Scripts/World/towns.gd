@@ -599,7 +599,7 @@ static func town_place_special(sh: Dictionary, out: Array, px: int, py: int, sp:
 						return {"x": spot2["x"], "y": spot2["y"], "hw": int(sp["hw"]), "hh": int(sp["hh"]), "kind": sp["kind"]}
 	return null
 
-static func town_house_size(sx: int, sy: int, tier: int, dist: int, fill: int) -> Dictionary:
+static func town_house_size(sx: int, sy: int, _tier: int, dist: int, fill: int) -> Dictionary:
 	var hw := 2 + int(WorldGen.thash(sx, sy, 47, fill) * 2.0)
 	var hh_extra := 0
 	if dist == 1 or dist == 0:
@@ -697,7 +697,7 @@ static func town_plan_houses(sh: Dictionary, out: Array, px: int, py: int) -> vo
 			out.append(sl3)
 		fill += 1
 
-static func town_pick_door(sh: Dictionary, hn: int, spot: Dictionary, px: int, py: int):
+static func town_pick_door(sh: Dictionary, _hn: int, spot: Dictionary, px: int, py: int):
 	var hw := int(spot["hw"])
 	var hh := int(spot["hh"])
 	var hcx := int(spot["x"])
@@ -875,14 +875,16 @@ static func town_bld_door_spot(sl: Dictionary, outside: bool) -> Dictionary:
 	var oy: int = int(sl["door"]["y"]) - by
 	var wx := 0
 	if ox != 0:
+		@warning_ignore("integer_division")
 		wx = ox / absi(ox)
 	var wy := 0
 	if oy != 0:
+		@warning_ignore("integer_division")
 		wy = oy / absi(oy)
 	return {"x": int(sl["door"]["x"]) + wx, "y": int(sl["door"]["y"]) + wy}
 
 static func stamp_set(chunk: Dictionary, wx: int, wy: int, ch: String) -> void:
-	WORLD.set_chunk_tile(chunk, wx, wy, ch)
+	WorldStore.set_chunk_tile(chunk, wx, wy, ch)
 
 static func local_ch(chunk: Dictionary, wx: int, wy: int) -> Variant:
 	var lx: int = wx - chunk["cx"] * DATA.CS
@@ -973,7 +975,7 @@ static func stamp_town_house(chunk: Dictionary, sx: int, sy: int, px: int, py: i
 	stamp_set(chunk, hcx + hw - 1, hcy + hh - 1, "E")
 	if hw >= 2 and hh >= 2:
 		stamp_set(chunk, hcx + hw - 1, hcy - hh + 1, "u")
-	var own_chunk: bool = WORLD.chunk_of_x(hcx) == int(chunk["cx"]) and WORLD.chunk_of_x(hcy) == int(chunk["cy"])
+	var own_chunk: bool = WorldStore.chunk_of_x(hcx) == int(chunk["cx"]) and WorldStore.chunk_of_x(hcy) == int(chunk["cy"])
 	if own_chunk and WorldGen.thash(sx, sy, 48, hn) < 0.4:
 		STATE.rng.with_rng(STATE.state["seed_text"] + "home" + str(sx) + "_" + str(sy) + "_" + str(hn), func():
 			if STATE.rng.chance(0.5):
@@ -988,7 +990,7 @@ static func stamp_town_house(chunk: Dictionary, sx: int, sy: int, px: int, py: i
 				WORLD.world["ground"].append({"kind": "item", "x": hcx, "y": hcy, "it": Items.gen_item(1, "use")})
 		)
 
-static func stamp_town_special(chunk: Dictionary, sx: int, sy: int, px: int, py: int, sh: Dictionary, sl: Dictionary, hn: int) -> void:
+static func stamp_town_special(chunk: Dictionary, sx: int, sy: int, _px: int, _py: int, _sh: Dictionary, sl: Dictionary, hn: int) -> void:
 	var hcx := int(sl["x"])
 	var hcy := int(sl["y"])
 	var hw := int(sl["hw"])
@@ -1092,7 +1094,7 @@ static func stamp_town_special(chunk: Dictionary, sx: int, sy: int, px: int, py:
 		stamp_set(chunk, int(door["x"]), int(door["y"]), "D")
 	for pr in props:
 		stamp_set(chunk, hcx + int(pr[0]), hcy + int(pr[1]), pr[2])
-	var own_chunk: bool = WORLD.chunk_of_x(hcx) == int(chunk["cx"]) and WORLD.chunk_of_x(hcy) == int(chunk["cy"])
+	var own_chunk: bool = WorldStore.chunk_of_x(hcx) == int(chunk["cx"]) and WorldStore.chunk_of_x(hcy) == int(chunk["cy"])
 	if own_chunk and sl["kind"] in ["smith", "shop", "library"]:
 		STATE.rng.with_rng(STATE.state["seed_text"] + "spec" + str(sx) + "_" + str(sy) + "_" + str(hn), func():
 			WORLD.world["ground"].append({"kind": "item", "x": hcx, "y": hcy - 1, "it": Items.gen_item(STATE.rng.roll(1, 2), STATE.rng.pick(["use", "trinket"]))})
@@ -1240,7 +1242,7 @@ static func stamp_town(chunk: Dictionary, sx: int, sy: int, reg: Dictionary) -> 
 	for slot in town_npc_slots(reg):
 		if slot["kind"] == "spec":
 			continue
-		if WORLD.chunk_of_x(int(slot["x"])) != int(chunk["cx"]) or WORLD.chunk_of_x(int(slot["y"])) != int(chunk["cy"]):
+		if WorldStore.chunk_of_x(int(slot["x"])) != int(chunk["cx"]) or WorldStore.chunk_of_x(int(slot["y"])) != int(chunk["cy"]):
 			continue
 		if npc_by_tn(slot["tn"]) != null or WORLD.npc_at(int(slot["x"]), int(slot["y"])) != null:
 			continue
@@ -1249,10 +1251,10 @@ static func stamp_town(chunk: Dictionary, sx: int, sy: int, reg: Dictionary) -> 
 		WORLD.add_npc(town_npc_make(reg, slot))
 
 static func chunk_towns(chunk: Dictionary) -> void:
-	var s0 := WORLD.chunk_of_x(int(chunk["cx"]) * DATA.CS) - 1
-	var s1 := WORLD.chunk_of_x(int(chunk["cx"]) * DATA.CS + DATA.CS - 1) + 1
-	var t0 := WORLD.chunk_of_x(int(chunk["cy"]) * DATA.CS) - 1
-	var t1 := WORLD.chunk_of_x(int(chunk["cy"]) * DATA.CS + DATA.CS - 1) + 1
+	var s0 := WorldStore.chunk_of_x(int(chunk["cx"]) * DATA.CS) - 1
+	var s1 := WorldStore.chunk_of_x(int(chunk["cx"]) * DATA.CS + DATA.CS - 1) + 1
+	var t0 := WorldStore.chunk_of_x(int(chunk["cy"]) * DATA.CS) - 1
+	var t1 := WorldStore.chunk_of_x(int(chunk["cy"]) * DATA.CS + DATA.CS - 1) + 1
 	for sy in range(t0, t1 + 1):
 		for sx in range(s0, s1 + 1):
 			if not has_town(sx, sy):

@@ -106,7 +106,7 @@ static func swim_tick() -> void:
 	Combat.add_hp(-1)
 
 static func tile_fx(wx: int, wy: int) -> void:
-	var td = WORLD.tile_def(WORLD.tile_at(wx, wy))
+	var td = WorldStore.tile_def(WORLD.tile_at(wx, wy))
 	if td == null:
 		return
 	var hz := 1.0
@@ -251,7 +251,7 @@ static func interact() -> bool:
 static func interact_at(tx: int, ty: int) -> bool:
 	var h = STATE.hero()
 	if tx != int(h[&"pos"][&"x"]) or ty != int(h[&"pos"][&"y"]):
-		var td = WORLD.tile_def(WORLD.tile_at(tx, ty))
+		var td = WorldStore.tile_def(WORLD.tile_at(tx, ty))
 		var td_name := "thing"
 		if td != null:
 			td_name = str(td[&"name"])
@@ -507,9 +507,11 @@ static func nudge_hero_toward(wx: int, wy: int) -> void:
 	var dy := Rng.sgn(wy - int(h[&"pos"][&"y"]))
 	var step_x := 0
 	if dx != 0:
+		@warning_ignore("integer_division")
 		step_x = dx / 4
 	var step_y := 0
 	if dy != 0:
+		@warning_ignore("integer_division")
 		step_y = dy / 4
 	var nx := int(h[&"pos"][&"x"]) + step_x
 	var ny := int(h[&"pos"][&"y"]) + step_y
@@ -631,7 +633,7 @@ static func build_check(wx: int, wy: int, def: Dictionary) -> Variant:
 		if Items.count_mat(h, str(nm)) < int(def[&"cost"][nm]):
 			return "Needs " + str(def[&"cost"][nm]) + " " + str(nm) + "."
 	if def.get(&"tile", null) != null:
-		var td = WORLD.tile_def(WORLD.tile_at(wx, wy))
+		var td = WorldStore.tile_def(WORLD.tile_at(wx, wy))
 		if td == null or int(td.get(&"pass", 0)) == 0:
 			return "That tile is blocked."
 	return null

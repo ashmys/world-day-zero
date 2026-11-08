@@ -174,7 +174,6 @@ static func use_skill(id: String, target = null) -> void:
 			return
 	elif not h[&"skill_ids"].has(id):
 		return
-	var derived := Hero.calc_derived(h)
 	if not tree_art_ok(h, id):
 		LOG.log_line("Skill cast failed: not enough stamina, HP or MP.", "warn")
 		return
@@ -239,7 +238,7 @@ static func ranged_spot_block(wx: int, wy: int) -> bool:
 		var d: Dictionary = DATA.world[&"objs"][o[&"k"]]
 		if int(d.get(&"block", 0)) != 0 or int(d.get(&"solid", 0)) != 0:
 			return true
-	var td = WORLD.tile_def(WORLD.tile_at(wx, wy))
+	var td = WorldStore.tile_def(WORLD.tile_at(wx, wy))
 	if td != null and int(td.get(&"pass", 1)) == 0 and int(td.get(&"swim", 0)) == 0:
 		return true
 	return false
@@ -325,7 +324,6 @@ static func cast_skill(id: String, tgt) -> void:
 		h[&"hp"] = int(h[&"hp"]) - int(art[&"hp"])
 	h[&"mp"] = int(h[&"mp"]) - cost
 	var derived := Hero.calc_derived(h)
-	var pos: Dictionary = h[&"pos"]
 	match id:
 		"strike", "sickle", "hammerblow", "pounce", "rampage", "palm", "soulpalm", "insight", "smite", "plunder":
 			_skill_hit_adjacent(id, h, derived)
@@ -374,6 +372,7 @@ static func cast_skill(id: String, tgt) -> void:
 			h[&"buff"][&"def"] = {"v": 6, "t": 3}
 			LOG.log_line("You brace: defense +6 for 3 turns.", "good")
 		"wall2":
+			@warning_ignore("integer_division")
 			if int(h[&"hp"]) < int(derived[&"hp_max"]) / 2:
 				h[&"hp"] = mini(int(derived[&"hp_max"]), int(h[&"hp"]) + int(round(float(derived[&"hp_max"]) * 0.2)))
 				h[&"buff"][&"def"] = {"v": 8, "t": 2}
@@ -441,7 +440,7 @@ static func _skill_hit_at(id: String, h: Dictionary, derived: Dictionary, tgt) -
 		return
 	Combat.deal_player_damage(e, int(round(dmg_base * (0.85 + STATE.rng.rnd() * 0.3))), str(skill_display_name(id)))
 
-static func _skill_burst(id: String, h: Dictionary, derived: Dictionary, tgt) -> void:
+static func _skill_burst(id: String, _h: Dictionary, _derived: Dictionary, tgt) -> void:
 	if tgt == null:
 		LOG.log_line("No target picked.", "warn")
 		return
@@ -459,7 +458,7 @@ static func _skill_burst(id: String, h: Dictionary, derived: Dictionary, tgt) ->
 					e[&"stun"] = 2
 	LOG.log_line("The " + str(skill_def(id)[&"name"]) + " bursts.", "good")
 
-static func _skill_line(id: String, h: Dictionary, derived: Dictionary, tgt) -> void:
+static func _skill_line(id: String, h: Dictionary, _derived: Dictionary, tgt) -> void:
 	var reach := 3
 	if id == "flamewave":
 		reach = 4
@@ -477,7 +476,7 @@ static func _skill_line(id: String, h: Dictionary, derived: Dictionary, tgt) -> 
 		if e != null:
 			Combat.deal_player_damage(e, 12, str(skill_def(id)[&"name"]))
 
-static func _skill_adjacent_all(id: String, h: Dictionary, derived: Dictionary) -> void:
+static func _skill_adjacent_all(id: String, _h: Dictionary, derived: Dictionary) -> void:
 	var foes := _adj_hostiles()
 	if foes.is_empty():
 		LOG.log_line("No foes beside you.", "warn")
@@ -514,7 +513,7 @@ static func _skill_heal(id: String, h: Dictionary, derived: Dictionary) -> void:
 	h[&"hp"] = int(h[&"hp"]) + healed
 	LOG.log_line("Warmth spreads: you recover " + str(healed) + " HP.", "good")
 
-static func _skill_drain(h: Dictionary, derived: Dictionary, tgt) -> void:
+static func _skill_drain(h: Dictionary, derived: Dictionary, _tgt) -> void:
 	var e = WORLD.ent_any_at(int(h[&"pos"][&"x"]) + 1, int(h[&"pos"][&"y"]))
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
@@ -526,6 +525,7 @@ static func _skill_drain(h: Dictionary, derived: Dictionary, tgt) -> void:
 		return
 	var dmg := maxi(1, int(round(float(derived[&"atk"]) * 0.8)))
 	Combat.deal_player_damage(e, dmg, "Siphon")
+	@warning_ignore("integer_division")
 	h[&"hp"] = mini(int(derived[&"hp_max"]), int(h[&"hp"]) + dmg / 2)
 
 static func _skill_blink(id: String, h: Dictionary, tgt) -> void:

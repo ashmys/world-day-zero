@@ -99,7 +99,7 @@ static func tile_shot_hit(wx: int, wy: int, dmg: int) -> bool:
 	WORLD.world[&"obj_hp"][key] = int(WORLD.world[&"obj_hp"].get(key, 0)) + dmg
 	var left := hp - int(WORLD.world[&"obj_hp"][key])
 	if left > 0:
-		LOG.log_line("Your shot splinters against the " + str(WORLD.tile_def(ch).get(&"name", ch)) + " (" + str(maxi(0, left)) + "/" + str(hp) + " left).")
+		LOG.log_line("Your shot splinters against the " + str(WorldStore.tile_def(ch).get(&"name", ch)) + " (" + str(maxi(0, left)) + "/" + str(hp) + " left).")
 		return true
 	WORLD.world[&"obj_hp"].erase(key)
 	var gains := []
@@ -165,7 +165,7 @@ static func work_tile(wx: int, wy: int) -> bool:
 	var left := hp - int(WORLD.world[&"obj_hp"][key])
 	h[&"job_hit_t"] = int(STATE.state[&"turn"])
 	if left > 0:
-		var thing_name := str(WORLD.tile_def(WORLD.tile_at(wx, wy))[&"name"])
+		var thing_name := str(WorldStore.tile_def(WORLD.tile_at(wx, wy))[&"name"])
 		if is_obj:
 			thing_name = str(DATA.world[&"objs"][obj_kind][&"name"])
 		LOG.log_line("You " + str(verb) + " the " + thing_name + " (" + str(maxi(0, left)) + "/" + str(hp) + " left).")

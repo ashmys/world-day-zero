@@ -26,6 +26,17 @@ rules only, not a changelog or manual.
    shell timeouts. A timeout hides stuck loops — keep it small (60-120s windowed, ≤240s
    tests) and never treat it as a wait.
 10. Don't repeat a failed identical call — read the error, fix the cause.
+11. **Autoload statics go through the class, not the instance.** Static helpers on an
+    autoload script are called via its `class_name` (e.g. `WorldStore.gkey(...)`, never
+    `WORLD.gkey(...)`) — instance calls warn `STATIC_CALLED_ON_INSTANCE` and dispatch slower.
+12. **JS object identity is `is_same()`.** GDScript `==` on Dictionaries is deep-value
+    comparison; the JS `a == b` entity check must be ported as `is_same(a, b)`.
+13. **Zero GDScript analyzer warnings.** Unused vars/params get underscore prefixes or are
+    deleted; shadowed names get renamed (check the WHOLE function — a rename that un-shadows
+    can silently rebind later uses of the old name to a base-class member/method). Intended
+    integer division gets `@warning_ignore("integer_division")` on the line above. Warnings
+	show in the editor debugger, not the runtime console — don't trust a clean headless run
+	to prove they're gone.
 
 ## 1. Docs map (read before working)
 | File | Purpose |
@@ -48,6 +59,7 @@ godot --headless --import --path .                    # import + refresh class c
 godot --path . res://Scenes/Main.tscn -- --auto-run --capture=3 --capture-every=60 --capture-dir="C:/tmp/shots"
 godot --path . --resolution 1280x720 res://Tests/Profile.tscn -- --profile-frames=400 --profile-turns=50
 godot --path . --frame-delay 18 --print-fps res://Tests/Profile.tscn   # 10x CPU throttle
+godot --doctool godot_docs_xml                        # dump engine API XML (gitignored) for grep/xmlstarlet lookups
 ```
 - Test scenes: `Smoke`, `TestTravel`, `TestBgm`, `TestMods`, `TestAdv`, `TestInteract`,
   `LoadAll` (compile check), `Profile`/`TurnMicro` (budgets), `UiTour` (windowed UI walkthrough

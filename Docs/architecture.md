@@ -39,6 +39,17 @@ achievements (user://ach.cfg) · `STATE` run state + hero + seeded `STATE.rng` �
   `WORLD.chunks_cache_clear()` after any out-of-band `world["chunks"]` mutation (load, swap_world_layer, cull).
 - Relations: `STATE.state["rel"]` via `Combat.stance/set_stance` (memoized in `_stance_cache` —
   clear on wholesale rel replacement).
+- AI spatial grid: `AI._gm`/`AI._gn` map 16×16-tile cells (`gcell_key`) to `PackedInt32Array`
+  entity indices into the pack arrays; rebuilt with `_build_packs`, updated O(1) from
+  `WORLD.on_ent_moved` (which receives `(ent, ox, oy)`). Foe/threat scans (`weak_foe`,
+  `nearest_foe`, `npc_nearest_foe`, `player_foe_near`, `mob_foe_of_player_ally`,
+  `Needs.fauna_threat`) query the grid via `AI._box_indices` and keep exact array-order
+  selection: winner = lexicographic min of (distance, rank) where rank is the array index
+  (hero first, mobs, then npcs +1000000). Changing scan selection order breaks JS parity.
+- `WORLD` statics (`gkey`, `chunk_of_x`, `chunk_key`, `sec_of`, `set_chunk_tile`, `tile_def`)
+  are called through `class_name WorldStore`, never the autoload instance.
+- FOV opacity checks use the `_opq_lut` PackedByteArray (128 ASCII codes; the
+  `_opq_by_code` dict remains the fallback for non-ASCII mod tile chars).
 
 ## Turn pipeline (`Turn.end_turn`, per player action)
 needs_hero → needs_entities → regen/poison → `AI.mobs_act` → `AI.npcs_act` → quests →
@@ -62,6 +73,9 @@ optional encryption, checkpoints. Settings/achievements/mods persist to `user://
 - `godot --headless --path . res://Tests/Smoke.tscn` — core regression (must stay green).
 - Feature modules: `TestTravel`, `TestBgm`, `TestMods`, `TestAdv`, `TestInteract` (self-quitting,
   exit code = failures). `LoadAll` compiles every script. `Profile`/`TurnMicro` measure budgets.
+- Measured baseline (debug build, 135 mobs / 82 npcs, view 36): turn pipeline ~10.5ms avg
+  (mobs_act ~3.0ms, npcs_act ~4.2ms, fov ~2.1ms), frame vsync-locked ~6.95ms @144Hz,
+  per-frame `_process` 0.007ms, 21 draw calls, mem growth <1MB per 300+ frames.
 - Policy: only the last 3 changelog entries are supported; regression tests older than that get
   triaged (promote to a kept module or delete). See Docs/changelog/.
 

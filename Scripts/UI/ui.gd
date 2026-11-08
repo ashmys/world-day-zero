@@ -319,7 +319,6 @@ func _tab_equip(v: VBoxContainer, hero: Dictionary) -> void:
 				close_sheet()
 				LOG.notify("Throw armed — click a tile within 4.")))
 		row.add_child(_btn("Drop", func():
-			var g = WORLD.ground_at(int(hero["pos"]["x"]), int(hero["pos"]["y"]))
 			Items.bag_take_one(hero, it)
 			WORLD.world["ground"].append({"kind": "item", "x": int(hero["pos"]["x"]), "y": int(hero["pos"]["y"]), "it": it})
 			STATE.state_changed.emit()
@@ -355,7 +354,7 @@ func _tab_skills(v: VBoxContainer, hero: Dictionary) -> void:
 					Skills.tree_learn(nid)
 					_render_tab()))
 
-func _skill_target(sid: String) -> Dictionary:
+func _skill_target(_sid: String) -> Dictionary:
 	var h = STATE.hero()
 	for dy in range(-3, 4):
 		for dx in range(-3, 4):
@@ -386,7 +385,7 @@ func _tab_quests(v: VBoxContainer, hero: Dictionary) -> void:
 	if not any:
 		_row(v, "None yet — ask an elder, teacher, librarian, priest, captain or healer.", Color(0.6, 0.6, 0.55))
 
-func _tab_folks(v: VBoxContainer, hero: Dictionary) -> void:
+func _tab_folks(v: VBoxContainer, _hero: Dictionary) -> void:
 	_row(v, "FACTIONS", Color(1.0, 0.9, 0.6))
 	for fac in DATA.world["factions"].keys():
 		var s := Combat.stance("player", str(fac))
@@ -411,7 +410,7 @@ func _tab_folks(v: VBoxContainer, hero: Dictionary) -> void:
 	if STATE.state["npcs"].get("rival", null) != null:
 		_row(v, "Rival: " + str(STATE.state["npcs"]["rival"]), Color(0.85, 0.6, 0.55))
 
-func _tab_others(v: VBoxContainer, hero: Dictionary) -> void:
+func _tab_others(v: VBoxContainer, _hero: Dictionary) -> void:
 	_row(v, "HISTORY", Color(1.0, 0.9, 0.6))
 	for l in LOG.lines.slice(maxi(0, LOG.lines.size() - 30)):
 		var n: String = str(l["m"])
@@ -788,7 +787,6 @@ func show_mode_select() -> void:
 	seed_edit.placeholder_text = "random"
 	seed_edit.custom_minimum_size = Vector2(200, 0)
 	seed_row.add_child(seed_edit)
-	var se := seed_edit
 	seed_edit.text_changed.connect(func(t): pending_seed = t)
 
 func _pick_mode(mid: String) -> void:

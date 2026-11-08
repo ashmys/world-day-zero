@@ -183,13 +183,13 @@ func _job_step(budget: int) -> void:
 	var n := job_n
 	if job_phase == 0:
 		var pos := job_pos
-		var stop := mini(pos + budget, n)
+		var stop_x := mini(pos + budget, n)
 		var noise_len := noise_buf.size()
 		for note in job_notes:
 			var st0: int = int(note["start"])
 			var en: int = int(note["end"])
 			var s0 := maxi(st0, pos)
-			var s1 := mini(en, stop)
+			var s1 := mini(en, stop_x)
 			if s1 <= s0:
 				continue
 			var wave := str(note["wave"])
@@ -220,7 +220,7 @@ func _job_step(budget: int) -> void:
 			var dst0: int = int(drum["start"])
 			var den: int = int(drum["end"])
 			var ds0 := maxi(dst0, pos)
-			var ds1 := mini(den, stop)
+			var ds1 := mini(den, stop_x)
 			if ds1 <= ds0:
 				continue
 			var alpha: float = float(drum["alpha"])
@@ -238,8 +238,8 @@ func _job_step(budget: int) -> void:
 				job_buf[i] += lp * denv
 			drum["env"] = denv
 			drum["lp"] = lp
-		job_pos = stop
-		if stop >= n:
+		job_pos = stop_x
+		if stop_x >= n:
 			job_phase = 1
 			job_qpos = 0
 			job_bytes.resize(n * 2)
@@ -396,7 +396,7 @@ func _schedule_drone(t0: float, root_step: int, beat: float, vol: float, events:
 	events.append({"t": t0, "f": f0, "d": beat * 4.0 * 0.98, "v": vol, "w": "tri"})
 	events.append({"t": t0, "f": f0 * 1.5, "d": beat * 4.0 * 0.98, "v": vol * 0.5, "w": "tri"})
 
-func _schedule_bass(t0: float, sec: Dictionary, root_step: int, beat: float, r: int, events: Array) -> void:
+func _schedule_bass(t0: float, sec: Dictionary, _root_step: int, beat: float, r: int, events: Array) -> void:
 	var pat := int(floor(float((r >> 22) % 997) / 997.0 * 3.0))
 	var mode := str(sec["mode"])
 	var prog: Array = sec["prog"]

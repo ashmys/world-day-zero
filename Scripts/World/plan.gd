@@ -14,7 +14,7 @@ static func find_wild_open(wx: int, wy: int) -> bool:
 				open_n += 1
 	return open_n >= 4
 
-static func find_wild(bx: int, by: int, salt: int) -> Dictionary:
+static func find_wild(bx: int, by: int, _salt: int) -> Dictionary:
 	for count in range(270):
 		var rad := 14
 		if count >= 180:
@@ -129,7 +129,7 @@ static func carve_road_tile(chunk: Dictionary, wx: int, wy: int) -> void:
 	var ch: String = chunk["t"][ly * DATA.CS + lx]
 	if "tRbHUDFLVEOW".find(ch) >= 0:
 		return
-	WORLD.set_chunk_tile(chunk, wx, wy, "R")
+	WorldStore.set_chunk_tile(chunk, wx, wy, "R")
 
 static func carve_road(chunk: Dictionary, x1: int, y1: int, x2: int, y2: int) -> void:
 	for wx in range(mini(x1, x2), maxi(x1, x2) + 1):
@@ -140,10 +140,10 @@ static func carve_road(chunk: Dictionary, x1: int, y1: int, x2: int, y2: int) ->
 			carve_road_tile(chunk, x2 + off2, wy)
 
 static func chunk_roads(chunk: Dictionary) -> void:
-	var s0 := WORLD.chunk_of_x(int(chunk["cx"]) * DATA.CS) - 1
-	var s1 := WORLD.chunk_of_x(int(chunk["cx"]) * DATA.CS + DATA.CS - 1) + 1
-	var t0 := WORLD.chunk_of_x(int(chunk["cy"]) * DATA.CS) - 1
-	var t1 := WORLD.chunk_of_x(int(chunk["cy"]) * DATA.CS + DATA.CS - 1) + 1
+	var s0 := WorldStore.chunk_of_x(int(chunk["cx"]) * DATA.CS) - 1
+	var s1 := WorldStore.chunk_of_x(int(chunk["cx"]) * DATA.CS + DATA.CS - 1) + 1
+	var t0 := WorldStore.chunk_of_x(int(chunk["cy"]) * DATA.CS) - 1
+	var t1 := WorldStore.chunk_of_x(int(chunk["cy"]) * DATA.CS + DATA.CS - 1) + 1
 	for sy in range(t0, t1 + 1):
 		for sx in range(s0, s1 + 1):
 			if not Towns.has_town(sx, sy):
@@ -160,7 +160,7 @@ static func chunk_roads(chunk: Dictionary) -> void:
 
 static func chunk_pois(chunk: Dictionary) -> void:
 	for p in WORLD.world["pois"]:
-		if WORLD.chunk_of_x(int(p["x"])) != int(chunk["cx"]) or WORLD.chunk_of_x(int(p["y"])) != int(chunk["cy"]):
+		if WorldStore.chunk_of_x(int(p["x"])) != int(chunk["cx"]) or WorldStore.chunk_of_x(int(p["y"])) != int(chunk["cy"]):
 			continue
 		if p["k"] == "lair":
 			carve_lair(chunk, p)
@@ -256,11 +256,11 @@ static func carve_mega_patch(chunk: Dictionary, p: Dictionary) -> void:
 		for wx in range(x0, x1 + 1):
 			var ch = mega_char_at(wx, wy, p)
 			if ch != null:
-				WORLD.set_chunk_tile(chunk, wx, wy, ch)
+				WorldStore.set_chunk_tile(chunk, wx, wy, ch)
 	var gate_dy := rad_m
-	WORLD.set_chunk_tile(chunk, int(p["x"]), int(p["y"]) + gate_dy, "r")
-	WORLD.set_chunk_tile(chunk, int(p["x"]), int(p["y"]) + gate_dy - 1, "r")
-	WORLD.set_chunk_tile(chunk, int(p["x"]), int(p["y"]) + 3, "r")
+	WorldStore.set_chunk_tile(chunk, int(p["x"]), int(p["y"]) + gate_dy, "r")
+	WorldStore.set_chunk_tile(chunk, int(p["x"]), int(p["y"]) + gate_dy - 1, "r")
+	WorldStore.set_chunk_tile(chunk, int(p["x"]), int(p["y"]) + 3, "r")
 
 static func mega_spawn_guardians(p: Dictionary) -> void:
 	var home_key := str(p["x"]) + "," + str(p["y"])
@@ -305,17 +305,18 @@ static func mega_spawn_guardians(p: Dictionary) -> void:
 	)
 
 static func carve_rift(chunk: Dictionary, p: Dictionary) -> void:
-	var count := 0
+	var count_box := [0]
 	STATE.rng.with_rng(str(STATE.state["seed_text"]) + "rift" + str(p["x"]) + "_" + str(p["y"]), func():
-		count = STATE.rng.roll(0, 2)
+		count_box[0] = STATE.rng.roll(0, 2)
 	)
+	var count: int = count_box[0]
 	for dy in range(-count, count + 1):
 		for dx in range(-count, count + 1):
 			if Rng.dist(0, 0, dx, dy) > count:
 				continue
 			if count > 0 and abs(dx) == count and abs(dy) == count and WorldGen.cell_hash(int(p["x"]) + dx, int(p["y"]) + dy, 63) < 0.4:
 				continue
-			WORLD.set_chunk_tile(chunk, int(p["x"]) + dx, int(p["y"]) + dy, "P")
+			WorldStore.set_chunk_tile(chunk, int(p["x"]) + dx, int(p["y"]) + dy, "P")
 
 static func carve_lair(chunk: Dictionary, p: Dictionary) -> void:
 	STATE.rng.with_rng(str(STATE.state["seed_text"]) + "lair" + str(p["x"]) + "_" + str(p["y"]), func():
@@ -343,7 +344,7 @@ static func carve_lair(chunk: Dictionary, p: Dictionary) -> void:
 		for qi in range(placed.size()):
 			if qi > 0:
 				continue
-			if WORLD.chunk_of_x(int(placed[qi][0])) != int(chunk["cx"]) or WORLD.chunk_of_x(int(placed[qi][1])) != int(chunk["cy"]):
+			if WorldStore.chunk_of_x(int(placed[qi][0])) != int(chunk["cx"]) or WorldStore.chunk_of_x(int(placed[qi][1])) != int(chunk["cy"]):
 				continue
 			var has_g := false
 			for g in WORLD.world["ground"]:
@@ -367,7 +368,7 @@ static func carve_ruin(chunk: Dictionary, p: Dictionary) -> void:
 					ch = "b"
 					if WorldGen.cell_hash(int(p["x"]) + dx, int(p["y"]) + dy, 67) < 0.3:
 						ch = "X"
-				WORLD.set_chunk_tile(chunk, int(p["x"]) + dx, int(p["y"]) + dy, ch)
+				WorldStore.set_chunk_tile(chunk, int(p["x"]) + dx, int(p["y"]) + dy, ch)
 		var gap := STATE.rng.roll(0, 3)
 		var gx := int(p["x"])
 		var gy := int(p["y"])
@@ -379,21 +380,21 @@ static func carve_ruin(chunk: Dictionary, p: Dictionary) -> void:
 			gx = int(p["x"]) - 2
 		if gap == 3:
 			gx = int(p["x"]) + 2
-		WORLD.set_chunk_tile(chunk, gx, gy, "X")
+		WorldStore.set_chunk_tile(chunk, gx, gy, "X")
 		var rx := 0
 		if gap < 2:
 			rx = STATE.rng.roll(-1, 1)
 		var ry := 0
 		if gap >= 2:
 			ry = STATE.rng.roll(-1, 1)
-		WORLD.set_chunk_tile(chunk, gx + rx, gy + ry, "X")
+		WorldStore.set_chunk_tile(chunk, gx + rx, gy + ry, "X")
 	)
 
 static func uchunk_pois(chunk: Dictionary) -> void:
 	for p in WORLD.world["pois"]:
 		if p["k"] != "dungeon":
 			continue
-		if WORLD.chunk_of_x(int(p["x"])) != int(chunk["cx"]) or WORLD.chunk_of_x(int(p["y"])) != int(chunk["cy"]):
+		if WorldStore.chunk_of_x(int(p["x"])) != int(chunk["cx"]) or WorldStore.chunk_of_x(int(p["y"])) != int(chunk["cy"]):
 			continue
 		carve_dungeon(chunk, p)
 
@@ -422,7 +423,7 @@ static func carve_dungeon(chunk: Dictionary, p: Dictionary) -> void:
 		for qi in range(placed.size()):
 			if qi == 0:
 				continue
-			if WORLD.chunk_of_x(int(placed[qi][0])) != int(chunk["cx"]) or WORLD.chunk_of_x(int(placed[qi][1])) != int(chunk["cy"]):
+			if WorldStore.chunk_of_x(int(placed[qi][0])) != int(chunk["cx"]) or WorldStore.chunk_of_x(int(placed[qi][1])) != int(chunk["cy"]):
 				continue
 			var has_g := false
 			for g in WORLD.world["ground"]:
@@ -442,7 +443,7 @@ static func carve_ucave_room(chunk: Dictionary, cx0: int, cy0: int, rad: int, fl
 		for dx in range(-rad, rad + 1):
 			if Rng.dist(0, 0, dx, dy) > rad:
 				continue
-			WORLD.set_chunk_tile(chunk, cx0 + dx, cy0 + dy, floor_ch)
+			WorldStore.set_chunk_tile(chunk, cx0 + dx, cy0 + dy, floor_ch)
 
 static func carve_ucorridor(chunk: Dictionary, x1: int, y1: int, x2: int, y2: int, floor_ch: String) -> void:
 	var wx := x1
@@ -456,6 +457,6 @@ static func carve_ucorridor(chunk: Dictionary, x1: int, y1: int, x2: int, y2: in
 			wy += Rng.sgn(y2 - wy)
 		else:
 			wx += Rng.sgn(x2 - wx)
-		WORLD.set_chunk_tile(chunk, wx, wy, floor_ch)
+		WorldStore.set_chunk_tile(chunk, wx, wy, floor_ch)
 		if WorldGen.cell_hash(wx, wy, 69) < 0.5:
-			WORLD.set_chunk_tile(chunk, wx + 1, wy, floor_ch)
+			WorldStore.set_chunk_tile(chunk, wx + 1, wy, floor_ch)

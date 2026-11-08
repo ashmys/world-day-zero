@@ -26,6 +26,52 @@ static var _rep_cache: Dictionary = {}
 static var _rep_epoch: int = -1
 
 const FOE_R: int = 61
+const GSHIFT: int = 4
+
+static var _gm: Dictionary = {}
+static var _gn: Dictionary = {}
+static var _scratch: PackedInt32Array = PackedInt32Array()
+static var _scratch2: PackedInt32Array = PackedInt32Array()
+
+static func gcell_key(cx: int, cy: int) -> int:
+	return (cx + 131072) * 262144 + (cy + 131072)
+
+static func _grid_add(cells: Dictionary, x: int, y: int, idx: int) -> void:
+	var k := gcell_key(x >> GSHIFT, y >> GSHIFT)
+	var arr: PackedInt32Array = cells.get(k, PackedInt32Array())
+	arr.append(idx)
+	cells[k] = arr
+
+static func _grid_del(cells: Dictionary, x: int, y: int, idx: int) -> void:
+	var k := gcell_key(x >> GSHIFT, y >> GSHIFT)
+	var arr: Variant = cells.get(k, null)
+	if arr == null:
+		return
+	var pi := (arr as PackedInt32Array).find(idx)
+	if pi >= 0:
+		(arr as PackedInt32Array).remove_at(pi)
+
+static func _grid_move(cells: Dictionary, idx: int, ox: int, oy: int, nx: int, ny: int) -> void:
+	if (ox >> GSHIFT) == (nx >> GSHIFT) and (oy >> GSHIFT) == (ny >> GSHIFT):
+		return
+	_grid_del(cells, ox, oy, idx)
+	_grid_add(cells, nx, ny, idx)
+
+static func _box_indices(cells: Dictionary, mx: int, my: int, r: int, out: PackedInt32Array) -> void:
+	out.clear()
+	var cx0 := (mx - r) >> GSHIFT
+	var cx1 := (mx + r) >> GSHIFT
+	var cy0 := (my - r) >> GSHIFT
+	var cy1 := (my + r) >> GSHIFT
+	var cy := cy0
+	while cy <= cy1:
+		var cx := cx0
+		while cx <= cx1:
+			var arr: Variant = cells.get(gcell_key(cx, cy), null)
+			if arr != null:
+				out.append_array(arr as PackedInt32Array)
+			cx += 1
+		cy += 1
 
 static func _hook_init() -> void:
 	if not WORLD.on_ent_moved.is_valid():
@@ -49,6 +95,9 @@ static func _build_packs() -> void:
 		_pm_n = nm
 		_pm_dirty = false
 		_seen_epoch = WORLD.ent_pack_epoch
+		_gm.clear()
+		for gi in nm:
+			_grid_add(_gm, _pm_x[gi], _pm_y[gi], gi)
 	if _pn_dirty:
 		var npcs: Array = WORLD.world[&"npcs"]
 		var nn := npcs.size()
@@ -70,6 +119,9 @@ static func _build_packs() -> void:
 			j += 1
 		_pn_n = nn
 		_pn_dirty = false
+		_gn.clear()
+		for gj in nn:
+			_grid_add(_gn, _pn_x[gj], _pn_y[gj], gj)
 
 static func packs_dirty() -> void:
 	_pm_dirty = true
@@ -82,16 +134,18 @@ static func _packs_refresh() -> void:
 		_build_packs()
 	_seen_epoch = WORLD.ent_pack_epoch
 
-static func _pack_moved(ent: Dictionary) -> void:
+static func _pack_moved(ent: Dictionary, ox: int, oy: int) -> void:
 	var i: Variant = ent.get(&"_pmi", null)
 	if i != null and int(i) < _pm_n and not _pm_dirty and is_same(_pm_ref[int(i)], ent):
 		_pm_x[int(i)] = int(ent[&"x"])
 		_pm_y[int(i)] = int(ent[&"y"])
+		_grid_move(_gm, int(i), ox, oy, int(ent[&"x"]), int(ent[&"y"]))
 		return
 	var j: Variant = ent.get(&"_pni", null)
 	if j != null and int(j) < _pn_n and not _pn_dirty and is_same(_pn_ref[int(j)], ent):
 		_pn_x[int(j)] = int(ent[&"x"])
 		_pn_y[int(j)] = int(ent[&"y"])
+		_grid_move(_gn, int(j), ox, oy, int(ent[&"x"]), int(ent[&"y"]))
 
 static func fac_id_of(fac_v: Variant) -> int:
 	var got: Variant = _fac_ids.get(fac_v, null)
@@ -392,88 +446,53 @@ static func weak_foe(m: Dictionary) -> Variant:
 	var mx := int(m[&"x"])
 	var my := int(m[&"y"])
 	var best_ratio := 2.0
-	var i := 0
-	var nm := _pm_n
-	while i < nm:
-		var ox := _pm_x[i]
-		var dx := mx - ox
-		if dx > sight or dx < -sight:
-			i += 1
-			continue
-		var oy := _pm_y[i]
-		var dy := my - oy
-		if dy > sight or dy < -sight:
-			i += 1
-			continue
-		if stance_fids(mfid, _pm_fac[i]) >= 0:
-			i += 1
-			continue
-		var other: Dictionary = _pm_ref[i]
-		if is_same(other, m) or int(other[&"hp"]) <= 0:
-			i += 1
+	var bidx := 2147483647
+	var self_i := int(m.get(&"_pmi", -1))
+	_box_indices(_gm, mx, my, sight, _scratch)
+	for ii in _scratch:
+		var other: Dictionary = _pm_ref[ii]
+		if ii == self_i or is_same(other, m) or int(other[&"hp"]) <= 0:
 			continue
 		if not other.has(&"hp") or not other.has(&"hp_max"):
-			i += 1
 			continue
 		if int(other[&"hp"]) >= int(float(other[&"hp_max"]) * 0.35):
-			i += 1
 			continue
-		var dv := Rng.dist(mx, my, ox, oy)
-		if dv > sight:
-			i += 1
+		if stance_fids(mfid, _pm_fac[ii]) >= 0:
 			continue
-		if not can_see_foe(dv, ox, oy):
-			i += 1
+		var dv := Rng.dist(mx, my, _pm_x[ii], _pm_y[ii])
+		if not can_see_foe(dv, _pm_x[ii], _pm_y[ii]):
 			continue
 		var ratio := float(other[&"hp"]) / float(other[&"hp_max"])
-		if ratio < best_ratio:
+		if ratio < best_ratio or (ratio == best_ratio and ii < bidx):
 			best_ratio = ratio
-			best = {"kind": "mob", "ent": other, "pos": {"x": ox, "y": oy}}
-		i += 1
-	var j := 0
-	var nn := _pn_n
-	while j < nn:
-		var n: Dictionary = _pn_ref[j]
+			bidx = ii
+			best = {"kind": "mob", "ent": other, "pos": {"x": _pm_x[ii], "y": _pm_y[ii]}}
+	_box_indices(_gn, mx, my, sight, _scratch2)
+	for jj in _scratch2:
+		var n: Dictionary = _pn_ref[jj]
 		if not n.has(&"hp") or int(n[&"hp"]) <= 0:
-			j += 1
 			continue
 		if not n.has(&"hp_max"):
-			j += 1
 			continue
 		if int(n[&"hp"]) >= int(float(n[&"hp_max"]) * 0.35):
-			j += 1
 			continue
-		var nx := _pn_x[j]
-		var dnx := mx - nx
-		if dnx > sight or dnx < -sight:
-			j += 1
+		if stance_fids(mfid, _pn_fac[jj]) >= 0:
 			continue
-		var ny := _pn_y[j]
-		var dny := my - ny
-		if dny > sight or dny < -sight:
-			j += 1
-			continue
-		if stance_fids(mfid, _pn_fac[j]) >= 0:
-			j += 1
-			continue
-		var dn := Rng.dist(mx, my, nx, ny)
-		if dn > sight:
-			j += 1
-			continue
-		if not can_see_foe(dn, nx, ny):
-			j += 1
+		var dn := Rng.dist(mx, my, _pn_x[jj], _pn_y[jj])
+		if not can_see_foe(dn, _pn_x[jj], _pn_y[jj]):
 			continue
 		var ratio2 := float(n[&"hp"]) / float(n[&"hp_max"])
-		if ratio2 < best_ratio:
+		if ratio2 < best_ratio or (ratio2 == best_ratio and jj + 1000000 < bidx):
 			best_ratio = ratio2
+			bidx = jj + 1000000
 			best = {"kind": "npc", "ent": n, "pos": Combat.ent_pos(n)}
-		j += 1
 	if stance_fids(mfid, fac_id_of("player")) < 0:
 		if h.has(&"hp") and h.has(&"hp_max") and int(h[&"hp"]) > 0 and int(h[&"hp"]) < int(float(h[&"hp_max"]) * 0.35):
 			var pos := Combat.ent_pos(h)
 			var dv2 := Rng.dist(mx, my, int(pos[&"x"]), int(pos[&"y"]))
 			if dv2 <= sight and can_see_foe(dv2, int(pos[&"x"]), int(pos[&"y"])):
-				best = {"kind": "player", "ent": h, "pos": pos}
+				if best_ratio > float(h[&"hp"]) / float(h[&"hp_max"]):
+					best = {"kind": "player", "ent": h, "pos": pos}
 	return best
 
 static func nearest_foe(m: Dictionary) -> Variant:
@@ -481,37 +500,28 @@ static func nearest_foe(m: Dictionary) -> Variant:
 	var h: Dictionary = STATE.hero()
 	var best: Variant = null
 	var bd := 99999
+	var bidx := 2147483647
 	var mx := int(m[&"x"])
 	var my := int(m[&"y"])
-	if stance_fids(ent_fac_id(m), fac_id_of("player")) < 0:
+	var mfid := ent_fac_id(m)
+	if stance_fids(mfid, fac_id_of("player")) < 0:
 		best = {"kind": "player", "ent": h, "pos": h[&"pos"]}
 		bd = Rng.dist(mx, my, int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]))
-	var j := 0
-	var nn := _pn_n
-	while j < nn:
-		if _pn_w[j] == 0:
-			j += 1
+		bidx = -1
+	_box_indices(_gn, mx, my, FOE_R, _scratch)
+	for jj in _scratch:
+		if _pn_w[jj] == 0:
 			continue
-		var n: Dictionary = _pn_ref[j]
+		var n: Dictionary = _pn_ref[jj]
 		if int(n[&"hp"]) <= 0:
-			j += 1
 			continue
-		var dx := mx - _pn_x[j]
-		if dx > FOE_R or dx < -FOE_R:
-			j += 1
+		if stance_fids(mfid, _pn_fac[jj]) >= 0:
 			continue
-		var dy := my - _pn_y[j]
-		if dy > FOE_R or dy < -FOE_R:
-			j += 1
-			continue
-		if stance_fids(ent_fac_id(m), _pn_fac[j]) >= 0:
-			j += 1
-			continue
-		var d := Rng.dist(mx, my, _pn_x[j], _pn_y[j])
-		if d < bd:
+		var d := Rng.dist(mx, my, _pn_x[jj], _pn_y[jj])
+		if d < bd or (d == bd and jj < bidx):
 			bd = d
-			best = {"kind": "npc", "ent": n, "pos": {"x": _pn_x[j], "y": _pn_y[j]}}
-		j += 1
+			bidx = jj
+			best = {"kind": "npc", "ent": n, "pos": {"x": _pn_x[jj], "y": _pn_y[jj]}}
 	if best == null:
 		var repv: Variant = _rep_foe(m, false)
 		if repv != null:
@@ -523,36 +533,24 @@ static func mob_foe_of_player_ally(m: Dictionary) -> Variant:
 	_packs_refresh()
 	var best: Variant = null
 	var bd := 99999
+	var bidx := 2147483647
 	var sight := mob_sight(m)
 	var mx := int(m[&"x"])
 	var my := int(m[&"y"])
 	var pfid := fac_id_of("player")
-	var i := 0
-	var nm := _pm_n
-	while i < nm:
-		var other: Dictionary = _pm_ref[i]
-		if is_same(other, m) or int(other[&"hp"]) <= 0:
-			i += 1
+	var self_i := int(m.get(&"_pmi", -1))
+	_box_indices(_gm, mx, my, sight, _scratch)
+	for ii in _scratch:
+		var other: Dictionary = _pm_ref[ii]
+		if ii == self_i or is_same(other, m) or int(other[&"hp"]) <= 0:
 			continue
-		if stance_fids(_pm_fac[i], pfid) >= 0:
-			i += 1
+		if stance_fids(_pm_fac[ii], pfid) >= 0:
 			continue
-		var dx := mx - _pm_x[i]
-		if dx > sight or dx < -sight:
-			i += 1
-			continue
-		var dy := my - _pm_y[i]
-		if dy > sight or dy < -sight:
-			i += 1
-			continue
-		var d := Rng.dist(mx, my, _pm_x[i], _pm_y[i])
-		if d > sight:
-			i += 1
-			continue
-		if d < bd:
+		var d := Rng.dist(mx, my, _pm_x[ii], _pm_y[ii])
+		if d < bd or (d == bd and ii < bidx):
 			bd = d
-			best = {"kind": "mob", "ent": other, "pos": {"x": _pm_x[i], "y": _pm_y[i]}}
-		i += 1
+			bidx = ii
+			best = {"kind": "mob", "ent": other, "pos": {"x": _pm_x[ii], "y": _pm_y[ii]}}
 	return best
 
 static func ent_try_sleep(ent: Dictionary) -> void:
@@ -747,51 +745,37 @@ static func player_foe_near(n: Dictionary) -> Variant:
 	var h: Dictionary = STATE.hero()
 	var best: Variant = null
 	var bd := 99999
+	var bidx := 2147483647
 	var hx := int(h[&"pos"][&"x"])
 	var hy := int(h[&"pos"][&"y"])
 	var nx := int(n[&"x"])
 	var ny := int(n[&"y"])
 	var pfid := fac_id_of("player")
 	var sight := npc_sight(n)
-	var i := 0
-	var nm := _pm_n
-	while i < nm:
-		var m: Dictionary = _pm_ref[i]
-		var mx := _pm_x[i]
+	_box_indices(_gm, nx, ny, sight, _scratch)
+	for ii in _scratch:
+		var m: Dictionary = _pm_ref[ii]
+		var mx := _pm_x[ii]
 		var dxh := hx - mx
 		if dxh > 10 or dxh < -10:
-			i += 1
 			continue
-		var my := _pm_y[i]
+		var my := _pm_y[ii]
 		var dyh := hy - my
 		if dyh > 10 or dyh < -10:
-			i += 1
-			continue
-		var dxn := nx - mx
-		if dxn > sight or dxn < -sight:
-			i += 1
-			continue
-		var dyn := ny - my
-		if dyn > sight or dyn < -sight:
-			i += 1
 			continue
 		if int(m[&"hp"]) <= 0:
-			i += 1
 			continue
-		if stance_fids(_pm_fac[i], pfid) >= 0:
-			i += 1
+		if stance_fids(_pm_fac[ii], pfid) >= 0:
 			continue
 		var d := Rng.dist(nx, ny, mx, my)
 		if d > sight:
-			i += 1
 			continue
 		if not can_see_foe(d, mx, my):
-			i += 1
 			continue
-		if d < bd:
+		if d < bd or (d == bd and ii < bidx):
 			bd = d
+			bidx = ii
 			best = m
-		i += 1
 	if best == null:
 		return null
 	return {"kind": "mob", "ent": best, "pos": {"x": int(best[&"x"]), "y": int(best[&"y"])}}
@@ -817,34 +801,26 @@ static func npc_nearest_foe(n: Dictionary) -> Variant:
 	var h: Dictionary = STATE.hero()
 	var best: Variant = null
 	var bd := 99999
+	var bidx := 2147483647
 	var nx := int(n[&"x"])
 	var ny := int(n[&"y"])
-	if stance_fids(ent_fac_id(n), fac_id_of("player")) < 0:
+	var nfid := ent_fac_id(n)
+	if stance_fids(nfid, fac_id_of("player")) < 0:
 		best = {"kind": "player", "ent": h, "pos": h[&"pos"]}
 		bd = Rng.dist(nx, ny, int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]))
-	var i := 0
-	var nm := _pm_n
-	while i < nm:
-		var m: Dictionary = _pm_ref[i]
+		bidx = -1
+	_box_indices(_gm, nx, ny, FOE_R, _scratch)
+	for ii in _scratch:
+		var m: Dictionary = _pm_ref[ii]
 		if int(m[&"hp"]) <= 0:
-			i += 1
 			continue
-		if stance_fids(ent_fac_id(n), _pm_fac[i]) >= 0:
-			i += 1
+		if stance_fids(nfid, _pm_fac[ii]) >= 0:
 			continue
-		var dx := nx - _pm_x[i]
-		if dx > FOE_R or dx < -FOE_R:
-			i += 1
-			continue
-		var dy := ny - _pm_y[i]
-		if dy > FOE_R or dy < -FOE_R:
-			i += 1
-			continue
-		var d := Rng.dist(nx, ny, _pm_x[i], _pm_y[i])
-		if d < bd:
+		var d := Rng.dist(nx, ny, _pm_x[ii], _pm_y[ii])
+		if d < bd or (d == bd and ii < bidx):
 			bd = d
-			best = {"kind": "mob", "ent": m, "pos": {"x": _pm_x[i], "y": _pm_y[i]}}
-		i += 1
+			bidx = ii
+			best = {"kind": "mob", "ent": m, "pos": {"x": _pm_x[ii], "y": _pm_y[ii]}}
 	if best == null:
 		var repv: Variant = _rep_foe(n, false)
 		if repv != null:

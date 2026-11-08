@@ -57,7 +57,7 @@ static func path_find(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable, bud
 	var par := {}
 	var closed := {}
 	var heap := []
-	var sk := WORLD.gkey(sx, sy)
+	var sk := WorldStore.gkey(sx, sy)
 	list[sk] = 0.0
 	par[sk] = 0
 	_heap_push(heap, {"x": sx, "y": sy, "g": 0.0, "f": pk_h(sx, sy, tx, ty), "h": pk_h(sx, sy, tx, ty)})
@@ -65,7 +65,7 @@ static func path_find(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable, bud
 	var used := 0
 	while not heap.is_empty():
 		var cur: Dictionary = _heap_pop(heap)
-		var ck := WORLD.gkey(int(cur[&"x"]), int(cur[&"y"]))
+		var ck := WorldStore.gkey(int(cur[&"x"]), int(cur[&"y"]))
 		if closed.has(ck):
 			continue
 		closed[ck] = 1
@@ -86,7 +86,7 @@ static func path_find(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable, bud
 				var ny: int = int(cur[&"y"]) + dy
 				if not pass_fn.call(nx, ny):
 					continue
-				var nk := WORLD.gkey(nx, ny)
+				var nk := WorldStore.gkey(nx, ny)
 				if closed.has(nk):
 					continue
 				var step := pk_h(0, 0, dx, dy) * PK_DIAG_COST / PK_DIAG_COST
@@ -102,7 +102,7 @@ static func path_find(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable, bud
 	if not found:
 		return null
 	var chain := []
-	var walk: int = WORLD.gkey(tx, ty)
+	var walk: int = WorldStore.gkey(tx, ty)
 	while true:
 		chain.push_front(walk)
 		if walk == sk:
@@ -146,7 +146,7 @@ static func path_find_cost(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable
 	var par := {}
 	var closed := {}
 	var heap := []
-	var sk := WORLD.gkey(sx, sy)
+	var sk := WorldStore.gkey(sx, sy)
 	list[sk] = 0.0
 	par[sk] = 0
 	var sh := pk_h(sx, sy, tx, ty) * 0.7
@@ -155,7 +155,7 @@ static func path_find_cost(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable
 	var used := 0
 	while not heap.is_empty():
 		var cur: Dictionary = _heap_pop(heap)
-		var ck := WORLD.gkey(int(cur[&"x"]), int(cur[&"y"]))
+		var ck := WorldStore.gkey(int(cur[&"x"]), int(cur[&"y"]))
 		if closed.has(ck):
 			continue
 		closed[ck] = 1
@@ -173,7 +173,7 @@ static func path_find_cost(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable
 				var ny: int = int(cur[&"y"]) + dy
 				if not pass_fn.call(nx, ny):
 					continue
-				var nk := WORLD.gkey(nx, ny)
+				var nk := WorldStore.gkey(nx, ny)
 				if closed.has(nk):
 					continue
 				var step := float(cost_fn.call(nx, ny))
@@ -189,7 +189,7 @@ static func path_find_cost(sx: int, sy: int, tx: int, ty: int, pass_fn: Callable
 	if not found:
 		return null
 	var chain := []
-	var walk: int = WORLD.gkey(tx, ty)
+	var walk: int = WorldStore.gkey(tx, ty)
 	while true:
 		chain.push_front(walk)
 		if walk == sk:

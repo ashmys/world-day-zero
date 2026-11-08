@@ -40,6 +40,21 @@ Everything after `--` reaches `OS.get_cmdline_user_args()`. Project harnesses us
 `--capture=N --capture-every=M --capture-dir=<dir> --auto-run` (screenshots via Main.gd),
 `--profile-frames=N --profile-turns=N` (Tests/Profile), `--profile-turns=N` (Tests/TurnMicro).
 
+## Dumped API XML (grep/xmlstarlet lookups)
+`godot --doctool godot_docs_xml` regenerates `godot_docs_xml/` (gitignored, ~1000 class XMLs).
+The schema is `<class name="X" inherits="Y">` with `<brief_description>`, `<methods>`,
+`<members>`, `<signals>`, `<constants>`, plus `<annotation>` entries in `@GDScript.xml`.
+Query patterns:
+```bash
+grep -rn "method name=\"queue_free\"" godot_docs_xml/                     # find a method
+xmlstarlet sel -t -v "/class/@inherits" godot_docs_xml/doc/classes/CharacterBody2D.xml
+find godot_docs_xml -iname "*button*.xml"                                 # class by name
+python -I -c "..."                                                        # no xmlstarlet installed; python works too
+```
+Note: the dump's `<description>` bodies can be empty in Steam builds; for prose use the
+official docs. GDScript analyzer warnings (`STATIC_CALLED_ON_INSTANCE`, …) are editor-side
+only — they never appear in runtime/headless console output.
+
 ## Engine conventions enforced in this project
 - Indentation: TABS ONLY (Godot default; space-indented GDScript is a bug).
 - Rendering: prefer RenderingServer/GPU-batched paths (MultiMesh, shaders, canvas item batching); CPU per-frame work stays logic-only.

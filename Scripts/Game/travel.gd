@@ -30,10 +30,10 @@ static func travel_char_open(ch: String) -> bool:
 	return false
 
 static func chunk_town_near(cx: int, cy: int) -> bool:
-	var s0: int = WORLD.sec_of(cx * DATA.CS) - 1
-	var s1: int = WORLD.sec_of(cx * DATA.CS + DATA.CS - 1) + 1
-	var t0: int = WORLD.sec_of(cy * DATA.CS) - 1
-	var t1: int = WORLD.sec_of(cy * DATA.CS + DATA.CS - 1) + 1
+	var s0: int = WorldStore.sec_of(cx * DATA.CS) - 1
+	var s1: int = WorldStore.sec_of(cx * DATA.CS + DATA.CS - 1) + 1
+	var t0: int = WorldStore.sec_of(cy * DATA.CS) - 1
+	var t1: int = WorldStore.sec_of(cy * DATA.CS + DATA.CS - 1) + 1
 	for sy in range(t0, t1 + 1):
 		for sx in range(s0, s1 + 1):
 			if not Towns.has_town(sx, sy):
@@ -65,6 +65,7 @@ static func chunk_probe(cx: int, cy: int) -> Dictionary:
 	var natural := 0
 	for idx in range(25):
 		var wx: int = cx * DATA.CS + int(floor(float(idx % 5) * float(DATA.CS) / 5.0 + float(DATA.CS) / 10.0))
+		@warning_ignore("integer_division")
 		var wy: int = cy * DATA.CS + int(floor(float(int(idx / 5)) * float(DATA.CS) / 5.0 + float(DATA.CS) / 10.0))
 		var ch := WorldGen.terrain_char_at(wx, wy)
 		if WORLD.chunk_ready(wx, wy):
@@ -114,11 +115,13 @@ static func chunk_probe(cx: int, cy: int) -> Dictionary:
 		if sealed and side_natural >= 6:
 			shut += 1
 	var out := {"ch": best, "water": water, "blocked": blocked, "natural": natural, "sides_closed": shut}
+	@warning_ignore("integer_division")
 	if WORLD.chunk_ready(cx * DATA.CS + DATA.CS / 2, cy * DATA.CS + DATA.CS / 2):
 		chunk_cache[key] = out
 	return out
 
 static func chunk_danger(cx: int, cy: int) -> int:
+	@warning_ignore("integer_division")
 	return WORLD.danger_at(cx * DATA.CS + DATA.CS / 2, cy * DATA.CS + DATA.CS / 2)
 
 static func chunk_impassable(cx: int, cy: int) -> bool:
@@ -202,6 +205,7 @@ static func sector_terrain_of(sx: int, sy: int) -> Dictionary:
 	var water := 0
 	for idx in range(25):
 		var wx: int = sx * DATA.TSEC + int(floor(float(idx % 5) * float(DATA.TSEC) / 5.0 + float(DATA.TSEC) / 10.0))
+		@warning_ignore("integer_division")
 		var wy: int = sy * DATA.TSEC + int(floor(float(int(idx / 5)) * float(DATA.TSEC) / 5.0 + float(DATA.TSEC) / 10.0))
 		var ch := WorldGen.terrain_char_at(wx, wy)
 		tally[ch] = float(tally.get(ch, 0.0)) + 1.0
@@ -249,10 +253,14 @@ static func sector_impassable(sx: int, sy: int) -> bool:
 	return false
 
 static func sector_turns(sx0: int, sy0: int, sx1: int, sy1: int) -> int:
-	var cx0: int = WORLD.chunk_of_x(sx0 * DATA.TSEC + DATA.TSEC / 2)
-	var cy0: int = WORLD.chunk_of_x(sy0 * DATA.TSEC + DATA.TSEC / 2)
-	var cx1: int = WORLD.chunk_of_x(sx1 * DATA.TSEC + DATA.TSEC / 2)
-	var cy1: int = WORLD.chunk_of_x(sy1 * DATA.TSEC + DATA.TSEC / 2)
+	@warning_ignore("integer_division")
+	var cx0: int = WorldStore.chunk_of_x(sx0 * DATA.TSEC + DATA.TSEC / 2)
+	@warning_ignore("integer_division")
+	var cy0: int = WorldStore.chunk_of_x(sy0 * DATA.TSEC + DATA.TSEC / 2)
+	@warning_ignore("integer_division")
+	var cx1: int = WorldStore.chunk_of_x(sx1 * DATA.TSEC + DATA.TSEC / 2)
+	@warning_ignore("integer_division")
+	var cy1: int = WorldStore.chunk_of_x(sy1 * DATA.TSEC + DATA.TSEC / 2)
 	var dx := absi(cx1 - cx0)
 	var dy := absi(cy1 - cy0)
 	var mul := 1.0
@@ -267,9 +275,11 @@ static func sector_turns(sx0: int, sy0: int, sx1: int, sy1: int) -> int:
 
 static func travel_eta_text(turns: float) -> String:
 	var t := maxi(0, int(round(turns)))
+	@warning_ignore("integer_division")
 	var hh := int(t / 60)
 	var mm := t % 60
 	if hh >= 24:
+		@warning_ignore("integer_division")
 		return str(int(hh / 24)) + "d " + str(hh % 24) + "h"
 	if hh <= 0:
 		return str(mm) + "m"
@@ -295,6 +305,7 @@ static func travel_segs_build(from_x: int, from_y: int, route: Array, tx: int, t
 		if idx == route.size() - 1:
 			pts.append([tx, ty])
 		else:
+			@warning_ignore("integer_division")
 			pts.append([int(wp[0]) * DATA.CS + DATA.CS / 2, int(wp[1]) * DATA.CS + DATA.CS / 2])
 	var out: Array = []
 	for idx2 in range(1, pts.size()):
@@ -302,7 +313,7 @@ static func travel_segs_build(from_x: int, from_y: int, route: Array, tx: int, t
 		var ay := int(pts[idx2 - 1][1])
 		var bx := int(pts[idx2][0])
 		var by := int(pts[idx2][1])
-		var mul := chunk_step_cost(WORLD.chunk_of_x(bx), WORLD.chunk_of_x(by))
+		var mul := chunk_step_cost(WorldStore.chunk_of_x(bx), WorldStore.chunk_of_x(by))
 		var seg_turns := maxi(2, int(round(float(Rng.dist(ax, ay, bx, by)) * mul)))
 		out.append({"x0": ax, "y0": ay, "x1": bx, "y1": by, "turns": seg_turns})
 	return out
@@ -398,8 +409,8 @@ static func sector_tap(sx: int, sy: int) -> void:
 	var hero = STATE.hero()
 	if hero == null:
 		return
-	var csx: int = WORLD.sec_of(int(hero[&"pos"][&"x"]))
-	var csy: int = WORLD.sec_of(int(hero[&"pos"][&"y"]))
+	var csx: int = WorldStore.sec_of(int(hero[&"pos"][&"x"]))
+	var csy: int = WorldStore.sec_of(int(hero[&"pos"][&"y"]))
 	if sx == csx and sy == csy:
 		LOG.notify("You are here — the " + region_name_at(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])) + " region " + coords_text(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])))
 		return
@@ -407,16 +418,18 @@ static func sector_tap(sx: int, sy: int) -> void:
 		var tt0 := sector_terrain_of(sx, sy)
 		LOG.notify("No road crosses that " + sector_terrain_label(tt0) + " — travel hugs the land. Pick a landing on solid ground.")
 		return
+	@warning_ignore("integer_division")
 	var probe_x: int = sx * DATA.TSEC + DATA.TSEC / 2
+	@warning_ignore("integer_division")
 	var probe_y: int = sy * DATA.TSEC + DATA.TSEC / 2
 	if not travel_probe_open(probe_x, probe_y):
 		LOG.log_line("Cannot travel there — no walkable ground near that landing.", "warn")
 		LOG.notify("Cannot travel there.")
 		return
-	var dst_cx: int = WORLD.chunk_of_x(probe_x)
-	var dst_cy: int = WORLD.chunk_of_x(probe_y)
-	var cur_cx: int = WORLD.chunk_of_x(int(hero[&"pos"][&"x"]))
-	var cur_cy: int = WORLD.chunk_of_x(int(hero[&"pos"][&"y"]))
+	var dst_cx: int = WorldStore.chunk_of_x(probe_x)
+	var dst_cy: int = WorldStore.chunk_of_x(probe_y)
+	var cur_cx: int = WorldStore.chunk_of_x(int(hero[&"pos"][&"x"]))
+	var cur_cy: int = WorldStore.chunk_of_x(int(hero[&"pos"][&"y"]))
 	var route: Variant = chunk_route(cur_cx, cur_cy, dst_cx, dst_cy)
 	var segs: Variant = null
 	var turns := 0
@@ -457,7 +470,7 @@ static func start_travel(tx: int, ty: int, turns: int, segs: Variant) -> void:
 		"x0": int(hero[&"pos"][&"x"]), "y0": int(hero[&"pos"][&"y"]),
 		"turns": maxi(4, eff_turns), "done": 0,
 		"hp0": int(hero[&"hp"]),
-		"sec": str(WORLD.sec_of(int(hero[&"pos"][&"x"]))) + "," + str(WORLD.sec_of(int(hero[&"pos"][&"y"]))),
+		"sec": str(WorldStore.sec_of(int(hero[&"pos"][&"x"]))) + "," + str(WorldStore.sec_of(int(hero[&"pos"][&"y"]))),
 		"segs": segs, "seg_i": 0, "seg_t": 0, "ignore": 0,
 	}
 	LOG.log_line("Player sets out toward " + region_name_at(tx, ty) + " — " + place_where(tx, ty) + ", about " + travel_eta_text(float(trv[&"turns"])) + " on the road.", "sys")
@@ -498,7 +511,7 @@ static func _leg(hero: Dictionary) -> bool:
 	WORLD.ensure_chunks()
 	WORLD.fov()
 	Turn.end_turn()
-	var sec_now := str(WORLD.sec_of(int(hero[&"pos"][&"x"]))) + "," + str(WORLD.sec_of(int(hero[&"pos"][&"y"])))
+	var sec_now := str(WorldStore.sec_of(int(hero[&"pos"][&"x"]))) + "," + str(WorldStore.sec_of(int(hero[&"pos"][&"y"])))
 	if sec_now != str(trv[&"sec"]):
 		trv[&"sec"] = sec_now
 		LOG.log_line("You cross into " + region_name_at(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])) + " " + coords_text(int(hero[&"pos"][&"x"]), int(hero[&"pos"][&"y"])) + ".", "sys")

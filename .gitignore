@@ -16,3 +16,4 @@ exports/
 Thumbs.db
 desktop.ini
 init_git_lfs.bat
+godot_docs_xml/

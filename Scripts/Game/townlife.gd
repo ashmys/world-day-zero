@@ -53,6 +53,7 @@ static func marriage_love_tick() -> void:
 	var wed_t := int(npcs.get("married_t", 0))
 	var wed_len := int(STATE.state["turn"]) - wed_t
 	if wed_len > 0 and wed_len % 1440 == 0:
+		@warning_ignore("integer_division")
 		LOG.log_line("You and " + str(love["name"]) + " have been wed " + str(int(wed_len / 1440)) + " day(s) now.", "sys")
 	if str(spouse.get("wed_bed", "")) == "":
 		spouse_housing(spouse)

@@ -212,7 +212,7 @@ static func build_stamp_section(body: VBoxContainer) -> void:
 	UI._row(body, "Pick tiles closes this panel; left-click a world tile to stamp the chosen structure there, right-click or Esc to finish.", DIM)
 
 static func build_paint_grid() -> Control:
-	var grid := sf_grid()
+	sf_grid()
 	var gc := GridContainer.new()
 	gc.columns = int(sf["w"])
 	gc.add_theme_constant_override("h_separation", 1)
@@ -361,7 +361,7 @@ class Picker extends Control:
 		var main: Variant = STATE.node
 		if main == null or main.renderer == null:
 			return
-		var tr: Transform2D = main.renderer.get_global_transform_with_canvas()
+		var xform: Transform2D = main.renderer.get_global_transform_with_canvas()
 		var tile := float(main.renderer.TILE)
 		var col := Color(0.4, 0.9, 0.4, 0.32)
 		if not spot_ok(int(t["x"]), int(t["y"])):
@@ -369,7 +369,7 @@ class Picker extends Control:
 		for ry in range(Mods.struct_height(sd)):
 			for rx in range(Mods.struct_width(sd)):
 				var wp := Vector2(float(int(t["x"]) + rx) * tile, float(int(t["y"]) + ry) * tile)
-				draw_rect(Rect2(tr * wp, Vector2(tile, tile)), col, true)
+				draw_rect(Rect2(xform * wp, Vector2(tile, tile)), col, true)
 
 	func finish() -> void:
 		LOG.log_line("Forge stamp finished. Placed " + str(stamped_n) + " structure(s).", "sys")

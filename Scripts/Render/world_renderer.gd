@@ -52,7 +52,6 @@ var _mm_icon: PackedInt32Array = PackedInt32Array()
 var _mm_out: Dictionary = {}
 var _mm_root_pos: Vector2 = Vector2.ZERO
 var _mm_tile_ids: Dictionary = {}
-var _mm_tile_names: Array = []
 
 func _ready() -> void:
 	_mm_root = Node2D.new()
@@ -90,28 +89,28 @@ func _process(_delta: float) -> void:
 	if enabled:
 		queue_redraw()
 
-func icon_path_for(name: String) -> String:
+func icon_path_for(icon: String) -> String:
 	for bucket: String in ["entity", "items", "object", "tiles", "ui"]:
-		var p := "res://Assets/icons/" + bucket + "/" + name + ".svg"
+		var p := "res://Assets/icons/" + bucket + "/" + icon + ".svg"
 		if ResourceLoader.exists(p):
 			return p
 	return ""
 
-func get_icon(name: String) -> Texture2D:
-	if icon_cache.has(name):
-		return icon_cache[name]
-	var p: String = icon_path_for(name)
+func get_icon(icon: String) -> Texture2D:
+	if icon_cache.has(icon):
+		return icon_cache[icon]
+	var p: String = icon_path_for(icon)
 	var tex: Texture2D = null
 	if p != "":
 		tex = load(p)
-	icon_cache[name] = tex
+	icon_cache[icon] = tex
 	return tex
 
 func tile_icon_name(ch: String) -> String:
 	return str(DATA.world["tile_icon"].get(ch, ""))
 
-func draw_icon(name: String, center: Vector2, tint: Color, size: float = ICON) -> void:
-	var tex := get_icon(name)
+func draw_icon(icon: String, center: Vector2, tint: Color, size: float = ICON) -> void:
+	var tex := get_icon(icon)
 	if tex == null:
 		return
 	var half := size * 0.5
@@ -131,8 +130,8 @@ func _mm_epoch_changed() -> bool:
 		return true
 	return false
 
-func _mm_icon_id(name: String) -> int:
-	if _mm_name_idx.has(name):
+func _mm_icon_id(icon: String) -> int:
+	if _mm_name_idx.has(icon):
 		return int(_mm_name_idx[name])
 	_mm_name_idx[name] = _mm_names.size()
 	_mm_names.append(name)
@@ -246,7 +245,7 @@ func _mm_tile_def_cached(code: int) -> Variant:
 	var ch := _mm_tile_ids_cached(code)
 	if _mm_tile_defs.has(ch):
 		return _mm_tile_defs[ch]
-	var td = WORLD.tile_def(ch)
+	var td = WorldStore.tile_def(ch)
 	_mm_tile_defs[ch] = td
 	return td
 
@@ -286,11 +285,14 @@ func _mm_commit(swap: Dictionary) -> void:
 	var solid: PackedFloat32Array = swap.get("__solid", PackedFloat32Array())
 	var dim: PackedFloat32Array = swap.get("__dim", PackedFloat32Array())
 	var mm := _mm_solid.multimesh
+	@warning_ignore("integer_division")
 	mm.instance_count = solid.size() / 10 + dim.size() / 10
 	var idx := 0
+	@warning_ignore("integer_division")
 	for i in range(solid.size() / 10):
 		_mm_set_instance(mm, idx, solid, i)
 		idx += 1
+	@warning_ignore("integer_division")
 	for i in range(dim.size() / 10):
 		_mm_set_instance(mm, idx, dim, i)
 		idx += 1
@@ -306,7 +308,9 @@ func _mm_commit(swap: Dictionary) -> void:
 			_mm_root.add_child(mi)
 		var arr: PackedFloat32Array = swap[key]
 		var im: MultiMesh = mi.multimesh
+		@warning_ignore("integer_division")
 		im.instance_count = arr.size() / 10
+		@warning_ignore("integer_division")
 		for i in range(arr.size() / 10):
 			_mm_set_instance(im, i, arr, i)
 	for key in _mm_icons.keys():
@@ -336,14 +340,14 @@ func _draw() -> void:
 		if not _ent_visible(m):
 			continue
 		_draw_ent(m, Color("#e57373"), false)
-		ents_drawn[WORLD.gkey(int(m["x"]), int(m["y"]))] = true
+		ents_drawn[WorldStore.gkey(int(m["x"]), int(m["y"]))] = true
 	for n in WORLD.world["npcs"]:
 		if n.has("hp") and int(n["hp"]) <= 0:
 			continue
 		if not _ent_visible(n):
 			continue
 		_draw_ent(n, Color("#7fb2d0"), true)
-		ents_drawn[WORLD.gkey(int(n["x"]), int(n["y"]))] = true
+		ents_drawn[WorldStore.gkey(int(n["x"]), int(n["y"]))] = true
 	var hpos := Vector2(float(hx * TILE), float(hy * TILE))
 	draw_icon(str(h.get("icon", "comp")), hpos + Vector2(TILE * 0.5, TILE * 0.5), Color("#ffeb3b"))
 	draw_arc(hpos + Vector2(TILE * 0.5, TILE * 0.5), TILE * 0.52, 0, TAU, 24, Color(1, 0.95, 0.5, 0.8), 1.5)
@@ -355,9 +359,8 @@ func _draw() -> void:
 	_draw_sparse(rx, ry, hx, hy, ents_drawn)
 	_draw_overlays()
 
-func _draw_sparse(rx: int, ry: int, hx: int, hy: int, ents_drawn: Dictionary) -> void:
+func _draw_sparse(rx: int, ry: int, hx: int, hy: int, _ents_drawn: Dictionary) -> void:
 	var cave := WORLD.z() >= 1
-	var shadow_alpha: float = clampf(float(SET.getv("fog_shadow")) / 100.0, 0.0, 1.0)
 	for wy in range(hy - ry, hy + ry + 1):
 		for wx in range(hx - rx, hx + rx + 1):
 			var pos := Vector2(float(wx * TILE), float(wy * TILE))
@@ -419,7 +422,7 @@ func _draw_ent(e: Dictionary, ring: Color, is_npc: bool) -> void:
 		draw_rect(Rect2(pos + Vector2(2, TILE - 5), Vector2(TILE - 4, 3)), Color(0.15, 0.15, 0.15))
 		draw_rect(Rect2(pos + Vector2(2, TILE - 5), Vector2((TILE - 4) * frac, 3)), Color(0.2 + 0.6 * (1.0 - frac), 0.75 * frac + 0.1, 0.2))
 
-func screen_to_world(screen_pos: Vector2, cam: Camera2D) -> Vector2i:
+func screen_to_world(screen_pos: Vector2, _cam: Camera2D) -> Vector2i:
 	var world_px := get_global_transform_with_canvas().affine_inverse() * screen_pos
 	return Vector2i(int(floor(world_px.x / float(TILE))), int(floor(world_px.y / float(TILE))))
 

@@ -64,7 +64,7 @@ func toggle_mode() -> void:
 	queue_redraw()
 
 func _on_tile_dirty(wx: int, wy: int) -> void:
-	dirty_preview[str(WORLD.sec_of(wx)) + "," + str(WORLD.sec_of(wy))] = 1
+	dirty_preview[str(WorldStore.sec_of(wx)) + "," + str(WorldStore.sec_of(wy))] = 1
 
 func _cache_epoch() -> String:
 	if STATE.state == null or WORLD.world == null:
@@ -108,7 +108,9 @@ func _rough_radius() -> int:
 	return clampi(int(round(float(SET.getv("rough_sec_rad")))), 1, 78)
 
 func _sec_dist(sx: int, sy: int, c: Vector2) -> float:
+	@warning_ignore("integer_division")
 	var dx: float = float(sx * DATA.TSEC + DATA.TSEC / 2) - c.x
+	@warning_ignore("integer_division")
 	var dy: float = float(sy * DATA.TSEC + DATA.TSEC / 2) - c.y
 	return sqrt(dx * dx + dy * dy)
 
@@ -370,8 +372,8 @@ func _rough_known(sx: int, sy: int) -> bool:
 	var hero = STATE.hero()
 	if hero == null:
 		return false
-	var hsx: int = WORLD.sec_of(int(hero["pos"]["x"]))
-	var hsy: int = WORLD.sec_of(int(hero["pos"]["y"]))
+	var hsx: int = WorldStore.sec_of(int(hero["pos"]["x"]))
+	var hsy: int = WorldStore.sec_of(int(hero["pos"]["y"]))
 	var span := maxi(abs(sx - hsx), abs(sy - hsy))
 	if span <= _rough_radius():
 		return true
@@ -382,17 +384,17 @@ func _rough_known(sx: int, sy: int) -> bool:
 func _sector_seen(sx: int, sy: int) -> bool:
 	if WORLD.world["all_seen"] == 1:
 		return true
-	var c0: int = WORLD.chunk_of_x(sx * DATA.TSEC)
-	var r0: int = WORLD.chunk_of_x(sy * DATA.TSEC)
+	var c0: int = WorldStore.chunk_of_x(sx * DATA.TSEC)
+	var r0: int = WorldStore.chunk_of_x(sy * DATA.TSEC)
 	for cy in range(r0, r0 + 4):
 		for cx in range(c0, c0 + 4):
-			var c: Variant = WORLD.world["chunks"].get(WORLD.chunk_key(cx, cy), null)
+			var c: Variant = WORLD.world["chunks"].get(WorldStore.chunk_key(cx, cy), null)
 			if c != null and int(c.get("seen_n", 0)) > 0:
 				return true
 	return false
 
 static func _sector_chunk_char(wx: int, wy: int) -> Variant:
-	var chunk: Variant = WORLD.world["chunks"].get(WORLD.chunk_key(WORLD.chunk_of_x(wx), WORLD.chunk_of_x(wy)), null)
+	var chunk: Variant = WORLD.world["chunks"].get(WorldStore.chunk_key(WorldStore.chunk_of_x(wx), WorldStore.chunk_of_x(wy)), null)
 	if chunk == null:
 		return null
 	var lx: int = wx - int(chunk["cx"]) * DATA.CS
@@ -414,7 +416,7 @@ func _sec_block_local(wx: int, wy: int, crefs: Array, ccx0: int, ccy0: int, cnc:
 		for dx in range(2):
 			var tx: int = wx + dx
 			var ty: int = wy + dy
-			var ci: int = WORLD.chunk_of_x(tx) - ccx0 + (WORLD.chunk_of_x(ty) - ccy0) * cnc
+			var ci: int = WorldStore.chunk_of_x(tx) - ccx0 + (WorldStore.chunk_of_x(ty) - ccy0) * cnc
 			if ci < 0 or ci >= crefs.size():
 				continue
 			var cref: Variant = crefs[ci]
@@ -455,6 +457,7 @@ func build_rough_tex(sx: int, sy: int) -> Variant:
 	if rough_tex.has(key):
 		return rough_tex[key]
 	var n := SEC_ROUGH_N
+	@warning_ignore("integer_division")
 	var step: int = DATA.TSEC / n
 	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
 	img.fill(CELL_BG)
@@ -487,6 +490,7 @@ func build_preview_tex(sx: int, sy: int) -> Variant:
 	img.fill(CELL_BG)
 	var rough_known: bool = WORLD.z() < 1 and _rough_known(sx, sy)
 	if rough_known:
+		@warning_ignore("integer_division")
 		var step_r: int = DATA.TSEC / SEC_ROUGH_N
 		var cands: Variant = _sec_struct_cands(sx, sy)
 		for iy in range(n):
@@ -505,15 +509,15 @@ func build_preview_tex(sx: int, sy: int) -> Variant:
 	var td: Variant = null
 	if WORLD.z() == 0:
 		td = _sector_town_data(sx, sy)
-	var ccx0: int = WORLD.chunk_of_x(sx * DATA.TSEC)
-	var ccy0: int = WORLD.chunk_of_x(sy * DATA.TSEC)
-	var ccx1: int = WORLD.chunk_of_x(sx * DATA.TSEC + DATA.TSEC + 1)
-	var ccy1: int = WORLD.chunk_of_x(sy * DATA.TSEC + DATA.TSEC + 1)
+	var ccx0: int = WorldStore.chunk_of_x(sx * DATA.TSEC)
+	var ccy0: int = WorldStore.chunk_of_x(sy * DATA.TSEC)
+	var ccx1: int = WorldStore.chunk_of_x(sx * DATA.TSEC + DATA.TSEC + 1)
+	var ccy1: int = WorldStore.chunk_of_x(sy * DATA.TSEC + DATA.TSEC + 1)
 	var cnc: int = ccx1 - ccx0 + 1
 	var crefs: Array = []
 	for ccy in range(ccy0, ccy1 + 1):
 		for ccx in range(ccx0, ccx1 + 1):
-			crefs.append(WORLD.world["chunks"].get(WORLD.chunk_key(ccx, ccy), null))
+			crefs.append(WORLD.world["chunks"].get(WorldStore.chunk_key(ccx, ccy), null))
 	for iy2 in range(n):
 		for ix2 in range(n):
 			var wx: int = sx * DATA.TSEC + ix2 * 2
@@ -529,8 +533,8 @@ func build_preview_tex(sx: int, sy: int) -> Variant:
 			if col != null:
 				img.set_pixel(ix2, iy2, col)
 				continue
-			var ai: int = WORLD.chunk_of_x(wx) - ccx0 + (WORLD.chunk_of_x(wy) - ccy0) * cnc
-			var bi: int = WORLD.chunk_of_x(wx + 1) - ccx0 + (WORLD.chunk_of_x(wy + 1) - ccy0) * cnc
+			var ai: int = WorldStore.chunk_of_x(wx) - ccx0 + (WorldStore.chunk_of_x(wy) - ccy0) * cnc
+			var bi: int = WorldStore.chunk_of_x(wx + 1) - ccx0 + (WorldStore.chunk_of_x(wy + 1) - ccy0) * cnc
 			var ck_a: Variant = null
 			var ck_b: Variant = null
 			if ai >= 0 and ai < crefs.size():
@@ -543,20 +547,20 @@ func build_preview_tex(sx: int, sy: int) -> Variant:
 	_cache_tex(preview_tex, preview_order, key, tex, 200, 60)
 	return tex
 
-func _icon(name: String) -> Texture2D:
-	if icon_cache.has(name):
-		return icon_cache[name]
+func _icon(icon: String) -> Texture2D:
+	if icon_cache.has(icon):
+		return icon_cache[icon]
 	var tex: Texture2D = null
 	for bucket: String in ["entity", "items", "object", "tiles", "ui"]:
-		var p := "res://Assets/icons/" + bucket + "/" + name + ".svg"
+		var p := "res://Assets/icons/" + bucket + "/" + icon + ".svg"
 		if ResourceLoader.exists(p):
 			tex = load(p)
 			break
-	icon_cache[name] = tex
+	icon_cache[icon] = tex
 	return tex
 
-func _draw_icon_at(name: String, center: Vector2, tint: Color, isz: float) -> void:
-	var tex := _icon(name)
+func _draw_icon_at(icon: String, center: Vector2, tint: Color, isz: float) -> void:
+	var tex := _icon(icon)
 	if tex == null:
 		return
 	var half := isz * 0.5
@@ -647,10 +651,10 @@ func _draw_sector(c: Vector2, h: Dictionary) -> void:
 	var wx1: float = c.x + size.x * 0.5 / sc
 	var wy0: float = c.y - size.y * 0.5 / sc
 	var wy1: float = c.y + size.y * 0.5 / sc
-	var sx0 := WORLD.sec_of(int(floor(wx0)))
-	var sx1 := WORLD.sec_of(int(ceil(wx1)))
-	var sy0 := WORLD.sec_of(int(floor(wy0)))
-	var sy1 := WORLD.sec_of(int(ceil(wy1)))
+	var sx0 := WorldStore.sec_of(int(floor(wx0)))
+	var sx1 := WorldStore.sec_of(int(ceil(wx1)))
+	var sy0 := WorldStore.sec_of(int(floor(wy0)))
+	var sy1 := WorldStore.sec_of(int(ceil(wy1)))
 	for sy in range(sy0, sy1 + 1):
 		for sx in range(sx0, sx1 + 1):
 			var pos := _w2s(float(sx * DATA.TSEC), float(sy * DATA.TSEC), c, sc)
@@ -684,8 +688,8 @@ func _draw_sector(c: Vector2, h: Dictionary) -> void:
 				draw_rect(rect, GRID_SEEN, false, 1.0)
 			elif ts >= 8.0 and not painted:
 				draw_rect(rect, GRID_ROUGH, false, 1.0)
-	var hsx := WORLD.sec_of(int(h["pos"]["x"]))
-	var hsy := WORLD.sec_of(int(h["pos"]["y"]))
+	var hsx := WorldStore.sec_of(int(h["pos"]["x"]))
+	var hsy := WorldStore.sec_of(int(h["pos"]["y"]))
 	var hrect := Rect2(_w2s(float(hsx * DATA.TSEC), float(hsy * DATA.TSEC), c, sc), Vector2(ceil(ts), ceil(ts)))
 	draw_rect(hrect, HERO_LINE, false, 2.0)
 	_draw_sector_towns(c, sc, ts)
@@ -748,8 +752,8 @@ func _draw_route(c: Vector2, ppt: float, with_box: bool) -> void:
 		draw_dashed_line(hpos, tpt, ROUTE_LINE, 2.0, 6.0)
 	if not with_box:
 		return
-	var tsx := WORLD.sec_of(int(t["tx"]))
-	var tsy := WORLD.sec_of(int(t["ty"]))
+	var tsx := WorldStore.sec_of(int(t["tx"]))
+	var tsy := WorldStore.sec_of(int(t["ty"]))
 	var ts: float = sec_ts
 	var trect := Rect2(_w2s(float(tsx * DATA.TSEC) + 2.0, float(tsy * DATA.TSEC) + 2.0, c, sec_ts / float(DATA.TSEC)), Vector2(ceil(ts) - 4.0, ceil(ts) - 4.0))
 	draw_rect(trect, ROUTE_LINE, false, 2.0)
@@ -797,7 +801,7 @@ func _tap_at(pos: Vector2) -> void:
 	var ppt := _px_per_tile()
 	var wx: int = int(floor(c.x + (pos.x - size.x * 0.5) / ppt))
 	var wy: int = int(floor(c.y + (pos.y - size.y * 0.5) / ppt))
-	Travel.sector_tap(WORLD.sec_of(wx), WORLD.sec_of(wy))
+	Travel.sector_tap(WorldStore.sec_of(wx), WorldStore.sec_of(wy))
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:

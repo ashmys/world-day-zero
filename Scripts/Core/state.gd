@@ -13,7 +13,6 @@ var uid_n: int = 1
 var node: Variant = null
 
 signal state_changed
-signal died
 
 func _ready() -> void:
 	rng.set_seed("boot")

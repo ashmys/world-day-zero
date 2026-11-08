@@ -112,6 +112,8 @@ Chunks are `{cx, cy, t: "CS*CS chars", seen: PackedByteArray, ...}` exactly like
   proximity + `rough_known` instead.
 - JS `SHOOT_TGT` tile-shoot mode (Godot uses auto-target), `fx_say` floating text, mod-item
   injection into item pools, adventurer rumor popups (rumors log via LOG lines).
+- The whole `fx.js` layer (`fx_attack`, `fx_dmg`, `FX.list` animations) — ported systems log
+  via LOG lines instead; `allies_tick` port (2026-11-08) follows that pattern too.
 
 ## Conversion conventions
 

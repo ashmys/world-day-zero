@@ -284,7 +284,7 @@ static func needs_ent_graze(ent: Dictionary) -> bool:
 		ent[&"feed"] = minf(100.0, float(ent[&"feed"]) + 26.0)
 		ent[&"hydr"] = minf(100.0, float(ent[&"hydr"]) + 8.0)
 		if WORLD.vis_has(int(ent[&"x"]), int(ent[&"y"])) and STATE.rng.chance(0.3):
-			LOG.log_line(str(ent[&"name"]) + " grazes on the " + str(WORLD.tile_def(here).get(&"name", "grass")) + ".", "sys")
+			LOG.log_line(str(ent[&"name"]) + " grazes on the " + str(WorldStore.tile_def(here).get(&"name", "grass")) + ".", "sys")
 		return true
 	var spot = needs_ent_scan_tile(ent, GRAZE_CHARS, 6)
 	if spot == null:
@@ -457,7 +457,6 @@ static func needs_entities_tick() -> void:
 		ent_sleep_heal_tick(n)
 
 static func ent_hostile_near(n: Dictionary, rad: int) -> bool:
-	var h = STATE.hero()
 	for m in WORLD.world[&"mobs"]:
 		if int(m[&"hp"]) <= 0:
 			continue
@@ -661,42 +660,40 @@ static func fauna_threat(m: Dictionary) -> Variant:
 	var h: Dictionary = STATE.hero()
 	var best: Variant = null
 	var bd := 99999
+	var bidx := 2147483647
 	var mx := int(m[&"x"])
 	var my := int(m[&"y"])
 	var mfid := AI.ent_fac_id(m)
 	var bfid := AI.fac_id_of("beast")
+	var bound := AI.mob_sight(m) + 2
 	if AI.stance_fids(mfid, AI.fac_id_of("player")) < 0:
 		bd = Rng.dist(mx, my, int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]))
 		best = {"kind": "player", "ent": h, "pos": h[&"pos"]}
-	var i := 0
-	var nm := AI._pm_n
-	while i < nm:
-		var m2: Dictionary = AI._pm_ref[i]
+		bidx = -1
+	AI._box_indices(AI._gm, mx, my, bound, AI._scratch)
+	for ii in AI._scratch:
+		var m2: Dictionary = AI._pm_ref[ii]
 		if is_same(m2, m) or int(m2[&"hp"]) <= 0:
-			i += 1
 			continue
-		var m2fid := AI._pm_fac[i]
+		var m2fid := AI._pm_fac[ii]
 		if AI.stance_fids(mfid, m2fid) < 0 or (m2fid == bfid and not m2.get(&"prey", 0)):
-			var dv := Rng.dist(mx, my, AI._pm_x[i], AI._pm_y[i])
-			if dv < bd:
+			var dv := Rng.dist(mx, my, AI._pm_x[ii], AI._pm_y[ii])
+			if dv < bd or (dv == bd and ii < bidx):
 				bd = dv
-				best = {"kind": "mob", "ent": m2, "pos": {"x": AI._pm_x[i], "y": AI._pm_y[i]}}
-		i += 1
-	var j := 0
-	var nn := AI._pn_n
-	while j < nn:
-		var n: Dictionary = AI._pn_ref[j]
+				bidx = ii
+				best = {"kind": "mob", "ent": m2, "pos": {"x": AI._pm_x[ii], "y": AI._pm_y[ii]}}
+	AI._box_indices(AI._gn, mx, my, bound, AI._scratch2)
+	for jj in AI._scratch2:
+		var n: Dictionary = AI._pn_ref[jj]
 		if n.has(&"hp") and int(n[&"hp"]) <= 0:
-			j += 1
 			continue
-		if AI.stance_fids(mfid, AI._pn_fac[j]) >= 0:
-			j += 1
+		if AI.stance_fids(mfid, AI._pn_fac[jj]) >= 0:
 			continue
-		var dv2 := Rng.dist(mx, my, AI._pn_x[j], AI._pn_y[j])
-		if dv2 < bd:
+		var dv2 := Rng.dist(mx, my, AI._pn_x[jj], AI._pn_y[jj])
+		if dv2 < bd or (dv2 == bd and jj + 1000000 < bidx):
 			bd = dv2
-			best = {"kind": "npc", "ent": n, "pos": {"x": AI._pn_x[j], "y": AI._pn_y[j]}}
-		j += 1
+			bidx = jj + 1000000
+			best = {"kind": "npc", "ent": n, "pos": {"x": AI._pn_x[jj], "y": AI._pn_y[jj]}}
 	if best == null:
 		return null
 	if bd > AI.mob_sight(m) + 2:

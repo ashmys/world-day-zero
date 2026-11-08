@@ -243,14 +243,14 @@ static func split_count(args: Array) -> Dictionary:
 		nm2 += str(args[j])
 	return {"name": nm2, "n": 1}
 
-static func cmd_help(args: Array) -> void:
+static func cmd_help(_args: Array) -> void:
 	var names: Array = []
 	for c in CMDS:
 		names.append("/" + str(c))
 	reply("Commands: " + " ".join(names))
 	reply("Examples: /god  /heal  /tp 120 -44  /tp town  /give ration 5  /spawn wolf 3  /buff shield  /debuff poison  /stat str 30  /gold 500  /xp 400  /time 21:30  /day 4  /slay  /calm")
 
-static func cmd_god(args: Array) -> void:
+static func cmd_god(_args: Array) -> void:
 	if STATE.state == null:
 		return
 	STATE.state["god"] = not STATE.state.get("god", 0)
@@ -259,7 +259,7 @@ static func cmd_god(args: Array) -> void:
 	else:
 		reply("Immortality OFF. Death works again.")
 
-static func cmd_heal(args: Array) -> void:
+static func cmd_heal(_args: Array) -> void:
 	var h: Variant = STATE.hero()
 	if h == null:
 		return
@@ -312,8 +312,8 @@ static func cmd_tp(args: Array) -> void:
 	teleport(rx, ry)
 	reply("Teleported to " + str(rx) + "," + str(ry) + ".")
 
-static func find_item(name: String) -> Variant:
-	var low := name.to_lower()
+static func find_item(item_name: String) -> Variant:
+	var low := item_name.to_lower()
 	for row in DATA.items["uses"]:
 		if str(row["n"]).to_lower().contains(low):
 			return Items.gen_use(row)
@@ -347,8 +347,8 @@ static func cmd_give(args: Array) -> void:
 		return
 	reply("Gave " + str(total) + "x " + str(p["name"]) + ".")
 
-static func find_species(name: String) -> Variant:
-	var low := name.to_lower()
+static func find_species(species_name: String) -> Variant:
+	var low := species_name.to_lower()
 	for flav in DATA.mobs["species"].keys():
 		for nm in DATA.mobs["species"][flav]:
 			if str(nm).to_lower().contains(low):
@@ -487,7 +487,7 @@ static func cmd_day(args: Array) -> void:
 	STATE.state["day"] = maxi(1, int(round(num_arg(args, 0, def))))
 	reply("Day set to " + str(STATE.state["day"]) + ".")
 
-static func cmd_slay(args: Array) -> void:
+static func cmd_slay(_args: Array) -> void:
 	var h: Variant = STATE.hero()
 	if h == null:
 		return
@@ -500,7 +500,7 @@ static func cmd_slay(args: Array) -> void:
 		Combat.mob_die(m)
 	reply("Slayed " + str(targets.size()) + " hostiles in 8 tile range.")
 
-static func cmd_calm(args: Array) -> void:
+static func cmd_calm(_args: Array) -> void:
 	var h: Variant = STATE.hero()
 	if h == null:
 		return

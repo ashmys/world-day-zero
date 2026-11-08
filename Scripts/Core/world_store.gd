@@ -1,3 +1,4 @@
+class_name WorldStore
 extends Node
 
 var world: Variant = null
@@ -19,6 +20,7 @@ var _cc_cy: int = -2147483647
 var _cc_chunk: Variant = null
 var _char_pool: Dictionary = {}
 var _opq_by_code: Dictionary = {}
+var _opq_lut: PackedByteArray = PackedByteArray()
 var _pass_by_code: Dictionary = {}
 var _swim_by_code: Dictionary = {}
 var _door_code: int = -1
@@ -134,6 +136,17 @@ func _build_code_tables() -> void:
 		_opq_by_code[code] = opq_v
 		_pass_by_code[code] = pass_v
 		_swim_by_code[code] = swim_v
+	if _opq_lut.size() != 128:
+		_opq_lut.resize(128)
+		_opq_lut.fill(0)
+	for ch in DATA.tile_idx.keys():
+		var code2 := str(ch).unicode_at(0)
+		if code2 < 128:
+			var td2: Variant = DATA.tile_idx[ch]
+			var opq2 := 0
+			if td2 != null and int(td2.get(&"opq", 0)) == 1:
+				opq2 = 1
+			_opq_lut[code2] = opq2
 	_tables_built = true
 
 func tile_at(wx: int, wy: int) -> String:
@@ -263,6 +276,7 @@ func danger_level(wx: int, wy: int, wz = null) -> int:
 		depth = WORLD.z()
 	else:
 		depth = int(max(0, int(wz)))
+	@warning_ignore("integer_division")
 	var base := 2 + int(danger_town_sec(wx, wy) / DATA.DL_TOWN_STEP)
 	var dl := base
 	if depth <= 0:
@@ -556,7 +570,7 @@ func ix_moved(ent: Dictionary, ox: int, oy: int) -> void:
 				mm[nk] = []
 			mm[nk].append(ent)
 			if on_ent_moved.is_valid():
-				on_ent_moved.call(ent)
+				on_ent_moved.call(ent, ox, oy)
 			return
 	var nn: Dictionary = world[&"ix"][&"n"]
 	if nn.has(ok):
@@ -568,7 +582,7 @@ func ix_moved(ent: Dictionary, ox: int, oy: int) -> void:
 				nn[nk] = []
 			nn[nk].append(ent)
 			if on_ent_moved.is_valid():
-				on_ent_moved.call(ent)
+				on_ent_moved.call(ent, ox, oy)
 			return
 	world[&"ix_dirty"] = true
 
@@ -614,7 +628,7 @@ func add_npc(n) -> void:
 	world[&"ix_dirty"] = true
 	ent_pack_epoch += 1
 
-func ix_zap(ev) -> void:
+func ix_zap(_ev) -> void:
 	world[&"ix_dirty"] = true
 
 func mob_near(wx: int, wy: int, r: int) -> bool:
@@ -765,7 +779,10 @@ func fov() -> void:
 					cchunk[&"seen"][ti] = 1
 					_dirty_queued = true
 			var blocked := false
-			if int(_opq_by_code.get(code, 0)) == 1:
+			if code < 128:
+				if _opq_lut[code] == 1:
+					blocked = true
+			elif int(_opq_by_code.get(code, 0)) == 1:
 				blocked = true
 			elif code == _door_code and door_state_closed(tx, ty):
 				blocked = true
@@ -960,25 +977,25 @@ func prune_chunk_entities(c: Dictionary) -> void:
 	world[&"npcs"] = keep_npcs
 	world[&"ix_dirty"] = true
 
-func swap_world_layer(z: int) -> void:
-	if world == null or int(world.get(&"z", 0)) == z:
+func swap_world_layer(new_z: int) -> void:
+	if world == null or int(world.get(&"z", 0)) == new_z:
 		return
 	var old_z: int = int(world.get(&"z", 0))
 	stash_layer(old_z)
-	layer_stash_trim(z, -1)
-	var next = world[&"layers"].get(str(z), null)
+	layer_stash_trim(new_z, -1)
+	var next = world[&"layers"].get(str(new_z), null)
 	if next == null:
 		next = {"chunks": {}, "mobs": [], "npcs": [], "ground": []}
-	world[&"layers"][str(z)] = null
+	world[&"layers"][str(new_z)] = null
 	world[&"chunks"] = next[&"chunks"]
 	world[&"mobs"] = next[&"mobs"]
 	world[&"npcs"] = next[&"npcs"]
 	world[&"ground"] = next[&"ground"]
-	world[&"z"] = z
+	world[&"z"] = new_z
 	chunks_cache_clear()
 	var hero = STATE.hero()
 	if hero != null:
-		hero[&"pos"][&"z"] = z
+		hero[&"pos"][&"z"] = new_z
 	world[&"ix"] = null
 	obj_at_bump()
 	vis = {}
@@ -988,8 +1005,6 @@ func swap_world_layer(z: int) -> void:
 
 func stash_layer(zv: int) -> void:
 	var hero = STATE.hero()
-	var cx := chunk_of_x(int(hero[&"pos"][&"x"]))
-	var cy := chunk_of_x(int(hero[&"pos"][&"y"]))
 	var keep := {}
 	var kept := 0
 	var keys: Array = world[&"chunks"].keys()

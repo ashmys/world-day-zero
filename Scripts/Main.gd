@@ -140,6 +140,7 @@ func _follow_camera(delta: float) -> void:
 	var h = STATE.hero()
 	if h == null:
 		return
+	@warning_ignore("integer_division")
 	var target := Vector2(float(int(h["pos"]["x"]) * TILE + TILE / 2), float(int(h["pos"]["y"]) * TILE + TILE / 2))
 	camera.position = camera.position.lerp(target, clampf(delta * 10.0, 0.0, 1.0))
 
@@ -147,6 +148,7 @@ func _snap_camera() -> void:
 	var h = STATE.hero()
 	if h == null:
 		return
+	@warning_ignore("integer_division")
 	camera.position = Vector2(float(int(h["pos"]["x"]) * TILE + TILE / 2), float(int(h["pos"]["y"]) * TILE + TILE / 2))
 
 

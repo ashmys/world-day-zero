@@ -196,7 +196,7 @@ func _noise_src() -> float:
 
 func _render_layer(buf: PackedFloat32Array, ly: Dictionary, rate: float) -> void:
 	var d := maxf(0.005, float(ly["d"]))
-	var vol := maxf(0.0002, float(ly["v"]))
+	var lv := maxf(0.0002, float(ly["v"]))
 	var st := int(round(float(ly["at"]) * float(SAMPLE_RATE)))
 	var ln := int(d * float(SAMPLE_RATE))
 	var n := buf.size()
@@ -204,9 +204,9 @@ func _render_layer(buf: PackedFloat32Array, ly: Dictionary, rate: float) -> void
 	if en <= st:
 		return
 	var atk_n := int(round(minf(0.014, d * 0.25) * float(SAMPLE_RATE)))
-	var atk_r := pow(vol / 0.0001, 1.0 / float(maxi(1, atk_n)))
+	var atk_r := pow(lv / 0.0001, 1.0 / float(maxi(1, atk_n)))
 	var dec_n := maxi(1, ln - atk_n)
-	var dec_r := pow(0.0001 / vol, 1.0 / float(dec_n))
+	var dec_r := pow(0.0001 / lv, 1.0 / float(dec_n))
 	var env := 0.0001
 	if str(ly["t"]) == "noise":
 		var q := float(ly.get("q", 0.9))

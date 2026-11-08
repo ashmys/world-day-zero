@@ -77,7 +77,7 @@ func _ready() -> void:
 	var h = STATE.hero()
 	var hx := int(h["pos"]["x"])
 	var hy := int(h["pos"]["y"])
-	var chunk: Variant = WORLD.get_chunk(WORLD.chunk_of_x(hx), WORLD.chunk_of_x(hy))
+	var chunk: Variant = WORLD.get_chunk(WorldStore.chunk_of_x(hx), WorldStore.chunk_of_x(hy))
 	check(chunk != null, "hero chunk ready")
 	var cx0: int = int(chunk["cx"]) * DATA.CS
 	var cy0: int = int(chunk["cy"]) * DATA.CS

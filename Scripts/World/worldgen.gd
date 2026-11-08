@@ -426,7 +426,7 @@ static func gen_utiles(cx: int, cy: int) -> String:
 	return out
 
 static func gen_chunk(cx: int, cy: int) -> Variant:
-	var chunk := WORLD.chunk_key(cx, cy)
+	var chunk := WorldStore.chunk_key(cx, cy)
 	var tmp_c := {
 		"cx": cx, "cy": cy, "t": "",
 		"seen": PackedByteArray(), "visited": 0, "pop": 0,
@@ -458,7 +458,7 @@ static func gen_chunk(cx: int, cy: int) -> Variant:
 	return tmp_c
 
 static func gen_uchunk(cx: int, cy: int, tmp_c: Dictionary) -> Variant:
-	var chunk := WORLD.chunk_key(cx, cy)
+	var chunk := WorldStore.chunk_key(cx, cy)
 	var m0: int = WORLD.world["mobs"].size()
 	var g0: int = WORLD.world["ground"].size()
 	STATE.rng.with_rng(STATE.state["seed_text"] + "uc" + str(cx) + "_" + str(cy), func():
@@ -484,15 +484,15 @@ static func _uchunk_passages(tmp_c: Dictionary, cx: int, cy: int) -> void:
 			if cur == "Y" or cur == "Z":
 				continue
 			if pass_up_pred(wx, wy, depth):
-				WORLD.set_chunk_tile(tmp_c, wx, wy, "Y")
+				WorldStore.set_chunk_tile(tmp_c, wx, wy, "Y")
 			elif pass_down_pred(wx, wy, depth):
-				WORLD.set_chunk_tile(tmp_c, wx, wy, "Z")
+				WorldStore.set_chunk_tile(tmp_c, wx, wy, "Z")
 
 static func carve_patch(chunk: Dictionary, cx: int, cy: int, r: int, ch: String) -> void:
 	for wy in range(cy - r, cy + r + 1):
 		for wx in range(cx - r, cx + r + 1):
 			if Rng.dist(cx, cy, wx, wy) <= r:
-				WORLD.set_chunk_tile(chunk, wx, wy, ch)
+				WorldStore.set_chunk_tile(chunk, wx, wy, ch)
 
 static func carve_corridor(chunk: Dictionary, x1: int, y1: int, x2: int, y2: int, ch: String) -> void:
 	var wx := x1
@@ -506,6 +506,6 @@ static func carve_corridor(chunk: Dictionary, x1: int, y1: int, x2: int, y2: int
 			wy += Rng.sgn(y2 - wy)
 		else:
 			wx += Rng.sgn(x2 - wx)
-		WORLD.set_chunk_tile(chunk, wx, wy, ch)
+		WorldStore.set_chunk_tile(chunk, wx, wy, ch)
 		if cell_hash(wx, wy, 66) < 0.4:
-			WORLD.set_chunk_tile(chunk, wx + 1, wy, ch)
+			WorldStore.set_chunk_tile(chunk, wx + 1, wy, ch)

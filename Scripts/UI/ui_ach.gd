@@ -91,10 +91,10 @@ static func fill_gallery(box: VBoxContainer) -> void:
 		res_names[str(r["id"])] = str(r["name"])
 	var found := 0
 	for res in res_names.keys():
-		for sign in ["g", "b"]:
-			var key := str(res) + "_" + str(sign)
+		for sgn in ["g", "b"]:
+			var key := str(res) + "_" + str(sgn)
 			var kind_label := "grim ending"
-			if sign == "g":
+			if sgn == "g":
 				kind_label = "kind ending"
 			if Ach.seen.has(key):
 				found += 1

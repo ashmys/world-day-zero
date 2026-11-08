@@ -10,8 +10,8 @@ func check(cond: bool, label: String) -> void:
 		print("FAIL: " + label)
 
 func _pick_target(hx: int, hy: int) -> Variant:
-	var hsx := WORLD.sec_of(hx)
-	var hsy := WORLD.sec_of(hy)
+	var hsx := WorldStore.sec_of(hx)
+	var hsy := WorldStore.sec_of(hy)
 	for ring in range(1, 4):
 		for dy in range(-ring, ring + 1):
 			for dx in range(-ring, ring + 1):
@@ -25,7 +25,7 @@ func _pick_target(hx: int, hy: int) -> Variant:
 				var probe_y: int = sy * DATA.TSEC + DATA.TSEC / 2
 				if not Travel.travel_probe_open(probe_x, probe_y):
 					continue
-				var route: Variant = Travel.chunk_route(WORLD.chunk_of_x(hx), WORLD.chunk_of_x(hy), WORLD.chunk_of_x(probe_x), WORLD.chunk_of_x(probe_y))
+				var route: Variant = Travel.chunk_route(WorldStore.chunk_of_x(hx), WorldStore.chunk_of_x(hy), WorldStore.chunk_of_x(probe_x), WorldStore.chunk_of_x(probe_y))
 				if route == null:
 					continue
 				return {"sx": sx, "sy": sy, "px": probe_x, "py": probe_y, "route": route}
@@ -102,8 +102,8 @@ func _ready() -> void:
 	var mm := Minimap.new()
 	add_child(mm)
 	mm.size = Vector2(240, 240)
-	var rsx := WORLD.sec_of(int(STATE.hero()["pos"]["x"]))
-	var rsy := WORLD.sec_of(int(STATE.hero()["pos"]["y"]))
+	var rsx := WorldStore.sec_of(int(STATE.hero()["pos"]["x"]))
+	var rsy := WorldStore.sec_of(int(STATE.hero()["pos"]["y"]))
 	var rt: Variant = mm.build_rough_tex(rsx, rsy)
 	check(rt != null, "rough sector texture built")
 	var pt: Variant = mm.build_preview_tex(rsx, rsy)
