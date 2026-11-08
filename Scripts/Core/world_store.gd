@@ -720,10 +720,61 @@ func pass_flag_pub(code: int) -> int:
 		_build_code_tables()
 	return int(_pass_by_code.get(code, 0))
 
+var _fov_active: bool = false
+var _fov_queued: int = 0
+var _fov_idx: int = 0
+var _fov_nr: int = 0
+var _fov_nrf: float = 0.0
+var _fov_step: float = 0.5
+var _fov_hxf: float = 0.0
+var _fov_hyf: float = 0.0
+var _fov_rf: float = 0.0
+var _fc_chunk: Variant = null
+var _fc_x: int = -2147483647
+var _fc_y: int = -2147483647
+var _fc_t: String = ""
+var _fc_base: int = 0
+var _vis_snap: PackedByteArray = PackedByteArray()
+var _snap_hx: int = 0
+var _snap_hy: int = 0
+var _snap_r: int = 0
+
 func fov() -> void:
 	if STATE.state == null or STATE.hero() == null:
 		return
+	if _fov_active:
+		_fov_queued += 1
+		return
+	_fov_begin()
+	fov_pump(Turn.frame_deadline())
+
+func fov_busy() -> bool:
+	return _fov_active
+
+func reset_fov_sched() -> void:
+	_fov_active = false
+	_fov_queued = 0
+	_vis_snap.resize(0)
+	_dirty_batching = false
+	_dirty_queued = false
+
+func fov_pump(deadline: int) -> void:
+	while _fov_active:
+		if not _fov_rays(deadline):
+			return
+		_fov_finish()
+		if _fov_queued > 0 and STATE.state != null and STATE.hero() != null:
+			_fov_queued -= 1
+			_fov_begin()
+
+func _fov_begin() -> void:
+	_fov_active = true
+	_fov_idx = 0
 	var hero: Dictionary = STATE.hero()
+	_vis_snap = _vis_grid.duplicate()
+	_snap_hx = _vis_hx
+	_snap_hy = _vis_hy
+	_snap_r = _vis_r
 	var r := view_range()
 	_vis_hx = int(hero[&"pos"][&"x"])
 	_vis_hy = int(hero[&"pos"][&"y"])
@@ -736,47 +787,57 @@ func fov() -> void:
 	if not _tables_built:
 		_build_code_tables()
 	mark_vis(_vis_hx, _vis_hy)
-	var nr := 72 + r * 6
-	var step := 0.5
+	_fov_nr = 72 + r * 6
+	_fov_step = 0.5
 	if r > 20:
-		step = 1.0
-	var nrf := float(nr)
-	var hxf := float(_vis_hx)
-	var hyf := float(_vis_hy)
-	var rf := float(r)
+		_fov_step = 1.0
+	_fov_nrf = float(_fov_nr)
+	_fov_hxf = float(_vis_hx)
+	_fov_hyf = float(_vis_hy)
+	_fov_rf = float(r)
+	_fc_chunk = null
+	_fc_x = -2147483647
+	_fc_y = -2147483647
+	_fc_t = ""
+	_fc_base = 0
+
+func _fov_finish() -> void:
+	_fov_active = false
+	_vis_snap.resize(0)
+	_dirty_batching = false
+	if _dirty_queued:
+		_dirty_queued = false
+		tiles_dirty_sig.emit(_vis_hx, _vis_hy)
+
+func _fov_rays(deadline: int) -> bool:
 	var cs := DATA.CS
 	var side_w := _vis_r * 2 + 3
-	var cchunk: Variant = null
-	var ccx := -2147483647
-	var ccy := -2147483647
-	var ct: String = ""
-	var cbase := 0
-	for idx in range(nr):
-		var a := float(idx) / nrf * TAU
+	while _fov_idx < _fov_nr:
+		var a := float(_fov_idx) / _fov_nrf * TAU
 		var dx := cos(a)
 		var dy := sin(a)
 		var t := 0.4
-		while t <= rf:
-			var tx := int(round(hxf + dx * t))
-			var ty := int(round(hyf + dy * t))
+		while t <= _fov_rf:
+			var tx := int(round(_fov_hxf + dx * t))
+			var ty := int(round(_fov_hyf + dy * t))
 			var cx := chunk_of_x(tx)
 			var cy := chunk_of_x(ty)
-			if cx != ccx or cy != ccy:
-				cchunk = get_chunk(cx, cy)
-				ct = cchunk[&"t"]
-				ccx = cx
-				ccy = cy
-				cbase = int(cchunk[&"cy"]) * cs * cs + int(cchunk[&"cx"]) * cs
-			var ti := ty * cs + tx - cbase
-			var code := ct.unicode_at(ti)
+			if cx != _fc_x or cy != _fc_y:
+				_fc_chunk = get_chunk(cx, cy)
+				_fc_t = _fc_chunk[&"t"]
+				_fc_x = cx
+				_fc_y = cy
+				_fc_base = int(_fc_chunk[&"cy"]) * cs * cs + int(_fc_chunk[&"cx"]) * cs
+			var ti := ty * cs + tx - _fc_base
+			var code := _fc_t.unicode_at(ti)
 			var gx := tx - _vis_hx + _vis_r + 1
 			var gy := ty - _vis_hy + _vis_r + 1
 			var gi := gy * side_w + gx
 			if _vis_grid[gi] != 1:
 				_vis_grid[gi] = 1
-				if cchunk[&"seen"][ti] != 1:
-					cchunk[&"seen_n"] = int(cchunk.get(&"seen_n", 0)) + 1
-					cchunk[&"seen"][ti] = 1
+				if _fc_chunk[&"seen"][ti] != 1:
+					_fc_chunk[&"seen_n"] = int(_fc_chunk.get(&"seen_n", 0)) + 1
+					_fc_chunk[&"seen"][ti] = 1
 					_dirty_queued = true
 			var blocked := false
 			if code < 128:
@@ -788,19 +849,29 @@ func fov() -> void:
 				blocked = true
 			if blocked:
 				break
-			t += step
-	_dirty_batching = false
-	if _dirty_queued:
-		tiles_dirty_sig.emit(_vis_hx, _vis_hy)
+			t += _fov_step
+		_fov_idx += 1
+		if Turn.deadline_hit(deadline):
+			return false
+	return true
 
 func vis_has(wx: int, wy: int) -> bool:
-	var gx := wx - _vis_hx + _vis_r + 1
-	if gx < 0 or gx >= _vis_r * 2 + 3:
+	var hx := _vis_hx
+	var hy := _vis_hy
+	var r := _vis_r
+	var grid := _vis_grid
+	if _fov_active:
+		hx = _snap_hx
+		hy = _snap_hy
+		r = _snap_r
+		grid = _vis_snap
+	var gx := wx - hx + r + 1
+	if gx < 0 or gx >= r * 2 + 3:
 		return false
-	var gy := wy - _vis_hy + _vis_r + 1
-	if gy < 0 or gy >= _vis_r * 2 + 3:
+	var gy := wy - hy + r + 1
+	if gy < 0 or gy >= r * 2 + 3:
 		return false
-	return _vis_grid[gy * (_vis_r * 2 + 3) + gx] == 1
+	return grid[gy * (r * 2 + 3) + gx] == 1
 
 func light_sources() -> Array:
 	if STATE.state == null:

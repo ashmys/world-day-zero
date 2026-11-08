@@ -2,6 +2,20 @@ class_name Turn
 extends RefCounted
 
 const SLEEP_TURNS: int = 480
+const PH_HEAD: int = 0
+const PH_MOBS: int = 1
+const PH_NPCS: int = 2
+const PH_TAIL: int = 3
+
+static var frame_budget_us: int = -1
+static var _active: bool = false
+static var _queued: int = 0
+static var _phase: int = PH_HEAD
+static var _abort: bool = false
+static var _in_drain: bool = false
+static var _fp_frame: int = -1
+static var _fp_deadline: int = 0
+static var _sleep_pending: bool = false
 
 static func tick_buffs() -> void:
 	var h = STATE.hero()
@@ -115,13 +129,103 @@ static func town_npc_tick() -> void:
 			continue
 		TownLife.town_chest_place(n)
 
+static func frame_deadline() -> int:
+	if frame_budget_us < 0:
+		return -1
+	var f := Engine.get_process_frames()
+	if _fp_frame != f:
+		_fp_frame = f
+		_fp_deadline = Time.get_ticks_usec() + frame_budget_us
+	return _fp_deadline
+
+static func deadline_hit(deadline: int) -> bool:
+	if deadline < 0:
+		return false
+	return Time.get_ticks_usec() >= deadline
+
 static func end_turn() -> void:
 	if STATE.state == null or STATE.state.get(&"dying", 0):
 		return
-	var h = STATE.hero()
+	if _active or _in_drain:
+		_queued += 1
+		return
+	_turn_start()
+	_drain_all(frame_deadline())
+
+static func end_turn_sync() -> void:
+	if STATE.state == null:
+		return
+	if not _active:
+		if STATE.state.get(&"dying", 0):
+			return
+		_turn_start()
+	_drain_all(-1)
+
+static func turn_busy() -> bool:
+	return _active
+
+static func pump() -> void:
+	if STATE.state == null:
+		return
+	_drain_all(frame_deadline())
+
+static func reset_sched() -> void:
+	_active = false
+	_queued = 0
+	_phase = PH_HEAD
+	_abort = false
+	_sleep_pending = false
+	WORLD.reset_fov_sched()
+
+static func _drain_all(deadline: int) -> void:
+	if _in_drain:
+		return
+	_in_drain = true
+	while true:
+		if WORLD.fov_busy():
+			WORLD.fov_pump(deadline)
+		if not _active:
+			break
+		if _pump_turn(deadline):
+			continue
+		break
+	_in_drain = false
+
+static func _pump_turn(deadline: int) -> bool:
+	while true:
+		if deadline_hit(deadline):
+			return false
+		var done := false
+		if _phase == PH_HEAD:
+			done = _turn_head()
+		elif _phase == PH_MOBS:
+			done = AI._mobs_pump(deadline)
+		elif _phase == PH_NPCS:
+			done = AI._npcs_pump(deadline)
+		else:
+			done = _turn_tail()
+		if not done:
+			return false
+		_phase += 1
+		if _phase == PH_MOBS:
+			AI._mobs_begin()
+		elif _phase == PH_NPCS:
+			AI._npcs_begin()
+		if _abort or _phase > PH_TAIL:
+			_turn_finish()
+			return true
+	return false
+
+static func _turn_start() -> void:
+	_active = true
+	_phase = PH_HEAD
+	_abort = false
 	STATE.state[&"turn"] = int(STATE.state[&"turn"]) + 1
 	tick_buffs()
 	STATE.advance_time()
+
+static func _turn_head() -> bool:
+	var h = STATE.hero()
 	if STATE.state[&"phase"] == "play":
 		Needs.needs_hero_tick()
 	if STATE.state[&"phase"] == "play":
@@ -135,7 +239,8 @@ static func end_turn() -> void:
 			h[&"poison"] = null
 			LOG.log_line("The poison runs its course.", "good")
 		if STATE.state[&"phase"] != "play":
-			return
+			_abort = true
+			return true
 	if STATE.state[&"phase"] == "play":
 		Needs.needs_regen_tick()
 	if STATE.state[&"phase"] == "play" and Skills.job_skill_id_of(h) in ["mend", "bless", "knit"]:
@@ -150,8 +255,9 @@ static func end_turn() -> void:
 			LOG.log_line("Echo spirit hits " + str(m[&"name"]) + " for " + str(dm) + ".")
 			if int(m[&"hp"]) <= 0:
 				Combat.mob_die(m, "")
-	AI.mobs_act()
-	AI.npcs_act()
+	return true
+
+static func _turn_tail() -> bool:
 	if STATE.state[&"phase"] == "play":
 		Quests.allies_tick()
 	Quests.quest_tick()
@@ -190,6 +296,15 @@ static func end_turn() -> void:
 		Tilework.terrain_growth_tick()
 	WORLD.ground_clean()
 	Ach.ach_count()
+	return true
+
+static func _turn_finish() -> void:
+	_active = false
+	_phase = PH_HEAD
+	_abort = false
+	if _queued > 0 and STATE.state != null and not STATE.state.get(&"dying", 0):
+		_queued -= 1
+		_turn_start()
 
 static func sleep_regen_pct(kind: String) -> float:
 	if kind == "bed":
@@ -218,38 +333,64 @@ static func sleep_begin(kind: String) -> bool:
 
 static func sleep_process(batch_turns: int = -1) -> bool:
 	if STATE.state == null or STATE.state.get(&"sleep", null) == null:
+		_sleep_pending = false
 		return false
-	var batch := batch_turns
-	var budget_us: int = -1
-	if batch < 0:
-		batch = clampi(ceili(float(SLEEP_TURNS) / 60.0), 1, 24)
-		budget_us = 6000
+	if batch_turns >= 0:
+		return _sleep_batch(batch_turns)
+	frame_budget_us = 12000
 	var t0 := Time.get_ticks_usec()
-	for idx in range(batch):
-		if budget_us >= 0 and idx > 0 and Time.get_ticks_usec() - t0 > budget_us:
+	while Time.get_ticks_usec() - t0 <= 6000:
+		if _sleep_pending:
+			if _active:
+				_drain_all(frame_deadline())
+				return true
+			_sleep_pending = false
+			if not _sleep_after_turn():
+				return false
+			continue
+		_sleep_start_turn()
+		if _active:
+			return true
+	return true
+
+static func _sleep_batch(batch_turns: int) -> bool:
+	var t0 := Time.get_ticks_usec()
+	for idx in range(batch_turns):
+		if idx > 0 and Time.get_ticks_usec() - t0 > 6000:
 			return true
 		if STATE.state.get(&"sleep", null) == null:
 			return false
 		STATE.state[&"sleep"][&"left"] = int(STATE.state[&"sleep"][&"left"]) - 1
 		STATE.state[&"sleep"][&"done"] = int(STATE.state[&"sleep"][&"done"]) + 1
-		end_turn()
-		if STATE.state == null or STATE.state[&"phase"] != "play" or STATE.state.get(&"dying", 0):
-			STATE.state[&"sleep"] = null
+		end_turn_sync()
+		if not _sleep_after_turn():
 			return false
-		var h = STATE.hero()
-		if int(STATE.state[&"sleep"].get(&"wound", 0)) or int(h[&"hp"]) < int(STATE.state[&"sleep"][&"hp0"]):
-			sleep_interrupt()
-			return false
-		STATE.state[&"sleep"][&"hp0"] = mini(int(STATE.state[&"sleep"][&"hp0"]), int(h[&"hp"]))
-		if int(STATE.state[&"turn"]) % 60 == 0:
-			var derived := Hero.calc_derived(h)
-			var hp_pct := sleep_regen_pct(str(STATE.state[&"sleep"][&"kind"]))
-			Combat.set_hp(mini(int(derived[&"hp_max"]), int(h[&"hp"]) + maxi(1, int(round(float(derived[&"hp_max"]) * hp_pct)))))
-			h[&"mp"] = mini(int(derived[&"mp_max"]), int(h[&"mp"]) + maxi(1, int(round(float(derived[&"mp_max"]) * (hp_pct + 0.01)))))
-			h[&"stam"] = mini(int(derived[&"stam_max"]), int(h[&"stam"]) + int(round(float(derived[&"stam_max"]) * 0.2)))
-		if int(STATE.state[&"sleep"][&"left"]) <= 0:
-			sleep_finish()
-			return false
+	return true
+
+static func _sleep_start_turn() -> void:
+	_sleep_pending = true
+	STATE.state[&"sleep"][&"left"] = int(STATE.state[&"sleep"][&"left"]) - 1
+	STATE.state[&"sleep"][&"done"] = int(STATE.state[&"sleep"][&"done"]) + 1
+	end_turn()
+
+static func _sleep_after_turn() -> bool:
+	if STATE.state == null or STATE.state[&"phase"] != "play" or STATE.state.get(&"dying", 0):
+		STATE.state[&"sleep"] = null
+		return false
+	var h = STATE.hero()
+	if int(STATE.state[&"sleep"].get(&"wound", 0)) or int(h[&"hp"]) < int(STATE.state[&"sleep"][&"hp0"]):
+		sleep_interrupt()
+		return false
+	STATE.state[&"sleep"][&"hp0"] = mini(int(STATE.state[&"sleep"][&"hp0"]), int(h[&"hp"]))
+	if int(STATE.state[&"turn"]) % 60 == 0:
+		var derived := Hero.calc_derived(h)
+		var hp_pct := sleep_regen_pct(str(STATE.state[&"sleep"][&"kind"]))
+		Combat.set_hp(mini(int(derived[&"hp_max"]), int(h[&"hp"]) + maxi(1, int(round(float(derived[&"hp_max"]) * hp_pct)))))
+		h[&"mp"] = mini(int(derived[&"mp_max"]), int(h[&"mp"]) + maxi(1, int(round(float(derived[&"mp_max"]) * (hp_pct + 0.01)))))
+		h[&"stam"] = mini(int(derived[&"stam_max"]), int(h[&"stam"]) + int(round(float(derived[&"stam_max"]) * 0.2)))
+	if int(STATE.state[&"sleep"][&"left"]) <= 0:
+		sleep_finish()
+		return false
 	return true
 
 static func danger_now() -> int:

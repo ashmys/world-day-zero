@@ -11,10 +11,18 @@ var turn_us_samples: Array[int] = []
 var draw_calls_max: int = 0
 var mem_start: int = 0
 var mem_max: int = 0
+var last_frame_ms: float = 0.0
+var skip_first_slice: bool = false
 var phase: String = "frames"
 var frames_done: int = 0
 var turns_done: int = 0
 var failures: int = 0
+var slice_proc: Array[float] = []
+var slice_frame: Array[float] = []
+var turns_requested: int = 0
+var in_turn: bool = false
+var cur_turn_frames: int = 0
+var turn_frame_counts: Array[int] = []
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -39,26 +47,68 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var frame_ms := float(now - frame_ticks) / 1000.0
 	frame_ticks = now
-	if frames_done > 5:
-		frame_ms_samples.append(frame_ms)
-		process_ms_samples.append(Performance.get_monitor(Performance.TIME_PROCESS))
-		setup_ms_samples.append(RenderingServer.get_frame_setup_time_cpu())
-		var mem := Performance.get_monitor(Performance.MEMORY_STATIC)
-		if mem > mem_max:
-			mem_max = int(mem)
-		var dc := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
-		if dc > draw_calls_max:
-			draw_calls_max = int(dc)
-	frames_done += 1
-	if frames_done >= frames_total:
-		phase = "turns"
-		print("--- frame sampling done: " + str(frames_total) + " frames ---")
-		_turn_burst()
-		_report()
-		get_tree().quit(failures)
+	last_frame_ms = frame_ms
+	if phase == "frames":
+		if frames_done > 5:
+			frame_ms_samples.append(frame_ms)
+			process_ms_samples.append(Performance.get_monitor(Performance.TIME_PROCESS))
+			setup_ms_samples.append(RenderingServer.get_frame_setup_time_cpu())
+			var mem := Performance.get_monitor(Performance.MEMORY_STATIC)
+			if mem > mem_max:
+				mem_max = int(mem)
+			var dc := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+			if dc > draw_calls_max:
+				draw_calls_max = int(dc)
+		frames_done += 1
+		if frames_done >= frames_total:
+			phase = "turns"
+			print("--- frame sampling done: " + str(frames_total) + " frames ---")
+			_turn_burst()
+			phase = "sliced"
+			skip_first_slice = true
+			Turn.frame_budget_us = 2500
+			print("--- sliced turns: " + str(turns_total) + " requests at " + str(Turn.frame_budget_us) + "us/frame ---")
+		return
+	if phase == "sliced":
+		_slice_step()
 		return
 	if STATE.state.get("sleep", null) != null:
 		Turn.sleep_process(6)
+
+func _slice_step() -> void:
+	if skip_first_slice:
+		skip_first_slice = false
+		Turn.pump()
+		return
+	Turn.pump()
+	var busy := Turn.turn_busy() or WORLD.fov_busy()
+	if busy:
+		if in_turn:
+			cur_turn_frames += 1
+		slice_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
+		slice_frame.append(last_frame_ms)
+		return
+	if in_turn:
+		turn_frame_counts.append(cur_turn_frames)
+		in_turn = false
+	if STATE.state.get("dying", 0):
+		print("hero died during sliced turns at request " + str(turns_requested))
+		_report()
+		get_tree().quit(failures)
+		return
+	if turns_requested >= turns_total:
+		_report()
+		get_tree().quit(failures)
+		return
+	var h = STATE.hero()
+	var derived := Hero.calc_derived(h)
+	h["hp"] = int(derived["hp_max"])
+	Turn.end_turn()
+	turns_requested += 1
+	in_turn = true
+	cur_turn_frames = 1
+	slice_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
+	slice_frame.append(last_frame_ms)
 
 func _turn_burst() -> void:
 	var h = STATE.hero()
@@ -104,6 +154,23 @@ func _report() -> void:
 			turn_ms.append(float(us) / 1000.0)
 		print("turn_ms avg=%.2f p50=%.2f p95=%.2f max=%.2f (n=%d)" % [_avg(turn_ms), _pctl(turn_ms, 0.5), _pctl(turn_ms, 0.95), _pctl(turn_ms, 1.0), turns_done])
 	print("draw_calls_max=" + str(draw_calls_max))
+	if turn_frame_counts.size() > 0:
+		var tf_avg := 0.0
+		var tf_max := 0
+		for c in turn_frame_counts:
+			tf_avg += float(c)
+			if c > tf_max:
+				tf_max = c
+		tf_avg /= float(turn_frame_counts.size())
+		print("sliced frames/turn avg=%.1f max=%d (n=%d)" % [tf_avg, tf_max, turn_frame_counts.size()])
+	if slice_proc.size() > 0:
+		print("sliced proc_ms avg=%.3f p50=%.3f p95=%.3f max=%.3f (budget %dus/frame)" % [_avg(slice_proc), _pctl(slice_proc, 0.5), _pctl(slice_proc, 0.95), _pctl(slice_proc, 1.0), Turn.frame_budget_us])
+	if slice_frame.size() > 0:
+		print("sliced frame_ms avg=%.2f p50=%.2f p95=%.2f max=%.2f" % [_avg(slice_frame), _pctl(slice_frame, 0.5), _pctl(slice_frame, 0.95), _pctl(slice_frame, 1.0)])
+		var fp95 := _pctl(slice_frame, 0.95)
+		if fp95 > 8.5:
+			print("FAIL: sliced frame p95 %.2fms exceeds vsync headroom" % fp95)
+			failures += 1
 	print("mem_static start=%.1fMB max=%.1fMB growth=%.1fMB" % [float(mem_start) / 1048576.0, float(mem_max) / 1048576.0, float(mem_max - mem_start) / 1048576.0])
 	var phys := OS.get_memory_info()
 	print("mem_physical free=%.0fMB avail=%.0fMB" % [float(phys["free"]) / 1048576.0, float(phys["available"]) / 1048576.0])

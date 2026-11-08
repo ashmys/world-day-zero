@@ -5,6 +5,8 @@ var map_walk: Array = []
 var walk_timer: float = 0.0
 var walk_hostile_near: bool = false
 
+static var _pending_tgt: Variant = null
+
 static func stop_walk() -> void:
 	if STATE.node == null:
 		return
@@ -88,15 +90,33 @@ static func walk_step(node) -> void:
 	Turn.end_turn()
 	var tgt = node.walk_target()
 	if path.is_empty() and tgt != null:
-		var g = WORLD.ground_at(int(tgt[&"x"]), int(tgt[&"y"]))
-		if g != null:
-			Act.pickup_at(int(tgt[&"x"]), int(tgt[&"y"]))
-		if WORLD.obj_at(int(tgt[&"x"]), int(tgt[&"y"])) != null or WORKABLE_TILES.find(WORLD.tile_at(int(tgt[&"x"]), int(tgt[&"y"]))) >= 0:
-			Tilework.work_tile(int(tgt[&"x"]), int(tgt[&"y"]))
-			Turn.end_turn()
-		if tgt is Dictionary and tgt.has(&"then_build"):
-			Act.build_arrive(tgt[&"then_build"])
-		node.walk_clear()
+		if Turn.turn_busy():
+			_pending_tgt = tgt
+			node.walk_clear()
+			return
+		_walk_arrive(node, tgt)
+		return
+
+static func _walk_arrive(node, tgt) -> void:
+	var g = WORLD.ground_at(int(tgt[&"x"]), int(tgt[&"y"]))
+	if g != null:
+		Act.pickup_at(int(tgt[&"x"]), int(tgt[&"y"]))
+	if WORLD.obj_at(int(tgt[&"x"]), int(tgt[&"y"])) != null or WORKABLE_TILES.find(WORLD.tile_at(int(tgt[&"x"]), int(tgt[&"y"]))) >= 0:
+		Tilework.work_tile(int(tgt[&"x"]), int(tgt[&"y"]))
+		Turn.end_turn()
+	if tgt is Dictionary and tgt.has(&"then_build"):
+		Act.build_arrive(tgt[&"then_build"])
+	node.walk_clear()
+
+static func arrival_pump() -> void:
+	if _pending_tgt == null:
+		return
+	if Turn.turn_busy() or WORLD.fov_busy():
+		return
+	var tgt: Variant = _pending_tgt
+	_pending_tgt = null
+	if STATE.node != null:
+		_walk_arrive(STATE.node, tgt)
 
 const WORKABLE_TILES: String = "gshnmaRKtFKQq"
 

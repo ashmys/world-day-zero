@@ -66,6 +66,7 @@ static func load_from(slot: String) -> bool:
 	STATE.rng.set_seed(str(STATE.state[&"seed_text"]))
 	WorldGen.set_base_seed(int(STATE.state[&"seed_base"]))
 	unpack_world(payload[&"W"])
+	Turn.reset_sched()
 	WORLD.fov()
 	WORLD.ensure_chunks()
 	return true
@@ -183,6 +184,7 @@ static func restore_checkpoint() -> void:
 	STATE.rng.set_seed(str(STATE.state[&"seed_text"]))
 	WorldGen.set_base_seed(int(STATE.state[&"seed_base"]))
 	unpack_world(pack_world())
+	Turn.reset_sched()
 	WORLD.fov()
 	WORLD.ensure_chunks()
 	auto_save()
@@ -203,10 +205,12 @@ static func respawn_fallback() -> void:
 	WORLD.swap_world_layer(0)
 	STATE.state[&"dying"] = 0
 	STATE.state[&"phase"] = "play"
+	Turn.reset_sched()
 	WORLD.fov()
 	auto_save()
 
 static func start_run(obj: Dictionary) -> void:
+	Turn.reset_sched()
 	STATE.new_state(obj)
 	Ach.note_run_start()
 	WorldGen.set_base_seed(int(STATE.state[&"seed_base"]))

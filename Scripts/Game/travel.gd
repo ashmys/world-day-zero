@@ -492,6 +492,8 @@ static func step_batch() -> bool:
 			return false
 		if not _leg(hero):
 			return false
+		if Turn.turn_busy():
+			return true
 	if trv == null:
 		return false
 	if int(trv[&"done"]) >= int(trv[&"turns"]):

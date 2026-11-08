@@ -54,8 +54,20 @@ achievements (user://ach.cfg) · `STATE` run state + hero + seeded `STATE.rng` �
 ## Turn pipeline (`Turn.end_turn`, per player action)
 needs_hero → needs_entities → regen/poison → `AI.mobs_act` → `AI.npcs_act` → quests →
 periodic gates (rifts, bury, fauna, illness, aging, drift, regrow, growth, adventurer bands) →
-`WORLD.fov()` → autosave/checkpoint hooks. Walk/auto-walk (`Walk`) advances timed steps from
-`Main._process`; travel (`Travel`) batches legs of a precomputed chunk route.
+autosave/checkpoint hooks; `WORLD.fov()` runs from the action sites (`Act.move_player`,
+travel legs, skills, load), not inside `end_turn`.
+
+The pipeline is **resumable**: `end_turn()` starts a turn and drains it against the shared
+per-frame time pool (`Turn.frame_budget_us`; `Main._process` sets 2500us, sleep 12000us, -1 =
+synchronous for tests), suspending only between entities/rays (RNG order and simulation
+output are bit-identical to a synchronous run). Leftover work resolves via `Turn.pump()` in
+`Main._process`; extra `end_turn()` calls while active queue; `end_turn_sync()` blocks to
+completion. `AI.mobs_act`/`npcs_act` and `WORLD.fov` expose begin/pump pairs with resumable
+cursors; `WORLD.vis` is snapshotted during a fov rebuild so `vis_has` readers never see a
+partial grid. Walk fires steps only when idle (cadence max(turn_ms, turn resolution));
+walk-arrival actions defer via `Walk.arrival_pump`; `Store` resets both schedulers on
+run/load/checkpoint/respawn (`Turn.reset_sched`). Walk/auto-walk (`Walk`) advances timed
+steps from `Main._process`; travel (`Travel`) batches legs of a precomputed chunk route.
 
 ## Rendering
 - `WorldRenderer` (Node2D, `_draw`) paints tiles/objects/entities/fog/light each frame;
@@ -73,9 +85,11 @@ optional encryption, checkpoints. Settings/achievements/mods persist to `user://
 - `godot --headless --path . res://Tests/Smoke.tscn` — core regression (must stay green).
 - Feature modules: `TestTravel`, `TestBgm`, `TestMods`, `TestAdv`, `TestInteract` (self-quitting,
   exit code = failures). `LoadAll` compiles every script. `Profile`/`TurnMicro` measure budgets.
-- Measured baseline (debug build, 135 mobs / 82 npcs, view 36): turn pipeline ~10.5ms avg
-  (mobs_act ~3.0ms, npcs_act ~4.2ms, fov ~2.1ms), frame vsync-locked ~6.95ms @144Hz,
-  per-frame `_process` 0.007ms, 21 draw calls, mem growth <1MB per 300+ frames.
+- Measured baseline (debug build, 138 mobs / 81 npcs, view 36): turn pipeline ~10.5ms total
+  (npcs_act ~4.4ms, mobs_act ~3.6ms, fov ~2.2ms) but **time-sliced** at ~2500us/frame —
+  frames stay vsync-locked 6.95ms @144Hz while a turn resolves over ~4-5 frames (~31ms);
+  slice-frame p95 7.06ms. Sync (budget -1) burst for comparison: ~10.3-10.5ms avg. Per-frame
+  `_process` when idle 0.007ms, 21 draw calls, mem growth <1MB per 300+ frames.
 - Policy: only the last 3 changelog entries are supported; regression tests older than that get
   triaged (promote to a kept module or delete). See Docs/changelog/.
 

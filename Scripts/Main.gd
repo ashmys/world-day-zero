@@ -21,6 +21,15 @@ var perf_label: Label = null
 var perf_frame_ticks: int = 0
 var perf_frame_ms: float = 0.0
 var minimap: Minimap = null
+var auto_walk_left: int = 0
+var aw_frame_ticks: int = 0
+var aw_steps0: int = 0
+var aw_stall: int = 0
+var aw_retries: int = 0
+var aw_frames_since: int = 0
+var aw_gaps: Array[float] = []
+var aw_proc: Array[float] = []
+var aw_frame: Array[float] = []
 
 func _ready() -> void:
 	STATE.node = self
@@ -41,12 +50,14 @@ func _ready() -> void:
 		_snap_camera()
 	else:
 		UI.show_title()
-	if auto_run and STATE.state == null:
+	if (auto_run or auto_walk_left > 0) and STATE.state == null:
 		Store.start_run({"mode": "normal", "origin": "reborn", "cls": "sword", "race": "human", "ex": {}, "seed": "shot-seed"})
 		if UI.modal_open():
 			UI.close_modal()
 		UI.enter_game()
 		_snap_camera()
+	if auto_walk_left > 0:
+		_aw_begin()
 	if tour_mode:
 		add_child(UiTour.new())
 	perf_frame_ticks = Time.get_ticks_usec()
@@ -66,6 +77,9 @@ func _read_capture_args() -> void:
 		elif key == "--capture-dir":
 			capture_dir = val
 		elif key == "--auto-run":
+			auto_run = true
+		elif key == "--auto-walk":
+			auto_walk_left = maxi(1, int(val))
 			auto_run = true
 		elif key == "--tour":
 			tour_mode = true
@@ -123,17 +137,118 @@ func _process(delta: float) -> void:
 		return
 	if STATE.state.get("sleep", null) != null:
 		Turn.sleep_process()
-	_follow_camera(delta)
+		_follow_camera(delta)
+		_aw_sample()
+		return
+	Turn.frame_budget_us = 2500
+	Turn.pump()
+	Walk.arrival_pump()
+	var busy := Turn.turn_busy() or WORLD.fov_busy()
 	walk_accum += delta
 	var ms := float(SET.getv("turn_ms")) / 1000.0
 	if walk_accum >= ms:
-		walk_accum = 0.0
-		if Walk.map_active():
-			Walk.walk_step(self)
-			UI.refresh()
-	if Travel.active():
+		if busy:
+			walk_accum = ms
+		else:
+			walk_accum = 0.0
+			if Walk.map_active():
+				Walk.walk_step(self)
+				UI.refresh()
+	if not busy and Travel.active():
 		Travel.step_batch()
 		UI.refresh()
+	if Turn.turn_busy():
+		UI.refresh()
+	_follow_camera(delta)
+	_aw_sample()
+
+func _aw_begin() -> void:
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
+	var h: Dictionary = STATE.hero()
+	h["pos"]["x"] = int(h["pos"]["x"]) + 90
+	STATE.state["steps"] = 0
+	WORLD.fov()
+	WORLD.ensure_chunks()
+	Walk.start_walk_to(int(h["pos"]["x"]) + 22, int(h["pos"]["y"]))
+	aw_steps0 = 0
+	aw_frames_since = 0
+	aw_frame_ticks = Time.get_ticks_usec()
+
+func _aw_sample() -> void:
+	if auto_walk_left <= 0:
+		return
+	if STATE.state == null or STATE.state["phase"] != "play":
+		return
+	aw_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
+	var now := Time.get_ticks_usec()
+	aw_frame.append(float(now - aw_frame_ticks) / 1000.0)
+	aw_frame_ticks = now
+	if aw_frame.size() > 10800:
+		print("[auto-walk] timeout with " + str(auto_walk_left) + " steps left")
+		_aw_report()
+		return
+	var steps_now: int = int(STATE.state["steps"])
+	if steps_now - aw_steps0 >= 1:
+		aw_steps0 = steps_now
+		auto_walk_left -= 1
+		aw_stall = 0
+		if aw_gaps.size() == 0 or aw_frames_since < 300:
+			aw_gaps.append(float(aw_frames_since))
+		aw_frames_since = 0
+		if auto_walk_left <= 0:
+			_aw_report()
+		return
+	aw_frames_since += 1
+	aw_stall += 1
+	if aw_stall < 300:
+		return
+	aw_stall = 0
+	aw_retries += 1
+	if aw_retries > 30:
+		print("[auto-walk] giving up after " + str(aw_retries) + " stalls")
+		_aw_report()
+		return
+	print("[auto-walk] stall " + str(aw_retries) + " at steps " + str(steps_now) + ", re-targeting")
+	Walk.stop_walk()
+	var h2: Dictionary = STATE.hero()
+	h2["pos"]["x"] = int(h2["pos"]["x"]) + 60
+	WORLD.fov()
+	WORLD.ensure_chunks()
+	Walk.start_walk_to(int(h2["pos"]["x"]) + 22, int(h2["pos"]["y"]))
+
+func _aw_report() -> void:
+	auto_walk_left = 0
+	var active: Array[float] = []
+	var elapsed_ms := 0.0
+	var throttled := 0
+	for f in aw_frame:
+		elapsed_ms += f
+		if f < 100.0:
+			active.append(f)
+		else:
+			throttled += 1
+	print("=== AUTO-WALK REPORT steps=%d elapsed=%.1fs active=%.1fs throttled_frames=%d stalls=%d ===" % [int(STATE.state["steps"]), elapsed_ms / 1000.0, _aw_avg(active) * float(active.size()) / 1000.0, throttled, aw_retries])
+	print("walk frame_ms avg=%.2f p50=%.2f p95=%.2f max=%.2f (n=%d, incl. stall/idle frames)" % [_aw_avg(active), _aw_pctl(active, 0.5), _aw_pctl(active, 0.95), _aw_pctl(active, 1.0), active.size()])
+	print("walk proc_ms avg=%.3f p50=%.3f p95=%.3f max=%.3f" % [_aw_avg(aw_proc), _aw_pctl(aw_proc, 0.5), _aw_pctl(aw_proc, 0.95), _aw_pctl(aw_proc, 1.0)])
+	if aw_gaps.size() > 0:
+		print("walk frames/step avg=%.1f p50=%.1f p95=%.1f max=%.1f (n=%d; x6.95ms = wall cadence)" % [_aw_avg(aw_gaps), _aw_pctl(aw_gaps, 0.5), _aw_pctl(aw_gaps, 0.95), _aw_pctl(aw_gaps, 1.0), aw_gaps.size()])
+	get_tree().quit(0)
+
+func _aw_avg(samples: Array[float]) -> float:
+	if samples.is_empty():
+		return 0.0
+	var sum := 0.0
+	for s in samples:
+		sum += s
+	return sum / float(samples.size())
+
+func _aw_pctl(samples: Array[float], p: float) -> float:
+	if samples.is_empty():
+		return 0.0
+	var sorted := samples.duplicate()
+	sorted.sort()
+	var idx := int(clamp(float(sorted.size() - 1) * p, 0.0, float(sorted.size() - 1)))
+	return sorted[idx]
 
 func _follow_camera(delta: float) -> void:
 	var h: Variant = STATE.hero()

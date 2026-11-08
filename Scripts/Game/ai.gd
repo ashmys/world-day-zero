@@ -583,126 +583,161 @@ static func guard_on_duty(n: Dictionary) -> bool:
 		return ph == "night" or ph == "dusk"
 	return ph == "day" or ph == "dawn"
 
+static var _ma_sub: int = 0
+static var _ma_i: int = 0
+
 static func mobs_act() -> void:
-	_ensure_stance_ids()
-	_hook_init()
-	_packs_refresh()
-	for m in WORLD.world[&"mobs"]:
-		if int(m[&"hp"]) > 0:
-			Ents.job_turn_heal(m)
-	var h0: Dictionary = STATE.hero()
-	var pfid := fac_id_of("player")
-	for m in WORLD.world[&"mobs"]:
-		if int(m[&"hp"]) <= 0:
-			continue
-		var stun_v := int(m.get(&"stun", 0))
-		if stun_v > 0:
-			m[&"stun"] = stun_v - 1
-			continue
-		var calm_v := int(m.get(&"calm", 0))
-		if calm_v > 0:
-			m[&"calm"] = calm_v - 1
-			continue
-		var slow_v := int(m.get(&"wet_slow", 0))
-		if slow_v > 0:
-			m[&"wet_slow"] = slow_v - 1
-			continue
-		if int(m.get(&"asleep", 0)) > 0:
-			ent_sleep_tick(m)
-			continue
-		if m.get(&"poison_t", 0):
-			var php := int(m[&"hp"]) - int(m.get(&"poison_d", 2))
-			m[&"hp"] = php
-			var pt := int(m.get(&"poison_t", 0)) - 1
-			if pt <= 0:
-				pt = 0
-			m[&"poison_t"] = pt
-			if php <= 0:
-				Combat.mob_die(m, "poison")
-				continue
-		if m.get(&"prey", 0):
-			var panic_v := int(m.get(&"panic", 0))
-			if panic_v > 0:
-				m[&"panic"] = panic_v - 1
-				Needs.fauna_flee(m)
-				continue
-			var shy = Needs.fauna_threat(m)
-			if shy != null and Rng.dist(int(m[&"x"]), int(m[&"y"]), int(shy[&"pos"][&"x"]), int(shy[&"pos"][&"y"])) <= 2:
-				Needs.fauna_flee(m)
-				continue
-			if STATE.rng.chance(0.25):
-				wander_mob(m)
-			continue
-		if str(m[&"fac"]) == "beast" and not m.get(&"boss", false) and not m.get(&"rival_mob", false):
-			var beast_foe = grudge_foe(m)
-			if beast_foe == null and int(m[&"hp"]) < int(float(m[&"hp_max"]) * 0.3):
-				Needs.fauna_flee(m)
-				continue
-			if beast_foe == null:
-				ent_try_sleep(m)
-				if STATE.rng.chance(0.3):
-					wander_mob(m)
-				continue
-			var beast_d := Rng.dist(int(m[&"x"]), int(m[&"y"]), int(beast_foe[&"pos"][&"x"]), int(beast_foe[&"pos"][&"y"]))
-			if beast_d <= 1:
-				if beast_foe[&"kind"] == "npc":
-					Combat.mob_hit_npc(m, beast_foe[&"ent"])
-				elif beast_foe[&"kind"] == "mob":
-					_combat_mob_hit_mob(m, beast_foe[&"ent"])
-				else:
-					Combat.mob_swing(m)
-				continue
-			if beast_d <= mob_sight(m) + 2:
-				step_toward(m, beast_foe[&"pos"])
-				continue
+	_mobs_begin()
+	while not _mobs_pump(-1):
+		pass
+
+static func _mobs_begin() -> void:
+	_ma_sub = 0
+	_ma_i = 0
+
+static func _mobs_pump(deadline: int) -> bool:
+	if _ma_sub == 0:
+		_ensure_stance_ids()
+		_hook_init()
+		_packs_refresh()
+		_ma_sub = 1
+		_ma_i = 0
+	if _ma_sub == 1:
+		var mobs: Array = WORLD.world[&"mobs"]
+		while _ma_i < mobs.size():
+			var m: Dictionary = mobs[_ma_i]
+			_ma_i += 1
+			if int(m[&"hp"]) > 0:
+				Ents.job_turn_heal(m)
+			if Turn.deadline_hit(deadline):
+				return false
+		_ma_sub = 2
+		_ma_i = 0
+	if _ma_sub == 2:
+		var h0: Dictionary = STATE.hero()
+		var pfid := fac_id_of("player")
+		var mobs2: Array = WORLD.world[&"mobs"]
+		while _ma_i < mobs2.size():
+			var m2: Dictionary = mobs2[_ma_i]
+			_ma_i += 1
+			if int(m2[&"hp"]) > 0:
+				_mob_tick(m2, h0, pfid)
+			if Turn.deadline_hit(deadline):
+				return false
+		_ma_sub = 3
+	if _ma_sub == 3:
+		var keep: Array = []
+		for m3 in WORLD.world[&"mobs"]:
+			if int(m3[&"hp"]) > 0:
+				keep.append(m3)
+		WORLD.world[&"mobs"] = keep
+		WORLD.world[&"ix_dirty"] = true
+		_pm_dirty = true
+		_ma_sub = 4
+	return true
+
+static func _mob_tick(m: Dictionary, h0: Dictionary, pfid: int) -> void:
+	var stun_v := int(m.get(&"stun", 0))
+	if stun_v > 0:
+		m[&"stun"] = stun_v - 1
+		return
+	var calm_v := int(m.get(&"calm", 0))
+	if calm_v > 0:
+		m[&"calm"] = calm_v - 1
+		return
+	var slow_v := int(m.get(&"wet_slow", 0))
+	if slow_v > 0:
+		m[&"wet_slow"] = slow_v - 1
+		return
+	if int(m.get(&"asleep", 0)) > 0:
+		ent_sleep_tick(m)
+		return
+	if m.get(&"poison_t", 0):
+		var php := int(m[&"hp"]) - int(m.get(&"poison_d", 2))
+		m[&"hp"] = php
+		var pt := int(m.get(&"poison_t", 0)) - 1
+		if pt <= 0:
+			pt = 0
+		m[&"poison_t"] = pt
+		if php <= 0:
+			Combat.mob_die(m, "poison")
+		return
+	if m.get(&"prey", 0):
+		var panic_v := int(m.get(&"panic", 0))
+		if panic_v > 0:
+			m[&"panic"] = panic_v - 1
+			Needs.fauna_flee(m)
+			return
+		var shy = Needs.fauna_threat(m)
+		if shy != null and Rng.dist(int(m[&"x"]), int(m[&"y"]), int(shy[&"pos"][&"x"]), int(shy[&"pos"][&"y"])) <= 2:
+			Needs.fauna_flee(m)
+			return
+		if STATE.rng.chance(0.25):
+			wander_mob(m)
+		return
+	if str(m[&"fac"]) == "beast" and not m.get(&"boss", false) and not m.get(&"rival_mob", false):
+		var beast_foe = grudge_foe(m)
+		if beast_foe == null and int(m[&"hp"]) < int(float(m[&"hp_max"]) * 0.3):
+			Needs.fauna_flee(m)
+			return
+		if beast_foe == null:
+			ent_try_sleep(m)
 			if STATE.rng.chance(0.3):
 				wander_mob(m)
-			continue
-		var ad := Rng.dist(int(m[&"x"]), int(m[&"y"]), int(h0[&"pos"][&"x"]), int(h0[&"pos"][&"y"]))
-		if ad > 40 and not m.get(&"boss", false) and not m.get(&"rival_mob", false) and not m.get(&"goal", 0):
-			continue
-		var foe = grudge_foe(m)
-		if foe == null:
-			foe = weak_foe(m)
-		if foe == null:
-			foe = nearest_foe(m)
-		if foe == null and stance_fids(ent_fac_id(m), pfid) > 0:
-			foe = mob_foe_of_player_ally(m)
-		if foe == null:
-			ent_try_sleep(m)
-			if STATE.rng.chance(0.25):
-				wander_mob(m)
-			continue
-		var dist_v := Rng.dist(int(m[&"x"]), int(m[&"y"]), int(foe[&"pos"][&"x"]), int(foe[&"pos"][&"y"]))
-		if dist_v > 60:
-			continue
-		if dist_v <= mob_sight(m) and can_see_foe(dist_v, int(foe[&"pos"][&"x"]), int(foe[&"pos"][&"y"])):
-			if dist_v <= 1:
-				if foe[&"kind"] == "npc":
-					Combat.mob_hit_npc(m, foe[&"ent"])
-				elif foe[&"kind"] == "mob":
-					_combat_mob_hit_mob(m, foe[&"ent"])
-				else:
-					Combat.mob_swing(m)
-				continue
-			if int(m.get(&"range", 0)) > 0 and int(m.get(&"ammo", 0)) > 0 and dist_v <= int(m[&"range"]) + 2 and STATE.rng.chance(0.55):
-				if foe[&"kind"] == "player":
-					Combat.mob_shoot(m)
-				else:
-					_combat_mob_shoot_nonplayer(m, foe)
-				continue
-			step_toward(m, foe[&"pos"])
-		else:
-			ent_try_sleep(m)
-			if STATE.rng.chance(0.25):
-				wander_mob(m)
-	var keep: Array = []
-	for m in WORLD.world[&"mobs"]:
-		if int(m[&"hp"]) > 0:
-			keep.append(m)
-	WORLD.world[&"mobs"] = keep
-	WORLD.world[&"ix_dirty"] = true
-	_pm_dirty = true
+			return
+		var beast_d := Rng.dist(int(m[&"x"]), int(m[&"y"]), int(beast_foe[&"pos"][&"x"]), int(beast_foe[&"pos"][&"y"]))
+		if beast_d <= 1:
+			if beast_foe[&"kind"] == "npc":
+				Combat.mob_hit_npc(m, beast_foe[&"ent"])
+			elif beast_foe[&"kind"] == "mob":
+				_combat_mob_hit_mob(m, beast_foe[&"ent"])
+			else:
+				Combat.mob_swing(m)
+			return
+		if beast_d <= mob_sight(m) + 2:
+			step_toward(m, beast_foe[&"pos"])
+			return
+		if STATE.rng.chance(0.3):
+			wander_mob(m)
+		return
+	var ad := Rng.dist(int(m[&"x"]), int(m[&"y"]), int(h0[&"pos"][&"x"]), int(h0[&"pos"][&"y"]))
+	if ad > 40 and not m.get(&"boss", false) and not m.get(&"rival_mob", false) and not m.get(&"goal", 0):
+		return
+	var foe = grudge_foe(m)
+	if foe == null:
+		foe = weak_foe(m)
+	if foe == null:
+		foe = nearest_foe(m)
+	if foe == null and stance_fids(ent_fac_id(m), pfid) > 0:
+		foe = mob_foe_of_player_ally(m)
+	if foe == null:
+		ent_try_sleep(m)
+		if STATE.rng.chance(0.25):
+			wander_mob(m)
+		return
+	var dist_v := Rng.dist(int(m[&"x"]), int(m[&"y"]), int(foe[&"pos"][&"x"]), int(foe[&"pos"][&"y"]))
+	if dist_v > 60:
+		return
+	if dist_v <= mob_sight(m) and can_see_foe(dist_v, int(foe[&"pos"][&"x"]), int(foe[&"pos"][&"y"])):
+		if dist_v <= 1:
+			if foe[&"kind"] == "npc":
+				Combat.mob_hit_npc(m, foe[&"ent"])
+			elif foe[&"kind"] == "mob":
+				_combat_mob_hit_mob(m, foe[&"ent"])
+			else:
+				Combat.mob_swing(m)
+			return
+		if int(m.get(&"range", 0)) > 0 and int(m.get(&"ammo", 0)) > 0 and dist_v <= int(m[&"range"]) + 2 and STATE.rng.chance(0.55):
+			if foe[&"kind"] == "player":
+				Combat.mob_shoot(m)
+			else:
+				_combat_mob_shoot_nonplayer(m, foe)
+			return
+		step_toward(m, foe[&"pos"])
+	else:
+		ent_try_sleep(m)
+		if STATE.rng.chance(0.25):
+			wander_mob(m)
 
 static func _combat_mob_hit_mob(m: Dictionary, m2: Dictionary) -> void:
 	if not Path.melee_line(int(m[&"x"]), int(m[&"y"]), int(m2[&"x"]), int(m2[&"y"])):
@@ -887,80 +922,109 @@ static func npc_idle_move(n: Dictionary) -> void:
 	else:
 		npc_wander(n)
 
+static var _na_sub: int = 0
+static var _na_i: int = 0
+
 static func npcs_act() -> void:
-	Quests.respawn_check_specials()
-	_ensure_stance_ids()
-	_hook_init()
-	_packs_refresh()
-	var h0: Dictionary = STATE.hero()
-	for n in WORLD.world[&"npcs"]:
-		if n.has(&"hp") and int(n[&"hp"]) > 0:
-			Ents.job_turn_heal(n)
-		if not n.get(&"wander", 0) or (n.has(&"hp") and int(n[&"hp"]) <= 0):
-			continue
-		if int(n.get(&"stun", 0)) > 0:
-			n[&"stun"] = int(n[&"stun"]) - 1
-			continue
-		if int(n.get(&"calm", 0)) > 0:
-			n[&"calm"] = int(n[&"calm"]) - 1
-			continue
-		if int(n.get(&"wet_slow", 0)) > 0:
-			n[&"wet_slow"] = int(n[&"wet_slow"]) - 1
-			continue
-		if int(n.get(&"asleep", 0)) > 0:
-			ent_sleep_tick(n)
-			continue
-		if Rng.dist(int(n[&"x"]), int(n[&"y"]), int(h0[&"pos"][&"x"]), int(h0[&"pos"][&"y"])) > 40:
-			continue
-		var foe = npc_nearest_foe(n)
-		if foe == null:
-			var pf = player_foe_near(n)
-			if pf != null:
-				if Combat.stance(str(n[&"fac"]), "player") > 0:
-					foe = pf
-				elif int(n.get(&"aid_cd", 0)) > 0:
-					n[&"aid_cd"] = int(n[&"aid_cd"]) - 1
-				elif not n.has(&"aid") or n[&"aid"] == null:
-					n[&"aid"] = 0
-					if STATE.rng.chance(npc_help_chance(n, pf[&"ent"])):
-						n[&"aid"] = 1
-					if int(n[&"aid"]) == 1:
-						LOG.log_line(Combat.fac_label(str(n[&"fac"])) + " " + str(n[&"name"]) + " decides to help you.", "good")
-					else:
-						n[&"aid_cd"] = 30
-				elif int(n[&"aid"]) == 1:
-					foe = pf
-		elif int(n.get(&"aid", 0)) == 1 and player_foe_near(n) == null:
-			n[&"aid"] = null
-			n[&"aid_cd"] = 0
-		if foe == null:
-			ent_try_sleep(n)
-			npc_idle_move(n)
-			continue
-		var dist_v := Rng.dist(int(n[&"x"]), int(n[&"y"]), int(foe[&"pos"][&"x"]), int(foe[&"pos"][&"y"]))
-		if dist_v <= npc_sight(n) and can_see_foe(dist_v, int(foe[&"pos"][&"x"]), int(foe[&"pos"][&"y"])):
-			if dist_v <= 1:
-				if foe[&"kind"] == "mob":
-					Combat.npc_hit_mob(n, foe[&"ent"])
+	_npcs_begin()
+	while not _npcs_pump(-1):
+		pass
+
+static func _npcs_begin() -> void:
+	_na_sub = 0
+	_na_i = 0
+
+static func _npcs_pump(deadline: int) -> bool:
+	if _na_sub == 0:
+		Quests.respawn_check_specials()
+		_ensure_stance_ids()
+		_hook_init()
+		_packs_refresh()
+		_na_sub = 1
+		_na_i = 0
+	if _na_sub == 1:
+		var h0: Dictionary = STATE.hero()
+		var npcs: Array = WORLD.world[&"npcs"]
+		while _na_i < npcs.size():
+			var n: Dictionary = npcs[_na_i]
+			_na_i += 1
+			if n.has(&"hp") and int(n[&"hp"]) > 0:
+				Ents.job_turn_heal(n)
+			if int(n.get(&"wander", 0)) > 0 and not (n.has(&"hp") and int(n[&"hp"]) <= 0):
+				_npc_tick(n, h0)
+			if Turn.deadline_hit(deadline):
+				return false
+		_na_sub = 2
+	if _na_sub == 2:
+		var keepn: Array = []
+		for n2 in WORLD.world[&"npcs"]:
+			if not n2.has(&"hp") or int(n2[&"hp"]) > 0:
+				keepn.append(n2)
+		WORLD.world[&"npcs"] = keepn
+		WORLD.world[&"ix_dirty"] = true
+		_pn_dirty = true
+		_na_sub = 3
+	return true
+
+static func _npc_tick(n: Dictionary, h0: Dictionary) -> void:
+	if not n.get(&"wander", 0) or (n.has(&"hp") and int(n[&"hp"]) <= 0):
+		return
+	if int(n.get(&"stun", 0)) > 0:
+		n[&"stun"] = int(n[&"stun"]) - 1
+		return
+	if int(n.get(&"calm", 0)) > 0:
+		n[&"calm"] = int(n[&"calm"]) - 1
+		return
+	if int(n.get(&"wet_slow", 0)) > 0:
+		n[&"wet_slow"] = int(n[&"wet_slow"]) - 1
+		return
+	if int(n.get(&"asleep", 0)) > 0:
+		ent_sleep_tick(n)
+		return
+	if Rng.dist(int(n[&"x"]), int(n[&"y"]), int(h0[&"pos"][&"x"]), int(h0[&"pos"][&"y"])) > 40:
+		return
+	var foe = npc_nearest_foe(n)
+	if foe == null:
+		var pf = player_foe_near(n)
+		if pf != null:
+			if Combat.stance(str(n[&"fac"]), "player") > 0:
+				foe = pf
+			elif int(n.get(&"aid_cd", 0)) > 0:
+				n[&"aid_cd"] = int(n[&"aid_cd"]) - 1
+			elif not n.has(&"aid") or n[&"aid"] == null:
+				n[&"aid"] = 0
+				if STATE.rng.chance(npc_help_chance(n, pf[&"ent"])):
+					n[&"aid"] = 1
+				if int(n[&"aid"]) == 1:
+					LOG.log_line(Combat.fac_label(str(n[&"fac"])) + " " + str(n[&"name"]) + " decides to help you.", "good")
 				else:
-					Combat.npc_hit_player(n)
-				continue
-			if int(n.get(&"range", 0)) > 0 and int(n.get(&"ammo", 0)) > 0 and dist_v <= int(n[&"range"]) + 1 and STATE.rng.chance(0.5):
-				if foe[&"kind"] == "player":
-					Combat.npc_shoot_player(n)
-				else:
-					_combat_npc_shoot_mob(n, foe[&"ent"])
-				continue
-			step_toward(n, foe[&"pos"])
-		else:
-			npc_idle_move(n)
-	var keepn: Array = []
-	for n in WORLD.world[&"npcs"]:
-		if not n.has(&"hp") or int(n[&"hp"]) > 0:
-			keepn.append(n)
-	WORLD.world[&"npcs"] = keepn
-	WORLD.world[&"ix_dirty"] = true
-	_pn_dirty = true
+					n[&"aid_cd"] = 30
+			elif int(n[&"aid"]) == 1:
+				foe = pf
+	elif int(n.get(&"aid", 0)) == 1 and player_foe_near(n) == null:
+		n[&"aid"] = null
+		n[&"aid_cd"] = 0
+	if foe == null:
+		ent_try_sleep(n)
+		npc_idle_move(n)
+		return
+	var dist_v := Rng.dist(int(n[&"x"]), int(n[&"y"]), int(foe[&"pos"][&"x"]), int(foe[&"pos"][&"y"]))
+	if dist_v <= npc_sight(n) and can_see_foe(dist_v, int(foe[&"pos"][&"x"]), int(foe[&"pos"][&"y"])):
+		if dist_v <= 1:
+			if foe[&"kind"] == "mob":
+				Combat.npc_hit_mob(n, foe[&"ent"])
+			else:
+				Combat.npc_hit_player(n)
+			return
+		if int(n.get(&"range", 0)) > 0 and int(n.get(&"ammo", 0)) > 0 and dist_v <= int(n[&"range"]) + 1 and STATE.rng.chance(0.5):
+			if foe[&"kind"] == "player":
+				Combat.npc_shoot_player(n)
+			else:
+				_combat_npc_shoot_mob(n, foe[&"ent"])
+			return
+		step_toward(n, foe[&"pos"])
+	else:
+		npc_idle_move(n)
 
 static func _combat_npc_shoot_mob(n: Dictionary, m: Dictionary) -> void:
 	if not Path.los_clear(int(n[&"x"]), int(n[&"y"]), int(m[&"x"]), int(m[&"y"])):

@@ -73,6 +73,13 @@ func _ready() -> void:
 		steps += 1
 	check(STATE.state.get("sleep", null) == null, "sleep completes")
 	check(int(STATE.state["day"]) >= 1, "day advances")
+	Turn.sleep_begin("camp")
+	steps = 0
+	while STATE.state.get("sleep", null) != null and steps < 600:
+		Turn.sleep_process()
+		steps += 1
+	check(STATE.state.get("sleep", null) == null, "sleep completes (pump path)")
+	Turn.frame_budget_us = -1
 	WORLD.world["ground"].append({"kind": "gold", "x": int(h["pos"]["x"]), "y": int(h["pos"]["y"]), "n": 25})
 	Act.pickup()
 	check(int(h["gold"]) >= 25, "gold pickup")
