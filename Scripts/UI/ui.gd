@@ -2,12 +2,19 @@ class_name UiStore
 extends CanvasLayer
 
 var root: Control
-var hud_box: VBoxContainer
+var top_bar_panel: PanelContainer
+var top_bar_box: HBoxContainer
+var hud_box: Control
 var bars: Dictionary = {}
 var info_line: Label
+var gold_line: Label
 var clock_line: Label
+var depth_line: Label
+var log_panel: PanelContainer
 var log_label: RichTextLabel
+var act_bar_panel: PanelContainer
 var act_bar: HBoxContainer
+var zoom_box: VBoxContainer
 var sheet: PanelContainer
 var sheet_tabs: HBoxContainer
 var sheet_body: ScrollContainer
@@ -28,6 +35,7 @@ func _ready() -> void:
 	_build_hud()
 	_build_log()
 	_build_act_bar()
+	_build_zoomer()
 	_build_sheet()
 	STATE.state_changed.connect(refresh)
 	LOG.toast_added.connect(_on_toast)
@@ -61,15 +69,17 @@ func _label(txt: String, size: int = 13, col: Color = Color(0.92, 0.9, 0.82)) ->
 
 func _make_bar(label: String, col: Color) -> ProgressBar:
 	var box := HBoxContainer.new()
-	var lbl := _label(label, 12)
-	lbl.custom_minimum_size = Vector2(28, 0)
+	box.add_theme_constant_override("separation", 2)
+	var lbl := _label(label, 10, col)
+	lbl.custom_minimum_size = Vector2(16, 0)
 	box.add_child(lbl)
 	var bar := ProgressBar.new()
 	bar.min_value = 0
 	bar.max_value = 100
 	bar.value = 100
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(150, 12)
+	bar.custom_minimum_size = Vector2(50, 11)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = col
 	fill.set_corner_radius_all(2)
@@ -80,56 +90,83 @@ func _make_bar(label: String, col: Color) -> ProgressBar:
 	bar.add_theme_stylebox_override("background", bg)
 	box.add_child(bar)
 	bars[label] = bar
-	hud_box.add_child(box)
+	top_bar_box.add_child(box)
 	return bar
 
 func _build_hud() -> void:
-	hud_box = VBoxContainer.new()
-	hud_box.position = Vector2(8, 8)
-	hud_box.add_theme_stylebox_override("panel", _panel_style())
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _panel_style())
-	pc.add_child(hud_box)
-	root.add_child(pc)
-	info_line = _label("", 13)
-	hud_box.add_child(info_line)
-	_make_bar("HP", Color(0.75, 0.25, 0.25))
-	_make_bar("MP", Color(0.3, 0.5, 0.85))
-	_make_bar("ST", Color(0.75, 0.6, 0.3))
+	top_bar_panel = PanelContainer.new()
+	top_bar_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar_panel.offset_left = 4
+	top_bar_panel.offset_right = -4
+	top_bar_panel.offset_top = 4
+	top_bar_panel.offset_bottom = 36
+	top_bar_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.06, 0.08, 0.94)))
+	root.add_child(top_bar_panel)
+	top_bar_box = HBoxContainer.new()
+	top_bar_box.add_theme_constant_override("separation", 8)
+	top_bar_panel.add_child(top_bar_box)
+	hud_box = top_bar_box
+	info_line = _label("", 12, Color(1.0, 0.95, 0.75))
+	top_bar_box.add_child(info_line)
+	_make_bar("HP", Color(0.82, 0.25, 0.25))
+	_make_bar("MP", Color(0.28, 0.52, 0.9))
+	_make_bar("ST", Color(0.82, 0.65, 0.28))
 	_make_bar("HU", Color(0.55, 0.45, 0.25))
-	_make_bar("TH", Color(0.35, 0.55, 0.7))
-	clock_line = _label("", 12, Color(0.8, 0.8, 0.75))
-	hud_box.add_child(clock_line)
+	_make_bar("TH", Color(0.32, 0.65, 0.78))
+	_make_bar("WT", Color(0.65, 0.65, 0.7))
+	gold_line = _label("", 12, Color(0.95, 0.82, 0.35))
+	top_bar_box.add_child(gold_line)
+	clock_line = _label("", 11, Color(0.8, 0.82, 0.85))
+	top_bar_box.add_child(clock_line)
+	depth_line = _label("", 11, Color(0.75, 0.75, 0.8))
+	top_bar_box.add_child(depth_line)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_bar_box.add_child(sp)
+	var map_btn := _btn("Map [N]", func():
+		if STATE.node != null and STATE.node.minimap != null:
+			STATE.node.minimap.toggle_map())
+	top_bar_box.add_child(map_btn)
+	var menu_btn := _btn("Menu [Esc]", func():
+		show_pause())
+	top_bar_box.add_child(menu_btn)
 	toasts_box = VBoxContainer.new()
 	toasts_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	toasts_box.position = Vector2(600, 40)
+	toasts_box.offset_top = 42
+	toasts_box.offset_left = -220
+	toasts_box.offset_right = 220
+	toasts_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toasts_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	toasts_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(toasts_box)
 
 func _build_log() -> void:
-	var pc := PanelContainer.new()
-	pc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	pc.offset_top = -132
-	pc.offset_left = 8
-	pc.offset_right = -8
-	pc.add_theme_stylebox_override("panel", _panel_style())
+	log_panel = PanelContainer.new()
+	log_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	log_panel.offset_left = 6
+	log_panel.offset_right = -6
+	log_panel.offset_top = -124
+	log_panel.offset_bottom = -44
+	log_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.06, 0.08, 0.88)))
 	log_label = RichTextLabel.new()
 	log_label.bbcode_enabled = true
 	log_label.scroll_following = true
-	log_label.custom_minimum_size = Vector2(0, 110)
-	log_label.add_theme_font_size_override("normal_font_size", 12)
-	pc.add_child(log_label)
-	root.add_child(pc)
+	log_label.add_theme_font_size_override("normal_font_size", 11)
+	log_panel.add_child(log_label)
+	root.add_child(log_panel)
 
 func _build_act_bar() -> void:
+	act_bar_panel = PanelContainer.new()
+	act_bar_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	act_bar_panel.offset_left = 6
+	act_bar_panel.offset_right = -6
+	act_bar_panel.offset_top = -40
+	act_bar_panel.offset_bottom = -4
+	act_bar_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.08, 0.1, 0.94)))
 	act_bar = HBoxContainer.new()
-	act_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	act_bar.position = Vector2(8, -146)
-	act_bar.add_theme_stylebox_override("panel", _panel_style())
-	var pc := PanelContainer.new()
-	pc.position = Vector2(8, 1024 - 160)
-	pc.add_theme_stylebox_override("panel", _panel_style())
-	pc.add_child(act_bar)
-	root.add_child(pc)
+	act_bar.add_theme_constant_override("separation", 4)
+	act_bar_panel.add_child(act_bar)
+	root.add_child(act_bar_panel)
 	_rebuild_act_bar()
 
 func _rebuild_act_bar() -> void:
@@ -138,36 +175,60 @@ func _rebuild_act_bar() -> void:
 	var hero: Variant = STATE.hero()
 	if hero == null:
 		return
-	act_bar.add_child(_btn("Wait [Space]", func():
-		Main.act("wait")))
-	act_bar.add_child(_btn("Act [F]", func():
-		Main.act("act")))
-	act_bar.add_child(_btn("Attack [R]", func():
-		Main.act("attack")))
-	act_bar.add_child(_btn("Shoot [V]", func():
-		Main.act("shoot")))
-	act_bar.add_child(_btn("Get [G]", func():
-		Main.act("get")))
-	act_bar.add_child(_btn("Interact [X]", func():
-		Main.act("interact")))
-	act_bar.add_child(_btn("Talk [T]", func():
-		Main.act("talk")))
-	act_bar.add_child(_btn("Sleep", func():
-		Act.interact()))
-	act_bar.add_child(_btn("Stats [U]", func():
-		open_sheet("hero")))
-	act_bar.add_child(_btn("Gear [I]", func():
-		open_sheet("equip")))
-	act_bar.add_child(_btn("Menu [Esc]", func():
-		show_pause()))
+	var btns: Array = [
+		["Wait [Space]", func(): Main.act("wait")],
+		["Act [F]", func(): Main.act("act")],
+		["Attack [R]", func(): Main.act("attack")],
+		["Shoot [V]", func(): Main.act("shoot")],
+		["Get [G]", func(): Main.act("get")],
+		["Interact [X]", func(): Main.act("interact")],
+		["Talk [T]", func(): Main.act("talk")],
+		["Sleep", func(): Act.interact()],
+		["Stats [U]", func(): open_sheet("hero")],
+		["Gear [I]", func(): open_sheet("equip")],
+		["Skills [K]", func(): open_sheet("skills")],
+		["Quests [M]", func(): open_sheet("quests")],
+	]
+	for item in btns:
+		var b := _btn(item[0], item[1])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		act_bar.add_child(b)
+
+func _build_zoomer() -> void:
+	zoom_box = VBoxContainer.new()
+	zoom_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	zoom_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	zoom_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	zoom_box.offset_left = -46
+	zoom_box.offset_right = -10
+	zoom_box.offset_top = -224
+	zoom_box.offset_bottom = -130
+	zoom_box.add_theme_constant_override("separation", 4)
+	var zin := _btn("+", func():
+		if STATE.node != null:
+			STATE.node.zoom_in(), "Zoom In [=]")
+	zin.custom_minimum_size = Vector2(32, 28)
+	zoom_box.add_child(zin)
+	var zout := _btn("-", func():
+		if STATE.node != null:
+			STATE.node.zoom_out(), "Zoom Out [-]")
+	zout.custom_minimum_size = Vector2(32, 28)
+	zoom_box.add_child(zout)
+	var zrst := _btn("⌖", func():
+		if STATE.node != null:
+			STATE.node.zoom_reset(), "Reset Zoom [0]")
+	zrst.custom_minimum_size = Vector2(32, 28)
+	zoom_box.add_child(zrst)
+	root.add_child(zoom_box)
 
 func _build_sheet() -> void:
 	sheet = PanelContainer.new()
 	sheet.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	sheet.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	sheet.offset_left = -360
-	sheet.offset_top = 8
-	sheet.offset_bottom = -146
+	sheet.offset_left = -420
+	sheet.offset_right = -6
+	sheet.offset_top = 40
+	sheet.offset_bottom = -44
 	sheet.add_theme_stylebox_override("panel", _panel_style())
 	sheet.visible = false
 	var v := VBoxContainer.new()
@@ -175,6 +236,7 @@ func _build_sheet() -> void:
 	var top := HBoxContainer.new()
 	v.add_child(top)
 	sheet_tabs = HBoxContainer.new()
+	sheet_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(sheet_tabs)
 	var close := _btn("X", close_sheet)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -444,11 +506,23 @@ func _refresh_log() -> void:
 func refresh() -> void:
 	var hero: Variant = STATE.hero()
 	if hero == null:
-		hud_box.visible = false
-		act_bar.get_parent().visible = false
+		if top_bar_panel != null:
+			top_bar_panel.visible = false
+		if act_bar_panel != null:
+			act_bar_panel.visible = false
+		if log_panel != null:
+			log_panel.visible = false
+		if zoom_box != null:
+			zoom_box.visible = false
 		return
-	hud_box.visible = true
-	act_bar.get_parent().visible = true
+	if top_bar_panel != null:
+		top_bar_panel.visible = true
+	if act_bar_panel != null:
+		act_bar_panel.visible = true
+	if log_panel != null:
+		log_panel.visible = true
+	if zoom_box != null:
+		zoom_box.visible = true
 	var derived := Hero.calc_derived(hero)
 	bars["HP"].max_value = derived["hp_max"]
 	bars["HP"].value = hero["hp"]
@@ -458,12 +532,20 @@ func refresh() -> void:
 	bars["ST"].value = hero["stam"]
 	bars["HU"].value = hero["feed"]
 	bars["TH"].value = hero["hydr"]
-	info_line.text = str(hero["name"]) + "  Lv " + str(hero["lvl"]) + "  Gold " + str(hero["gold"]) + "  XP " + str(hero["xp"]) + "/" + str(derived["xp_need"])
+	if bars.has("WT"):
+		var caps: Dictionary = Hero.carry_caps(hero)
+		bars["WT"].max_value = maxf(1.0, float(caps.get("w", 100.0)))
+		bars["WT"].value = Items.bag_weight(hero)
+	info_line.text = str(hero["name"]) + " Lv " + str(hero["lvl"])
+	if gold_line != null:
+		gold_line.text = "Gold " + str(hero["gold"])
 	var depth := WORLD.z()
-	var depth_txt := ""
-	if depth >= 1:
-		depth_txt = "  · depth " + str(depth)
-	clock_line.text = "Day " + str(STATE.state["day"]) + "  " + STATE.day_time_text() + "  (" + STATE.day_phase() + ", moon " + STATE.moon_name() + ")" + depth_txt
+	if depth_line != null:
+		if depth >= 1:
+			depth_line.text = "Depth " + str(depth)
+		else:
+			depth_line.text = "Danger " + str(Turn.danger_now())
+	clock_line.text = "Day " + str(STATE.state["day"]) + " " + STATE.day_time_text() + " (" + STATE.moon_name() + ")"
 	if sheet.visible:
 		var sig := _sheet_sig(hero)
 		if sig != last_sheet_sig:

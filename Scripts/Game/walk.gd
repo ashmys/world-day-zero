@@ -21,48 +21,70 @@ static func start_walk_to(tx: int, ty: int, job: Variant = null) -> void:
 	var h = STATE.hero()
 	if STATE.state[&"phase"] != "play" or STATE.state.get(&"dying", 0):
 		return
-	if job == null and Rng.dist(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), tx, ty) <= 1:
+	var hx := int(h[&"pos"][&"x"])
+	var hy := int(h[&"pos"][&"y"])
+	if job == null and Rng.dist(hx, hy, tx, ty) <= 1:
 		Act.interact_at(tx, ty)
 		return
-	if job != null and Rng.dist(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), tx, ty) <= 1:
-		if Act.move_player(tx - int(h[&"pos"][&"x"]), ty - int(h[&"pos"][&"y"])):
+	if job != null and Rng.dist(hx, hy, tx, ty) <= 1:
+		if Act.move_player(tx - hx, ty - hy):
 			Act.build_arrive(job)
 		else:
 			LOG.notify("No path there.")
 		return
+	WORLD.ensure_line(hx, hy, tx, ty)
 	var pass_fn := func(wx: int, wy: int) -> bool:
 		if not WORLD.walkable(wx, wy):
 			return false
 		if WORLD.mob_at(wx, wy) != null or WORLD.npc_at(wx, wy) != null:
 			return false
 		return true
-	var target_clear := WORLD.walkable(tx, ty) and WORLD.mob_at(tx, ty) == null and WORLD.npc_at(tx, ty) == null
-	var path = Path.path_find(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), tx, ty, pass_fn, 16000)
+	var path: Variant = null
+	var open_tgt := WORLD.walkable(tx, ty) and WORLD.mob_at(tx, ty) == null and WORLD.npc_at(tx, ty) == null
+	if open_tgt:
+		path = Path.path_find(hx, hy, tx, ty, pass_fn, 16000)
 	if path == null or path.is_empty():
-		if not target_clear:
-			var near = walkable_near(tx, ty)
-			if near != null:
-				path = Path.path_find(int(h[&"pos"][&"x"]), int(h[&"pos"][&"y"]), int(near[&"x"]), int(near[&"y"]), pass_fn, 16000)
-		if path == null or path.is_empty():
-			LOG.notify("No path there.")
-			return
+		var near = walkable_near(tx, ty, 6)
+		if near != null:
+			var nx: int = int(near[&"x"])
+			var ny: int = int(near[&"y"])
+			if nx == hx and ny == hy:
+				LOG.notify("You are already standing at the closest open tile to there.")
+				return
+			path = Path.path_find(hx, hy, nx, ny, pass_fn, 16000)
+			if path != null and not path.is_empty():
+				tx = nx
+				ty = ny
+	if path == null or path.is_empty():
+		LOG.notify("No path there.")
+		return
 	var tgt := {"x": tx, "y": ty}
 	if job != null:
 		tgt[&"then_build"] = job
 	STATE.node.walk_set(path, tgt)
 	LOG.notify("Walking — any input stops you.")
 
-static func walkable_near(wx: int, wy: int) -> Variant:
-	for r in range(1, 7):
+static func walkable_near(wx: int, wy: int, max_r: int = 6) -> Variant:
+	var h = STATE.hero()
+	var hx := int(h[&"pos"][&"x"])
+	var hy := int(h[&"pos"][&"y"])
+	var best: Variant = null
+	var best_score: int = 2147483647
+	for r in range(1, max_r + 1):
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
-				if max(abs(dx), abs(dy)) != r:
+				if maxi(absi(dx), absi(dy)) != r:
 					continue
 				var nx := wx + dx
 				var ny := wy + dy
-				if WORLD.walkable(nx, ny) and WORLD.mob_at(nx, ny) == null and WORLD.npc_at(nx, ny) == null and Path.los_clear(wx, wy, nx, ny):
-					return {"x": nx, "y": ny}
-	return null
+				if not WORLD.walkable(nx, ny) or WORLD.mob_at(nx, ny) != null or WORLD.npc_at(nx, ny) != null:
+					continue
+				var spot_d := Rng.dist(hx, hy, nx, ny)
+				var score := r * 1000 + spot_d
+				if score < best_score:
+					best_score = score
+					best = {"x": nx, "y": ny}
+	return best
 
 static func walk_step(node) -> void:
 	if not node.walk_active():
@@ -208,11 +230,4 @@ static func tap_adjacent(wx: int, wy: int) -> void:
 	return
 
 static func tap_far(wx: int, wy: int) -> void:
-	var m = WORLD.mob_at(wx, wy)
-	var n = WORLD.npc_at(wx, wy)
-	var g = WORLD.ground_at(wx, wy)
-	var has_target := m != null or n != null or g != null or WORLD.obj_at(wx, wy) != null or WORKABLE_TILES.find(WORLD.tile_at(wx, wy)) >= 0
-	if not has_target and not WORLD.walkable(wx, wy):
-		LOG.notify("You cannot walk there.")
-		return
 	start_walk_to(wx, wy)

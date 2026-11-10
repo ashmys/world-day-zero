@@ -1024,6 +1024,23 @@ func light_at(wx: int, wy: int) -> float:
 func lit_here(wx: int, wy: int) -> bool:
 	return light_at(wx, wy) >= SEE_LIGHT
 
+func ensure_area(wx: int, wy: int) -> void:
+	var cx := chunk_of_x(wx)
+	var cy := chunk_of_x(wy)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			get_chunk(cx + dx, cy + dy)
+
+func ensure_line(x0: int, y0: int, x1: int, y1: int) -> void:
+	var tmp_d := maxi(absi(x1 - x0), absi(y1 - y0))
+	@warning_ignore("integer_division")
+	var steps := int(ceil(float(tmp_d) / 14.0))
+	for idx in range(steps + 1):
+		var tmp_t: float = 0.0
+		if steps > 0:
+			tmp_t = float(idx) / float(steps)
+		ensure_area(int(round(float(x0) + float(x1 - x0) * tmp_t)), int(round(float(y0) + float(y1 - y0) * tmp_t)))
+
 func ensure_chunks(force_all: bool = false) -> void:
 	if STATE.state == null or STATE.hero() == null:
 		return

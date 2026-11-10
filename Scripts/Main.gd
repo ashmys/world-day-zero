@@ -10,6 +10,7 @@ var walk_path_arr: Array = []
 var walk_tgt: Variant = null
 var walk_paused: bool = false
 var walk_accum: float = 0.0
+var zoom_target: float = 1.6
 var capture_every: int = 0
 var capture_left: int = 0
 var capture_dir: String = ""
@@ -257,6 +258,21 @@ func _follow_camera(delta: float) -> void:
 	@warning_ignore("integer_division")
 	var target := Vector2(float(int(h["pos"]["x"]) * TILE + TILE / 2), float(int(h["pos"]["y"]) * TILE + TILE / 2))
 	camera.position = camera.position.lerp(target, clampf(delta * 10.0, 0.0, 1.0))
+	var cur_zoom := camera.zoom.x
+	var nxt_zoom := lerpf(cur_zoom, zoom_target, clampf(delta * 10.0, 0.0, 1.0))
+	camera.zoom = Vector2(nxt_zoom, nxt_zoom)
+
+func zoom_in() -> void:
+	zoom_target = clampf(zoom_target * 1.25, 0.5, 3.0)
+
+func zoom_out() -> void:
+	zoom_target = clampf(zoom_target * 0.8, 0.5, 3.0)
+
+func zoom_reset() -> void:
+	zoom_target = 1.6
+
+func zoom_by(factor: float) -> void:
+	zoom_target = clampf(zoom_target * factor, 0.5, 3.0)
 
 func _snap_camera() -> void:
 	var h: Variant = STATE.hero()

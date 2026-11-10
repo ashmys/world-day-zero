@@ -55,11 +55,10 @@ var _mm_icons: Dictionary = {}
 var _mm_hero := Vector2i(2147483647, 2147483647)
 var _mm_turn: int = -1
 var _mm_z: int = -1
+var _mm_cam_zoom: float = 1.6
 var _mm_epoch: int = 0
 var _mm_mutex: Mutex = Mutex.new()
 var _mm_task_running: bool = false
-var _mm_snapshot_busy: bool = false
-var _mm_commit_busy: bool = false
 var _mm_snapshot_epoch: int = -1
 var _mm_ready: bool = false
 var _mm_names: Array = []
@@ -171,10 +170,14 @@ func _mm_epoch_changed() -> bool:
 	var ht := Vector2i(int(h["pos"]["x"]), int(h["pos"]["y"]))
 	var t := int(STATE.state["turn"])
 	var zv := WORLD.z()
-	if ht != _mm_hero or t != _mm_turn or zv != _mm_z:
+	var cz := 1.6
+	if STATE.node != null and STATE.node.camera != null:
+		cz = STATE.node.camera.zoom.x
+	if ht != _mm_hero or t != _mm_turn or zv != _mm_z or absf(cz - _mm_cam_zoom) > 0.05:
 		_mm_hero = ht
 		_mm_turn = t
 		_mm_z = zv
+		_mm_cam_zoom = cz
 		return true
 	return false
 
@@ -185,16 +188,24 @@ func _mm_icon_id(icon: String) -> int:
 	_mm_names.append(icon)
 	return _mm_names.size() - 1
 
-func _mm_snapshot(epoch: int) -> bool:
+func _mm_snapshot() -> void:
 	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
-		return false
+		return
 	var h: Variant = STATE.hero()
 	var hx := int(h["pos"]["x"])
 	var hy := int(h["pos"]["y"])
 	var half_t := float(TILE) * 0.5
+	var vp := get_viewport_rect().size
+	var cam_z := 1.6
+	if STATE.node != null and STATE.node.camera != null:
+		cam_z = STATE.node.camera.zoom.x
+	@warning_ignore("integer_division")
+	var half_w := int(ceil((vp.x / maxf(0.1, cam_z)) / float(TILE) * 0.5)) + 4
+	@warning_ignore("integer_division")
+	var half_h := int(ceil((vp.y / maxf(0.1, cam_z)) / float(TILE) * 0.5)) + 4
 	var radius := WORLD.view_range()
-	var rx := clampi(radius + 4, 12, 60)
-	var ry := clampi(int(rx * 0.6), 8, 40)
+	var rx := clampi(maxi(radius + 4, half_w), 16, 90)
+	var ry := clampi(maxi(int(float(radius) * 0.6) + 4, half_h), 12, 60)
 	var cave := WORLD.z() >= 1
 	var shadow_alpha: float = clampf(float(SET.getv("fog_shadow")) / 100.0, 0.0, 1.0)
 	var unexp_alpha: float = clampf(float(SET.getv("fog_shade")) / 100.0, 0.0, 1.0)
@@ -212,7 +223,6 @@ func _mm_snapshot(epoch: int) -> bool:
 	_mm_names.clear()
 	_mm_name_idx.clear()
 	var shadow_dim := 0.55 * (1.0 - shadow_alpha * 0.5)
-	var slice_start := Time.get_ticks_usec()
 	for wy in range(_mm_oy, _mm_oy + _mm_h):
 		var row := (wy - _mm_oy) * _mm_w
 		for wx in range(_mm_ox, _mm_ox + _mm_w):
@@ -233,16 +243,10 @@ func _mm_snapshot(epoch: int) -> bool:
 				bright = 0.08
 			_mm_bright[idx] = bright
 			var icon := tile_icon_name(ch)
-			if icon != "" and vis:
+			if icon != "" and (vis or not cave):
 				_mm_icon[idx] = _mm_icon_id(icon)
 			else:
 				_mm_icon[idx] = -1
-			if Time.get_ticks_usec() - slice_start >= 1000:
-				await get_tree().process_frame
-				if epoch != _mm_epoch:
-					return false
-				slice_start = Time.get_ticks_usec()
-	return epoch == _mm_epoch
 
 func _mm_dispatch() -> void:
 	if _mm_task_running or _mm_w <= 0:
@@ -321,20 +325,6 @@ func _push_instance(arr: PackedFloat32Array, cx: float, cy: float, col: Color) -
 func _mm_poll() -> void:
 	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
 		return
-	if _mm_epoch_changed():
-		_mm_epoch += 1
-	if _mm_snapshot_busy or _mm_commit_busy or _mm_task_running:
-		return
-	if _mm_epoch != _mm_snapshot_epoch:
-		var snapshot_epoch := _mm_epoch
-		_mm_snapshot_busy = true
-		var snapshot_ready := await _mm_snapshot(snapshot_epoch)
-		_mm_snapshot_busy = false
-		if not snapshot_ready or snapshot_epoch != _mm_epoch:
-			return
-		_mm_snapshot_epoch = snapshot_epoch
-		_mm_dispatch()
-		return
 	var swap: Dictionary = {}
 	_mm_mutex.lock()
 	if _mm_ready:
@@ -342,14 +332,17 @@ func _mm_poll() -> void:
 		_mm_out = {}
 		_mm_ready = false
 	_mm_mutex.unlock()
-	if swap.is_empty():
+	if not swap.is_empty():
+		_mm_root.position = _mm_root_pos
+		_mm_commit(swap)
+	if _mm_task_running:
 		return
-	_mm_root.position = _mm_root_pos
-	_mm_commit_busy = true
-	await _mm_commit(swap, _mm_epoch)
-	_mm_commit_busy = false
+	if _mm_epoch_changed() or _mm_epoch != _mm_snapshot_epoch:
+		_mm_snapshot_epoch = _mm_epoch
+		_mm_snapshot()
+		_mm_dispatch()
 
-func _mm_commit(swap: Dictionary, epoch: int) -> void:
+func _mm_commit(swap: Dictionary) -> void:
 	var solid: PackedFloat32Array = swap.get("__solid", PackedFloat32Array())
 	var dim: PackedFloat32Array = swap.get("__dim", PackedFloat32Array())
 	var mm := _mm_solid.multimesh
@@ -358,34 +351,16 @@ func _mm_commit(swap: Dictionary, epoch: int) -> void:
 	@warning_ignore("integer_division")
 	var dim_rec_count := dim.size() / 10
 	var solid_count := solid_rec_count + dim_rec_count
-	var old_visible := mm.visible_instance_count
-	if old_visible < 0:
-		old_visible = mm.instance_count
 	@warning_ignore("integer_division")
 	mm.instance_count = solid_count
-	mm.visible_instance_count = mini(old_visible, solid_count)
+	mm.visible_instance_count = solid_count
 	var idx := 0
-	var slice_start := Time.get_ticks_usec()
 	for i in range(solid_rec_count):
 		_mm_set_instance(mm, idx, solid, i)
 		idx += 1
-		if idx % 64 == 0 or idx == solid_rec_count:
-			mm.visible_instance_count = idx
-		if Time.get_ticks_usec() - slice_start >= 1000:
-			await get_tree().process_frame
-			if epoch != _mm_epoch:
-				return
-			slice_start = Time.get_ticks_usec()
 	for i in range(dim_rec_count):
 		_mm_set_instance(mm, idx, dim, i)
 		idx += 1
-		if idx % 64 == 0 or idx == solid_count:
-			mm.visible_instance_count = idx
-		if Time.get_ticks_usec() - slice_start >= 1000:
-			await get_tree().process_frame
-			if epoch != _mm_epoch:
-				return
-			slice_start = Time.get_ticks_usec()
 	for key in swap.keys():
 		if key == "__solid" or key == "__dim":
 			continue
@@ -400,21 +375,11 @@ func _mm_commit(swap: Dictionary, epoch: int) -> void:
 		var im: MultiMesh = mi.multimesh
 		@warning_ignore("integer_division")
 		var icon_count := arr.size() / 10
-		var old_icon_visible := im.visible_instance_count
-		if old_icon_visible < 0:
-			old_icon_visible = im.instance_count
 		@warning_ignore("integer_division")
 		im.instance_count = icon_count
-		im.visible_instance_count = mini(old_icon_visible, icon_count)
+		im.visible_instance_count = icon_count
 		for i in range(icon_count):
 			_mm_set_instance(im, i, arr, i)
-			if (i + 1) % 64 == 0 or i + 1 == icon_count:
-				im.visible_instance_count = i + 1
-			if Time.get_ticks_usec() - slice_start >= 1000:
-				await get_tree().process_frame
-				if epoch != _mm_epoch:
-					return
-				slice_start = Time.get_ticks_usec()
 	for key in _mm_icons.keys():
 		if not swap.has(key):
 			var stale: MultiMeshInstance2D = _mm_icons[key]
@@ -433,9 +398,17 @@ func _draw() -> void:
 	var h: Variant = STATE.hero()
 	var hx := int(h["pos"]["x"])
 	var hy := int(h["pos"]["y"])
+	var vp := get_viewport_rect().size
+	var cam_z := 1.6
+	if STATE.node != null and STATE.node.camera != null:
+		cam_z = STATE.node.camera.zoom.x
+	@warning_ignore("integer_division")
+	var half_w := int(ceil((vp.x / maxf(0.1, cam_z)) / float(TILE) * 0.5)) + 4
+	@warning_ignore("integer_division")
+	var half_h := int(ceil((vp.y / maxf(0.1, cam_z)) / float(TILE) * 0.5)) + 4
 	var radius := WORLD.view_range()
-	var rx := clampi(radius + 4, 12, 60)
-	var ry := clampi(int(rx * 0.6), 8, 40)
+	var rx := clampi(maxi(radius + 4, half_w), 16, 90)
+	var ry := clampi(maxi(int(float(radius) * 0.6) + 4, half_h), 12, 60)
 	for m in WORLD.world["mobs"]:
 		if int(m["hp"]) <= 0:
 			continue
@@ -467,6 +440,9 @@ func _hero_derived(h: Dictionary) -> Dictionary:
 	return _derived
 
 func _draw_sparse(rx: int, ry: int, hx: int, hy: int) -> void:
+	var cave := WORLD.z() >= 1
+	var shadow_alpha: float = clampf(float(SET.getv("fog_shadow")) / 100.0, 0.0, 1.0)
+	var shadow_dim := 0.55 * (1.0 - shadow_alpha * 0.5)
 	var ground_by_pos: Dictionary = {}
 	var ground_rank_by_pos: Dictionary = {}
 	for g in WORLD.world["ground"]:
@@ -482,11 +458,16 @@ func _draw_sparse(rx: int, ry: int, hx: int, hy: int) -> void:
 		ground_rank_by_pos[gkey] = rank
 	for wy in range(hy - ry, hy + ry + 1):
 		for wx in range(hx - rx, hx + rx + 1):
-			var pos := Vector2(float(wx * TILE), float(wy * TILE))
-			if not WORLD.vis_has(wx, wy):
+			var seen := WORLD.seen_at(wx, wy)
+			if not seen:
 				continue
-			var bright := clampf(WORLD.light_at(wx, wy), 0.14, 1.0)
-			var tint := Color(bright, bright, bright)
+			var vis := WORLD.vis_has(wx, wy)
+			if cave and not vis:
+				continue
+			var pos := Vector2(float(wx * TILE), float(wy * TILE))
+			var bright := shadow_dim
+			if vis:
+				bright = clampf(WORLD.light_at(wx, wy), 0.14, 1.0)
 			var o: Variant = WORLD.obj_at(wx, wy)
 			if o != null:
 				var ok := str(o["k"])
@@ -501,6 +482,9 @@ func _draw_sparse(rx: int, ry: int, hx: int, hy: int) -> void:
 				if ohp == int(od["hp"]):
 					o_bright = bright
 				draw_icon(str(od["icon"]), pos + Vector2(TILE * 0.5, TILE * 0.5), Color(o_bright, o_bright, o_bright), 18.0)
+			if not vis:
+				continue
+			var tint := Color(bright, bright, bright)
 			var g: Variant = ground_by_pos.get(WorldStore.gkey(wx, wy), null)
 			if g != null:
 				var gi := "gold"
@@ -578,6 +562,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			Walk.stop_walk()
 			var t := screen_to_world(mb.position, null)
 			UiInspect.inspect_tile(t.x, t.y)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			get_viewport().set_input_as_handled()
+			if STATE.node != null:
+				STATE.node.zoom_in()
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			get_viewport().set_input_as_handled()
+			if STATE.node != null:
+				STATE.node.zoom_out()
 	elif event is InputEventMouseMotion and press_active:
 		var mm := event as InputEventMouseMotion
 		if (mm.position - press_pos).length() > PAN_PX:
@@ -585,6 +577,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			press_active = false
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var key := (event as InputEventKey).keycode
+		if key == KEY_EQUAL or key == KEY_KP_ADD:
+			if STATE.node != null:
+				get_viewport().set_input_as_handled()
+				STATE.node.zoom_in()
+				return
+		elif key == KEY_MINUS or key == KEY_KP_SUBTRACT:
+			if STATE.node != null:
+				get_viewport().set_input_as_handled()
+				STATE.node.zoom_out()
+				return
+		elif key == KEY_0 or key == KEY_KP_0 or key == KEY_HOME:
+			if STATE.node != null:
+				get_viewport().set_input_as_handled()
+				STATE.node.zoom_reset()
+				return
 		if key != KEY_ESCAPE:
 			return
 		if Act.build_active():
