@@ -7,11 +7,17 @@ const DAY_END: int = 1080
 const DUSK_END: int = 1200
 const DUSK_SPAN: int = 120
 const MOON_CYCLE: int = 8
+const MOON_LIGHTS: Array[float] = [1.0, 0.72, 0.45, 0.2, 0.05, 0.2, 0.45, 0.72]
+const MOON_NAMES: Array[String] = ["full", "waning gibbous", "last quarter", "waning crescent", "new", "waxing crescent", "first quarter", "waxing gibbous"]
 
 var state: Variant = null
 var rng := Rng.new()
 var uid_n: int = 1
 var node: Variant = null
+var _ambient_day: int = -1
+var _ambient_clock: int = -1
+var _ambient_depth: int = -1
+var _ambient_value: float = 0.0
 
 signal state_changed
 
@@ -167,12 +173,10 @@ func moon_phase() -> int:
 	return int(fposmod(state[&"day"] - 1, MOON_CYCLE))
 
 func moon_light() -> float:
-	var table: Array = [1.0, 0.72, 0.45, 0.2, 0.05, 0.2, 0.45, 0.72]
-	return table[moon_phase()]
+	return MOON_LIGHTS[moon_phase()]
 
 func moon_name() -> String:
-	var nm: Array = ["full", "waning gibbous", "last quarter", "waning crescent", "new", "waxing crescent", "first quarter", "waxing gibbous"]
-	return nm[moon_phase()]
+	return MOON_NAMES[moon_phase()]
 
 func full_moon() -> bool:
 	return moon_phase() == 0
@@ -181,16 +185,30 @@ func night_floor() -> float:
 	return 0.12 + 0.33 * moon_light()
 
 func ambient_light() -> float:
-	if WORLD.world != null and int(WORLD.world.get(&"z", 0)) >= 1:
-		return 0.0
-	var c := day_clock()
-	if c >= DAWN_END + 120 and c < DAY_END:
-		return 1.0
-	if c >= DAWN_END and c < DAWN_END + 120:
-		return night_floor() + (1.0 - night_floor()) * (float(c - DAWN_END) / 120.0)
-	if c >= DAY_END and c < DUSK_END:
-		return 1.0 - (1.0 - night_floor()) * (float(c - DAY_END) / float(DUSK_END - DAY_END))
-	return night_floor()
+	var current_day := int(state[&"day"])
+	var current_clock := day_clock()
+	var current_depth := 0
+	if WORLD.world != null:
+		current_depth = int(WORLD.world.get(&"z", 0))
+	if current_day == _ambient_day and current_clock == _ambient_clock and current_depth == _ambient_depth:
+		return _ambient_value
+	var value := 0.0
+	if current_depth < 1:
+		if current_clock >= DAWN_END + 120 and current_clock < DAY_END:
+			value = 1.0
+		elif current_clock >= DAWN_END and current_clock < DAWN_END + 120:
+			var floor_light := night_floor()
+			value = floor_light + (1.0 - floor_light) * (float(current_clock - DAWN_END) / 120.0)
+		elif current_clock >= DAY_END and current_clock < DUSK_END:
+			var floor_light2 := night_floor()
+			value = 1.0 - (1.0 - floor_light2) * (float(current_clock - DAY_END) / float(DUSK_END - DAY_END))
+		else:
+			value = night_floor()
+	_ambient_day = current_day
+	_ambient_clock = current_clock
+	_ambient_depth = current_depth
+	_ambient_value = value
+	return value
 
 func night_dark() -> float:
 	if WORLD.world != null and int(WORLD.world.get(&"z", 0)) >= 1:

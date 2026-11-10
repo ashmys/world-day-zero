@@ -58,6 +58,9 @@ var _mm_z: int = -1
 var _mm_epoch: int = 0
 var _mm_mutex: Mutex = Mutex.new()
 var _mm_task_running: bool = false
+var _mm_snapshot_busy: bool = false
+var _mm_commit_busy: bool = false
+var _mm_snapshot_epoch: int = -1
 var _mm_ready: bool = false
 var _mm_names: Array = []
 var _mm_name_idx: Dictionary = {}
@@ -182,7 +185,9 @@ func _mm_icon_id(icon: String) -> int:
 	_mm_names.append(icon)
 	return _mm_names.size() - 1
 
-func _mm_snapshot() -> void:
+func _mm_snapshot(epoch: int) -> bool:
+	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
+		return false
 	var h: Variant = STATE.hero()
 	var hx := int(h["pos"]["x"])
 	var hy := int(h["pos"]["y"])
@@ -207,6 +212,7 @@ func _mm_snapshot() -> void:
 	_mm_names.clear()
 	_mm_name_idx.clear()
 	var shadow_dim := 0.55 * (1.0 - shadow_alpha * 0.5)
+	var slice_start := Time.get_ticks_usec()
 	for wy in range(_mm_oy, _mm_oy + _mm_h):
 		var row := (wy - _mm_oy) * _mm_w
 		for wx in range(_mm_ox, _mm_ox + _mm_w):
@@ -231,6 +237,12 @@ func _mm_snapshot() -> void:
 				_mm_icon[idx] = _mm_icon_id(icon)
 			else:
 				_mm_icon[idx] = -1
+			if Time.get_ticks_usec() - slice_start >= 1000:
+				await get_tree().process_frame
+				if epoch != _mm_epoch:
+					return false
+				slice_start = Time.get_ticks_usec()
+	return epoch == _mm_epoch
 
 func _mm_dispatch() -> void:
 	if _mm_task_running or _mm_w <= 0:
@@ -309,10 +321,18 @@ func _push_instance(arr: PackedFloat32Array, cx: float, cy: float, col: Color) -
 func _mm_poll() -> void:
 	if STATE.state == null or STATE.hero() == null or WORLD.world == null:
 		return
-	if _mm_task_running:
-		return
 	if _mm_epoch_changed():
-		_mm_snapshot()
+		_mm_epoch += 1
+	if _mm_snapshot_busy or _mm_commit_busy or _mm_task_running:
+		return
+	if _mm_epoch != _mm_snapshot_epoch:
+		var snapshot_epoch := _mm_epoch
+		_mm_snapshot_busy = true
+		var snapshot_ready := await _mm_snapshot(snapshot_epoch)
+		_mm_snapshot_busy = false
+		if not snapshot_ready or snapshot_epoch != _mm_epoch:
+			return
+		_mm_snapshot_epoch = snapshot_epoch
 		_mm_dispatch()
 		return
 	var swap: Dictionary = {}
@@ -325,23 +345,47 @@ func _mm_poll() -> void:
 	if swap.is_empty():
 		return
 	_mm_root.position = _mm_root_pos
-	_mm_commit(swap)
+	_mm_commit_busy = true
+	await _mm_commit(swap, _mm_epoch)
+	_mm_commit_busy = false
 
-func _mm_commit(swap: Dictionary) -> void:
+func _mm_commit(swap: Dictionary, epoch: int) -> void:
 	var solid: PackedFloat32Array = swap.get("__solid", PackedFloat32Array())
 	var dim: PackedFloat32Array = swap.get("__dim", PackedFloat32Array())
 	var mm := _mm_solid.multimesh
 	@warning_ignore("integer_division")
-	mm.instance_count = solid.size() / 10 + dim.size() / 10
-	var idx := 0
+	var solid_rec_count := solid.size() / 10
 	@warning_ignore("integer_division")
-	for i in range(solid.size() / 10):
+	var dim_rec_count := dim.size() / 10
+	var solid_count := solid_rec_count + dim_rec_count
+	var old_visible := mm.visible_instance_count
+	if old_visible < 0:
+		old_visible = mm.instance_count
+	@warning_ignore("integer_division")
+	mm.instance_count = solid_count
+	mm.visible_instance_count = mini(old_visible, solid_count)
+	var idx := 0
+	var slice_start := Time.get_ticks_usec()
+	for i in range(solid_rec_count):
 		_mm_set_instance(mm, idx, solid, i)
 		idx += 1
-	@warning_ignore("integer_division")
-	for i in range(dim.size() / 10):
+		if idx % 64 == 0 or idx == solid_rec_count:
+			mm.visible_instance_count = idx
+		if Time.get_ticks_usec() - slice_start >= 1000:
+			await get_tree().process_frame
+			if epoch != _mm_epoch:
+				return
+			slice_start = Time.get_ticks_usec()
+	for i in range(dim_rec_count):
 		_mm_set_instance(mm, idx, dim, i)
 		idx += 1
+		if idx % 64 == 0 or idx == solid_count:
+			mm.visible_instance_count = idx
+		if Time.get_ticks_usec() - slice_start >= 1000:
+			await get_tree().process_frame
+			if epoch != _mm_epoch:
+				return
+			slice_start = Time.get_ticks_usec()
 	for key in swap.keys():
 		if key == "__solid" or key == "__dim":
 			continue
@@ -355,14 +399,27 @@ func _mm_commit(swap: Dictionary) -> void:
 		var arr: PackedFloat32Array = swap[key]
 		var im: MultiMesh = mi.multimesh
 		@warning_ignore("integer_division")
-		im.instance_count = arr.size() / 10
+		var icon_count := arr.size() / 10
+		var old_icon_visible := im.visible_instance_count
+		if old_icon_visible < 0:
+			old_icon_visible = im.instance_count
 		@warning_ignore("integer_division")
-		for i in range(arr.size() / 10):
+		im.instance_count = icon_count
+		im.visible_instance_count = mini(old_icon_visible, icon_count)
+		for i in range(icon_count):
 			_mm_set_instance(im, i, arr, i)
+			if (i + 1) % 64 == 0 or i + 1 == icon_count:
+				im.visible_instance_count = i + 1
+			if Time.get_ticks_usec() - slice_start >= 1000:
+				await get_tree().process_frame
+				if epoch != _mm_epoch:
+					return
+				slice_start = Time.get_ticks_usec()
 	for key in _mm_icons.keys():
 		if not swap.has(key):
 			var stale: MultiMeshInstance2D = _mm_icons[key]
 			stale.multimesh.instance_count = 0
+			stale.multimesh.visible_instance_count = 0
 
 func _mm_set_instance(mm: MultiMesh, idx: int, arr: PackedFloat32Array, rec: int) -> void:
 	var off := rec * 10
@@ -410,16 +467,25 @@ func _hero_derived(h: Dictionary) -> Dictionary:
 	return _derived
 
 func _draw_sparse(rx: int, ry: int, hx: int, hy: int) -> void:
-	var cave := WORLD.z() >= 1
+	var ground_by_pos: Dictionary = {}
+	var ground_rank_by_pos: Dictionary = {}
+	for g in WORLD.world["ground"]:
+		var gx := int(g["x"])
+		var gy := int(g["y"])
+		if gx < hx - rx or gx > hx + rx or gy < hy - ry or gy > hy + ry:
+			continue
+		var gkey := WorldStore.gkey(gx, gy)
+		var rank := WORLD.ground_rank(g)
+		if ground_rank_by_pos.has(gkey) and int(ground_rank_by_pos[gkey]) <= rank:
+			continue
+		ground_by_pos[gkey] = g
+		ground_rank_by_pos[gkey] = rank
 	for wy in range(hy - ry, hy + ry + 1):
 		for wx in range(hx - rx, hx + rx + 1):
 			var pos := Vector2(float(wx * TILE), float(wy * TILE))
-			var vis := WORLD.vis_has(wx, wy)
-			if not vis or not WORLD.seen_at(wx, wy):
+			if not WORLD.vis_has(wx, wy):
 				continue
 			var bright := clampf(WORLD.light_at(wx, wy), 0.14, 1.0)
-			if cave and not vis:
-				bright = 0.08
 			var tint := Color(bright, bright, bright)
 			var o: Variant = WORLD.obj_at(wx, wy)
 			if o != null:
@@ -435,7 +501,7 @@ func _draw_sparse(rx: int, ry: int, hx: int, hy: int) -> void:
 				if ohp == int(od["hp"]):
 					o_bright = bright
 				draw_icon(str(od["icon"]), pos + Vector2(TILE * 0.5, TILE * 0.5), Color(o_bright, o_bright, o_bright), 18.0)
-			var g: Variant = WORLD.ground_at(wx, wy)
+			var g: Variant = ground_by_pos.get(WorldStore.gkey(wx, wy), null)
 			if g != null:
 				var gi := "gold"
 				if g["kind"] == "item" and g["it"] != null:

@@ -9,11 +9,16 @@ var obj_at_cache_state: Variant = null
 var danger_zones_cache: Array = []
 var danger_zone_turn: int = -1
 var light_cache: Array = []
+var light_source_grid: Dictionary = {}
 var light_cache_turn: int = -1
 var light_cache_z: int = -1
 var light_at_cache: Dictionary = {}
 var light_at_turn: int = -1
 var light_at_z: int = -1
+var town_edge_cache: Dictionary = {}
+var town_edge_cache_order: Array[int] = []
+var _town_edge_cache_state: Variant = null
+var _town_edge_cache_z: int = -1
 var _cc_world: Variant = null
 var _cc_cx: int = -2147483647
 var _cc_cy: int = -2147483647
@@ -54,6 +59,10 @@ func fresh_world() -> void:
 	obj_at_epoch += 1
 	danger_zone_turn = -1
 	light_cache_turn = -1
+	town_edge_cache.clear()
+	town_edge_cache_order.clear()
+	_town_edge_cache_state = STATE.state
+	_town_edge_cache_z = z()
 
 func z() -> int:
 	if world != null:
@@ -935,6 +944,21 @@ func light_sources() -> Array:
 	light_cache = out
 	light_cache_turn = int(STATE.state[&"turn"])
 	light_cache_z = WORLD.z()
+	light_source_grid = {}
+	for source in out:
+		var sx := int(source[&"x"])
+		var sy := int(source[&"y"])
+		var radius := int(source[&"r"])
+		var bx0 := (sx - radius) >> 4
+		var bx1 := (sx + radius) >> 4
+		var by0 := (sy - radius) >> 4
+		var by1 := (sy + radius) >> 4
+		for by in range(by0, by1 + 1):
+			for bx in range(bx0, bx1 + 1):
+				var bucket_key := WorldStore.gkey(bx, by)
+				if not light_source_grid.has(bucket_key):
+					light_source_grid[bucket_key] = []
+				light_source_grid[bucket_key].append(source)
 	return out
 
 static func light_falloff(l: float, r: float, d: float) -> float:
@@ -976,7 +1000,8 @@ func light_at(wx: int, wy: int) -> float:
 	var key := wx * 2097152 + (wy + 1048576)
 	if light_at_cache.has(key):
 		return light_at_cache[key]
-	var srcs := light_sources()
+	light_sources()
+	var srcs: Array = light_source_grid.get(WorldStore.gkey(wx >> 4, wy >> 4), [])
 	for s in srcs:
 		if abs(wx - int(s[&"x"])) > int(s[&"r"]) or abs(wy - int(s[&"y"])) > int(s[&"r"]):
 			continue
@@ -1120,6 +1145,15 @@ func layer_stash_trim(keep_a: int, keep_b: int) -> void:
 		world[&"layers"].erase(k)
 
 func town_edge_dist(wx: int, wy: int) -> float:
+	var current_z := z()
+	if not is_same(_town_edge_cache_state, STATE.state) or current_z != _town_edge_cache_z:
+		town_edge_cache.clear()
+		town_edge_cache_order.clear()
+		_town_edge_cache_state = STATE.state
+		_town_edge_cache_z = current_z
+	var edge_key := wx * 2097152 + (wy + 1048576)
+	if town_edge_cache.has(edge_key):
+		return float(town_edge_cache[edge_key])
 	var sx := int(round(float(wx - 48) / DATA.TSEC))
 	var sy := int(round(float(wy - 48) / DATA.TSEC))
 	var best := 99999.0
@@ -1133,6 +1167,11 @@ func town_edge_dist(wx: int, wy: int) -> float:
 			var edge := d - float(sh[&"r_max"])
 			if edge < best:
 				best = edge
+	if town_edge_cache.size() >= 16384:
+		var old_edge_key: int = town_edge_cache_order.pop_front()
+		town_edge_cache.erase(old_edge_key)
+	town_edge_cache[edge_key] = best
+	town_edge_cache_order.append(edge_key)
 	return best
 
 func town_dist(wx: int, wy: int) -> float:

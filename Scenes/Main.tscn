@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://do71nybk8y8uw"]
 
-[ext_resource type="Script" uid="uid://cjeu3j7wx1pm2" path="res://Scripts/Main.gd" id="1"]
+[ext_resource type="Script" uid="uid://cjeu3j7wx1pm2" path="res://Scripts/main.gd" id="1"]
 [ext_resource type="Script" uid="uid://bq5xnc1ss6n58" path="res://Scripts/Render/world_renderer.gd" id="2"]
 
 [node name="Main" type="Node2D" unique_id=563465234]

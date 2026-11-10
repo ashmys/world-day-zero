@@ -37,6 +37,13 @@ var preview_order: Array = []
 var build_queue: Array = []
 var queued: Dictionary = {}
 var dirty_preview: Dictionary = {}
+var _build_busy: bool = false
+var _build_epoch: int = 0
+var _near_busy: bool = false
+var _near_revision: int = 0
+var _near_request_key: String = ""
+var _near_ready_key: String = ""
+var _near_texture: Texture2D = null
 var _ep_seed: String = ""
 var _ep_z: int = 2147483647
 var _ep_all: int = -1
@@ -72,6 +79,7 @@ func toggle_mode() -> void:
 
 func _on_tile_dirty(wx: int, wy: int) -> void:
 	dirty_preview[str(WorldStore.sec_of(wx)) + "," + str(WorldStore.sec_of(wy))] = 1
+	_near_revision += 1
 
 func _cache_epoch() -> String:
 	if STATE.state == null or WORLD.world == null:
@@ -101,8 +109,13 @@ func _process(_delta: float) -> void:
 		build_queue = []
 		queued = {}
 		dirty_preview = {}
+		_build_epoch += 1
+		_near_revision += 1
 		_force_draw = true
-	_pump_build()
+	if mode == "near":
+		_pump_near_build()
+	else:
+		_pump_build()
 	var h: Variant = STATE.hero()
 	var hp := Vector2i(int(h["pos"]["x"]), int(h["pos"]["y"]))
 	var t := int(STATE.state["turn"])
@@ -143,6 +156,13 @@ func _mark_queue(kind: String, sx: int, sy: int) -> void:
 	build_queue.append({"kind": kind, "sx": sx, "sy": sy})
 
 func _pump_build() -> void:
+	if _build_busy:
+		return
+	_build_busy = true
+	await _pump_build_async()
+	_build_busy = false
+
+func _pump_build_async() -> void:
 	if dirty_preview.size() > 0:
 		var dkey: String = str(dirty_preview.keys()[0])
 		dirty_preview.erase(dkey)
@@ -174,10 +194,62 @@ func _pump_build() -> void:
 		var it2: Dictionary = build_queue.pop_front()
 		queued.erase(str(it2["kind"]) + "|" + str(it2["sx"]) + "," + str(it2["sy"]))
 		if str(it2["kind"]) == "rough":
-			build_rough_tex(int(it2["sx"]), int(it2["sy"]))
+			await build_rough_tex(int(it2["sx"]), int(it2["sy"]))
 		else:
-			build_preview_tex(int(it2["sx"]), int(it2["sy"]))
+			await build_preview_tex(int(it2["sx"]), int(it2["sy"]))
 		n += 1
+
+func _near_build_key() -> String:
+	var c := _view_center()
+	return str(_build_epoch) + "|" + str(_near_revision) + "|" + str(STATE.state["turn"]) + "|" + str(STATE.state["day"]) + "|" + str(STATE.state["time"]["clock"]) + "|" + str(WORLD.z()) + "|" + str(c.x) + "|" + str(c.y) + "|" + str(near_px) + "|" + str(size.x) + "|" + str(size.y)
+
+func _pump_near_build() -> void:
+	var key := _near_build_key()
+	if key != _near_request_key:
+		_near_request_key = key
+	if _near_busy or key == _near_ready_key:
+		return
+	_near_busy = true
+	await _build_near_texture(key, _view_center())
+	_near_busy = false
+
+func _build_near_texture(key: String, center: Vector2) -> void:
+	var half_w := int(ceil(size.x * 0.5 / near_px)) + 1
+	var half_h := int(ceil(size.y * 0.5 / near_px)) + 1
+	var hx := int(center.x)
+	var hy := int(center.y)
+	var start_x := hx - half_w
+	var start_y := hy - half_h
+	var width := half_w * 2 + 1
+	var height := half_h * 2 + 1
+	var img := Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
+	img.fill(FOG)
+	var slice_start := Time.get_ticks_usec()
+	for iy in range(height):
+		var wy := start_y + iy
+		for ix in range(width):
+			var wx := start_x + ix
+			var ch: Variant = _sector_chunk_char(wx, wy)
+			if ch != null:
+				var col: Variant = _tile_col(str(ch))
+				if col == null:
+					img.set_pixel(ix, iy, NO_DATA)
+				else:
+					var bright := 0.55
+					if WORLD.vis_has(wx, wy):
+						bright = clampf(WORLD.light_at(wx, wy), 0.14, 1.0)
+					img.set_pixel(ix, iy, Color(col.r * bright, col.g * bright, col.b * bright))
+			if Time.get_ticks_usec() - slice_start >= 1000:
+				await get_tree().process_frame
+				if key != _near_request_key:
+					return
+				slice_start = Time.get_ticks_usec()
+	if key != _near_request_key:
+		return
+	_near_texture = ImageTexture.create_from_image(img)
+	_near_ready_key = key
+	_force_draw = true
+	queue_redraw()
 
 func _cmp_build(a: Dictionary, b: Dictionary) -> bool:
 	var pa := 0
@@ -268,9 +340,9 @@ func _sec_struct_cands(sx: int, sy: int) -> Dictionary:
 		if int(r["sx"]) == sx and int(r["sy"]) == sy:
 			t = r
 			break
-	if t == null and Towns.has_town(sx, sy):
-		var tp := Towns.town_pos(sx, sy)
-		t = {"x": int(tp["x"]), "y": int(tp["y"])}
+	var td: Variant = null
+	if t != null:
+		td = _sector_town_data(sx, sy)
 	var pois: Array = []
 	var wx0: int = sx * DATA.TSEC - 16
 	var wx1: int = (sx + 1) * DATA.TSEC + 16
@@ -280,7 +352,7 @@ func _sec_struct_cands(sx: int, sy: int) -> Dictionary:
 		if int(p["x"]) < wx0 or int(p["x"]) > wx1 or int(p["y"]) < wy0 or int(p["y"]) > wy1:
 			continue
 		pois.append(p)
-	return {"t": t, "pois": pois}
+	return {"t": t, "td": td, "pois": pois}
 
 func _poi_struct_char(p: Dictionary, wx: int, wy: int) -> String:
 	var k := str(p["k"])
@@ -323,12 +395,12 @@ func _sector_town_data(sx: int, sy: int) -> Variant:
 		if int(r["sx"]) == sx and int(r["sy"]) == sy:
 			t = r
 			break
-	if t == null and Towns.has_town(sx, sy):
-		var tp := Towns.town_pos(sx, sy)
-		t = {"x": int(tp["x"]), "y": int(tp["y"])}
 	if t == null:
 		return null
-	var sh := Towns.town_shape(sx, sy)
+	var shape_key := str(sx) + "," + str(sy)
+	var sh: Variant = Towns.shape_cache.get(shape_key, null)
+	if sh == null:
+		return null
 	return {"x": int(t["x"]), "y": int(t["y"]), "sh": sh, "spots": sh["spots"]}
 
 static func _town_spot_wall(sl: Dictionary) -> String:
@@ -374,15 +446,13 @@ func _sector_town_char(td: Dictionary, wx: int, wy: int) -> String:
 		return "F"
 	return "t"
 
-func _struct_char_cands(wx: int, wy: int, cands: Variant, sx: int, sy: int) -> String:
+func _struct_char_cands(wx: int, wy: int, cands: Variant, _sx: int, _sy: int) -> String:
 	if cands == null:
 		return ""
-	if cands["t"] != null:
-		var td: Variant = _sector_town_data(sx, sy)
-		if td != null:
-			var ch := _sector_town_char(td, wx, wy)
-			if ch != "":
-				return ch
+	if cands["td"] != null:
+		var ch := _sector_town_char(cands["td"], wx, wy)
+		if ch != "":
+			return ch
 	for p in cands["pois"]:
 		var ch2 := _poi_struct_char(p, wx, wy)
 		if ch2 != "":
@@ -479,6 +549,7 @@ func build_rough_tex(sx: int, sy: int) -> Variant:
 	var key := str(sx) + "," + str(sy)
 	if rough_tex.has(key):
 		return rough_tex[key]
+	var build_epoch := _build_epoch
 	var n := SEC_ROUGH_N
 	@warning_ignore("integer_division")
 	var step: int = DATA.TSEC / n
@@ -487,6 +558,7 @@ func build_rough_tex(sx: int, sy: int) -> Variant:
 	var cands: Variant = null
 	if WORLD.z() < 1:
 		cands = _sec_struct_cands(sx, sy)
+	var slice_start := Time.get_ticks_usec()
 	for iy in range(n):
 		for ix in range(n):
 			var wx: int = sx * DATA.TSEC + ix * step
@@ -500,6 +572,13 @@ func build_rough_tex(sx: int, sy: int) -> Variant:
 						col = scol
 			if col != null:
 				img.set_pixel(ix, iy, col)
+			if Time.get_ticks_usec() - slice_start >= 1000:
+				await get_tree().process_frame
+				if build_epoch != _build_epoch:
+					return null
+				slice_start = Time.get_ticks_usec()
+	if build_epoch != _build_epoch:
+		return null
 	var tex := ImageTexture.create_from_image(img)
 	_cache_tex(rough_tex, rough_order, key, tex, 300, 60)
 	return tex
@@ -508,6 +587,7 @@ func build_preview_tex(sx: int, sy: int) -> Variant:
 	var key := str(sx) + "," + str(sy)
 	if preview_tex.has(key):
 		return preview_tex[key]
+	var build_epoch := _build_epoch
 	var n := SEC_PX
 	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
 	img.fill(CELL_BG)
@@ -516,6 +596,7 @@ func build_preview_tex(sx: int, sy: int) -> Variant:
 		@warning_ignore("integer_division")
 		var step_r: int = DATA.TSEC / SEC_ROUGH_N
 		var cands: Variant = _sec_struct_cands(sx, sy)
+		var slice_start := Time.get_ticks_usec()
 		for iy in range(n):
 			for ix in range(n):
 				var wxr: int = sx * DATA.TSEC + int(floor((float(ix) + 0.5) * float(DATA.TSEC) / float(n)))
@@ -529,6 +610,13 @@ func build_preview_tex(sx: int, sy: int) -> Variant:
 				if colr != null:
 					var base := CELL_BG
 					img.set_pixel(ix, iy, Color(base.r + (colr.r - base.r) * SEC_ROUGH_ALPHA, base.g + (colr.g - base.g) * SEC_ROUGH_ALPHA, base.b + (colr.b - base.b) * SEC_ROUGH_ALPHA))
+				if Time.get_ticks_usec() - slice_start >= 1000:
+					await get_tree().process_frame
+					if build_epoch != _build_epoch:
+						return null
+					slice_start = Time.get_ticks_usec()
+	if build_epoch != _build_epoch:
+		return null
 	var td: Variant = null
 	if WORLD.z() == 0:
 		td = _sector_town_data(sx, sy)
@@ -541,6 +629,7 @@ func build_preview_tex(sx: int, sy: int) -> Variant:
 	for ccy in range(ccy0, ccy1 + 1):
 		for ccx in range(ccx0, ccx1 + 1):
 			crefs.append(WORLD.world["chunks"].get(WorldStore.chunk_key(ccx, ccy), null))
+	var slice_start2 := Time.get_ticks_usec()
 	for iy2 in range(n):
 		for ix2 in range(n):
 			var wx: int = sx * DATA.TSEC + ix2 * 2
@@ -566,6 +655,13 @@ func build_preview_tex(sx: int, sy: int) -> Variant:
 				ck_b = crefs[bi]
 			if ck_a != null or ck_b != null:
 				img.set_pixel(ix2, iy2, CELL_BG)
+			if Time.get_ticks_usec() - slice_start2 >= 1000:
+				await get_tree().process_frame
+				if build_epoch != _build_epoch:
+					return null
+				slice_start2 = Time.get_ticks_usec()
+	if build_epoch != _build_epoch:
+		return null
 	var tex := ImageTexture.create_from_image(img)
 	_cache_tex(preview_tex, preview_order, key, tex, 200, 60)
 	return tex
@@ -605,9 +701,23 @@ func _poi_icon(k: String) -> String:
 func _poi_seen(wx: int, wy: int) -> bool:
 	if WORLD.world["all_seen"] == 1:
 		return true
+	var chunks: Dictionary = WORLD.world["chunks"]
+	var chunk_cache: Dictionary = {}
 	for dy in range(-2, 3):
 		for dx in range(-2, 3):
-			if WORLD.seen_at(wx + dx, wy + dy):
+			var tx := wx + dx
+			var ty := wy + dy
+			var cx := WorldStore.chunk_of_x(tx)
+			var cy := WorldStore.chunk_of_x(ty)
+			var chunk_key := WorldStore.chunk_key(cx, cy)
+			var chunk: Variant = chunk_cache.get(chunk_key, null)
+			if chunk == null:
+				chunk = chunks.get(chunk_key, null)
+				chunk_cache[chunk_key] = chunk
+			if chunk == null:
+				continue
+			var idx: int = (ty - int(chunk["cy"]) * DATA.CS) * DATA.CS + (tx - int(chunk["cx"]) * DATA.CS)
+			if chunk["seen"][idx] == 1:
 				return true
 	return false
 
@@ -644,26 +754,18 @@ func _draw() -> void:
 	_draw_chrome()
 
 func _draw_near(c: Vector2) -> void:
-	var half_w := int(ceil(size.x * 0.5 / near_px)) + 1
-	var half_h := int(ceil(size.y * 0.5 / near_px)) + 1
-	var hx := int(c.x)
-	var hy := int(c.y)
-	for wy in range(hy - half_h, hy + half_h + 1):
-		for wx in range(hx - half_w, hx + half_w + 1):
-			var pos := _w2s(float(wx), float(wy), c, near_px)
-			var rect := Rect2(pos, Vector2(near_px + 0.5, near_px + 0.5))
-			var ch: Variant = _sector_chunk_char(wx, wy)
-			if ch == null:
-				draw_rect(rect, FOG)
-				continue
-			var col: Variant = _tile_col(str(ch))
-			if col == null:
-				draw_rect(rect, NO_DATA)
-				continue
-			var bright := 0.55
-			if WORLD.vis_has(wx, wy):
-				bright = clampf(WORLD.light_at(wx, wy), 0.14, 1.0)
-			draw_rect(rect, Color(col.r * bright, col.g * bright, col.b * bright))
+	if _near_texture != null and _near_ready_key == _near_request_key:
+		var half_w := int(ceil(size.x * 0.5 / near_px)) + 1
+		var half_h := int(ceil(size.y * 0.5 / near_px)) + 1
+		var hx := int(c.x)
+		var hy := int(c.y)
+		var start_x := hx - half_w
+		var start_y := hy - half_h
+		var pos := _w2s(float(start_x), float(start_y), c, near_px)
+		var tex_size := Vector2(float(half_w * 2 + 1), float(half_h * 2 + 1)) * near_px
+		draw_texture_rect(_near_texture, Rect2(pos, tex_size), false)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), FOG)
 	_draw_markers(c, near_px)
 	_draw_route(c, near_px, false)
 
@@ -736,12 +838,14 @@ func _draw_sector_towns(c: Vector2, sc: float, ts: float) -> void:
 	if WORLD.z() > 0:
 		return
 	for t in WORLD.world["towns"]:
-		var tpos := _w2s(float(int(t["x"])) + 0.5, float(int(t["y"])) + 0.5, c, sc)
+		var tx := float(int(t["x"])) + 0.5
+		var ty := float(int(t["y"])) + 0.5
 		var trr: float = maxf(2.5, float(t.get("r", DATA.TOWN_R)) * sc)
-		if tpos.x < -trr - 60.0 or tpos.y < -trr - 40.0 or tpos.x > size.x + trr + 60.0 or tpos.y > size.y + trr + 40.0:
+		if absf((tx - c.x) * sc) > size.x * 0.5 + trr + 60.0 or absf((ty - c.y) * sc) > size.y * 0.5 + trr + 40.0:
 			continue
 		if not _poi_seen(int(t["x"]), int(t["y"])):
 			continue
+		var tpos := _w2s(tx, ty, c, sc)
 		draw_circle(tpos, trr, TOWN_FILL)
 		draw_arc(tpos, trr, 0, TAU, 40, TOWN_LINE, 1.5)
 		if ts >= 34.0:
@@ -752,11 +856,13 @@ func _draw_sector_pois(c: Vector2, sc: float) -> void:
 	if WORLD.z() > 0:
 		return
 	for p in WORLD.world["pois"]:
-		var ppos := _w2s(float(int(p["x"])) + 0.5, float(int(p["y"])) + 0.5, c, sc)
-		if ppos.x < -20.0 or ppos.y < -20.0 or ppos.x > size.x + 20.0 or ppos.y > size.y + 20.0:
+		var px := float(int(p["x"])) + 0.5
+		var py := float(int(p["y"])) + 0.5
+		if absf((px - c.x) * sc) > size.x * 0.5 + 20.0 or absf((py - c.y) * sc) > size.y * 0.5 + 20.0:
 			continue
 		if not _poi_seen(int(p["x"]), int(p["y"])):
 			continue
+		var ppos := _w2s(px, py, c, sc)
 		_draw_icon_at(_poi_icon(str(p["k"])), ppos, POI_TINT, 14.0)
 
 func _draw_route(c: Vector2, ppt: float, with_box: bool) -> void:

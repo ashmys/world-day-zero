@@ -18,10 +18,14 @@ const TOWN_DIST_WIN: Array = [0.5, 0.4, 0.22, 0.08]
 
 static var shape_cache: Dictionary = {}
 static var build_cache: Dictionary = {}
+static var shape_cache_order: Array[String] = []
+static var build_cache_order: Array[String] = []
 
 static func town_caches_reset() -> void:
 	shape_cache = {}
 	build_cache = {}
+	shape_cache_order = []
+	build_cache_order = []
 
 static func town_tier(sx: int, sy: int) -> int:
 	if sx == 0 and sy == 0:
@@ -493,9 +497,11 @@ static func town_shape(sx: int, sy: int) -> Dictionary:
 				sh = wide
 			if float(sh["scale"]) != 1.48 and wide2["spots"].size() > sh["spots"].size():
 				sh = wide2
-	if shape_cache.size() > 96:
-		shape_cache = {}
+	if shape_cache.size() >= 96:
+		var old_shape_key: String = shape_cache_order.pop_front()
+		shape_cache.erase(old_shape_key)
 	shape_cache[key] = sh
+	shape_cache_order.append(key)
 	return sh
 
 static func town_build_cached(sx: int, sy: int, scale: float, margin: int) -> Dictionary:
@@ -504,9 +510,11 @@ static func town_build_cached(sx: int, sy: int, scale: float, margin: int) -> Di
 	if hit != null:
 		return hit
 	var sh := town_shape_build(sx, sy, scale, margin)
-	if build_cache.size() > 240:
-		build_cache = {}
+	if build_cache.size() >= 240:
+		var old_build_key: String = build_cache_order.pop_front()
+		build_cache.erase(old_build_key)
 	build_cache[bkey] = sh
+	build_cache_order.append(bkey)
 	return sh
 
 static func town_special_list(sx: int, sy: int) -> Array:
