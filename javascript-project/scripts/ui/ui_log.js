@@ -1,6 +1,7 @@
 function log_lines_for_view() {
   return log_view(SET.log_filter || "all");
 }
+
 function log_line_el(tmp_l) {
   if ((tmp_l.cat || "world") == "talk" && typeof chat_line_el == "function")
     return chat_line_el(tmp_l);
@@ -10,6 +11,7 @@ function log_line_el(tmp_l) {
   if ((tmp_l.n || 1) > 1) elm.appendChild(elv("span", "lncount", "×" + tmp_l.n));
   return elm;
 }
+
 function log_fill(box) {
   box.innerHTML = "";
   log_lines_for_view().forEach((tmp_l) => box.appendChild(log_line_el(tmp_l)));
@@ -17,6 +19,7 @@ function log_fill(box) {
   var sc = box.closest ? box.closest(".mb") : null;
   if (sc) sc.scrollTop = sc.scrollHeight;
 }
+
 function log_filter_bar(on_pick) {
   var bar = elv("div", "logbar2");
   LOG_FILTERS.forEach((tmp_f) => {
@@ -60,6 +63,7 @@ function log_filter_bar(on_pick) {
   }
   return bar;
 }
+
 function debug_modal() {
   var elm = elv("div");
   elm.appendChild(
@@ -113,6 +117,7 @@ function debug_modal() {
   ];
   modal("Debug log (" + shown.length + ")", elm, acts);
 }
+
 function copy_fallback(txt) {
   var ta = document.createElement("textarea");
   ta.value = txt;
@@ -129,6 +134,7 @@ function copy_fallback(txt) {
   notify(ok ? "Copied" : "Copy failed — select the text manually");
   return ok;
 }
+
 function copy_text(txt) {
   if (!txt) {
     notify("Nothing to copy");

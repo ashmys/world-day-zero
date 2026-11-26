@@ -1,97 +1,4 @@
-function flavor_key(mix) {
-  var tmp_m = mix || STATE.flavor,
-    tot = 0;
-  for (var key in tmp_m) tot += tmp_m[key];
-  if (tot <= 0) return "fan";
-  var roll_val = rnd() * tot,
-    acc = 0;
-  for (var k2 in tmp_m) {
-    acc += tmp_m[k2];
-    if (roll_val < acc) return k2;
-  }
-  return "fan";
-}
-function gen_name(flav) {
-  var nm = POOLS.names[flav] || POOLS.names.fan;
-  var tmp_r = rnd();
-  if (tmp_r < 0.03 && nm.rare && nm.rare.length) return pick(nm.rare);
-  var tmp_n = pick(nm.first);
-  if (tmp_r < 0.13 && nm.epi.length) {
-    return tmp_n + ", " + pick(nm.epi);
-  }
-  if (chance(0.5) && nm.epi.length) tmp_n += " " + pick(nm.epi);
-  return tmp_n;
-}
-function gen_world_name() {
-  var tmp_p = pick(DATA.worlds.pat);
-  return tmp_p
-    .replace("{a}", pick(DATA.worlds.a))
-    .replace("{b}", pick(DATA.worlds.b))
-    .replace("{c}", pick(DATA.worlds.c));
-}
 var GEAR_SLOTS = ["head", "upper", "hand_l", "hand_r", "lower", "leg_l", "leg_r", "acc", "back"];
-function item_slot(it) {
-  if (it.slot) return it.slot;
-  if (it.kind == "weapon") return "hand";
-  if (it.kind == "armor") return "upper";
-  if (it.kind == "pack") return "back";
-  if (it.kind == "trinket") return "acc";
-  return "";
-}
-function item_wearable(it) {
-  var tmp_s = item_slot(it);
-  if (tmp_s == "") return false;
-  return GEAR_SLOTS.indexOf(tmp_s) >= 0 || tmp_s == "hand" || tmp_s == "leg";
-}
-function slot_fits(it, slot) {
-  var tmp_s = item_slot(it);
-  if (slot == "hand_l" || slot == "hand_r") return tmp_s == "hand";
-  if (slot == "leg_l" || slot == "leg_r") return tmp_s == "leg";
-  if (BACKUP_SLOTS.indexOf(slot) >= 0) return tmp_s == "hand";
-  return tmp_s == slot;
-}
-function slot_label(slot) {
-  var names = {
-    head: "Head",
-    upper: "Upper",
-    hand_l: "Left hand",
-    hand_r: "Right hand",
-    lower: "Lower",
-    leg_l: "Left leg",
-    leg_r: "Right leg",
-    acc: "Accessory",
-    back: "Back",
-    hand: "Hand",
-    leg: "Leg",
-  };
-  return names[slot] || slot;
-}
-function item_icon(it) {
-  if (it.icon) return it.icon;
-  if (it.relic) return "star";
-  if (it.kind == "pack") return "pack";
-  if (it.kind == "ammo") {
-    if (it.name == "arrow") return "comet";
-    return "rock";
-  }
-  if (it.kind == "weapon") return "sword";
-  if (it.kind == "trinket") return "amulet";
-  if (it.kind == "use") {
-    var use_nm = it.name || it.n || "";
-    if (use_nm.indexOf("bomb") >= 0) return "bomb";
-    if (it.torch) return "lantern";
-    if (it.dmg) return "comet";
-    if (it.esc) return "door";
-    if (it.raw) return "fang";
-    return "flask";
-  }
-  var tmp_s = item_slot(it);
-  if (tmp_s == "head") return "helm";
-  if (tmp_s == "upper") return "cuirass";
-  if (tmp_s == "lower") return "pants";
-  if (tmp_s == "leg") return "greave";
-  return "pack";
-}
 var MASS_BY_NAME = {
   sword: 1.6,
   spear: 2.4,
@@ -166,6 +73,168 @@ var TOOL_BY_NAME = {
   shovel: "dig",
   axe: "chop",
 };
+var GOLD_KG = 0.01;
+var STACK_MAX = 99;
+var WILD_FOOD_DEFS = {
+  "berry pouch": { feed: 20, hydr: 6 },
+  "wild mushrooms": { feed: 14 },
+  "wild roots": { feed: 18 },
+  "cattail shoots": { feed: 12, hydr: 8 },
+};
+var WILD_FOOD_TILES = {
+  g: ["berry pouch", "wild roots", "berry pouch"],
+  f: ["wild mushrooms", "berry pouch", "wild roots"],
+  m: ["wild mushrooms", "cattail shoots", "cattail shoots"],
+  h: ["wild roots", "berry pouch"],
+};
+var PACK_CARRY = {
+  "leather backpack": 5,
+  "travel pack": 8,
+  "frame rucksack": 12,
+};
+var WANDER_ROLES = ["guard", "traveler", "hunter", "raider"];
+var STOCK_RESTOCK = { 1: 180, 2: 420, 3: 900, 4: 1800 };
+var JOB_STOCKS = {
+  farmer: [["use", "ration", 2, 1], ["use", "water flask", 2, 1], ["use", "berry pouch", 3, 1]],
+  hunter: [["use", "dried meat", 2, 1], ["ammo", "arrow", 6, 1]],
+  scholar: [["use", "spirit tea", 1, 2], ["use", "mana tonic", 1, 3]],
+  healer: [["use", "herb salve", 2, 2], ["use", "antidote", 1, 2]],
+  merchant: [["use", "torch", 3, 1], ["pack", 1, 1], ["ammo", "arrow", 10, 1], ["use", "ration", 2, 1]],
+  grocer: [["use", "ration", 6, 1], ["use", "water flask", 4, 1]],
+  servant: [["use", "water flask", 2, 1], ["use", "berry pouch", 2, 1]],
+  smith: [
+    ["mat", "wood", 4, 1],
+    ["mat", "stone block", 3, 1],
+    ["wpn", 1, 1],
+    ["wpn", 1, 2],
+    ["wpn", 2, 2],
+    ["wpn", 2, 3],
+    ["wpn", 3, 3],
+    ["arm", 1, 1],
+    ["arm", 1, 2],
+    ["arm", 2, 2],
+    ["arm", 2, 3],
+    ["arm", 3, 3],
+    ["ammo", "arrow", 8, 1],
+  ],
+  guard: [["use", "ration", 1, 1], ["use", "water flask", 1, 1]],
+  monarch: [["use", "cider flask", 1, 2], ["use", "spirit tea", 1, 2]],
+  priest: [["use", "cider flask", 1, 2], ["use", "antidote", 1, 2]],
+  elder: [["use", "spirit tea", 1, 2], ["use", "lucky coin", 1, 4]],
+  _any: [["use", "berry pouch", 2, 1], ["use", "water flask", 1, 1]],
+};
+var FAUNA_TILES = {
+  g: ["sheep", "cow", "chicken"],
+  f: ["chicken"],
+  h: ["sheep", "cow"],
+  n: ["sheep"],
+  s: [],
+  a: [],
+  m: [],
+};
+var FAUNA_TILE_BIOMES = { g: "grass", f: "forest", h: "hills", n: "snow", s: "sand", a: "ash", m: "marsh" };
+
+function flavor_key(mix) {
+  var tmp_m = mix || STATE.flavor,
+    tot = 0;
+  for (var key in tmp_m) tot += tmp_m[key];
+  if (tot <= 0) return "fan";
+  var roll_val = rnd() * tot,
+    acc = 0;
+  for (var k2 in tmp_m) {
+    acc += tmp_m[k2];
+    if (roll_val < acc) return k2;
+  }
+  return "fan";
+}
+
+function gen_name(flav) {
+  var nm = POOLS.names[flav] || POOLS.names.fan;
+  var tmp_r = rnd();
+  if (tmp_r < 0.03 && nm.rare && nm.rare.length) return pick(nm.rare);
+  var tmp_n = pick(nm.first);
+  if (tmp_r < 0.13 && nm.epi.length) {
+    return tmp_n + ", " + pick(nm.epi);
+  }
+  if (chance(0.5) && nm.epi.length) tmp_n += " " + pick(nm.epi);
+  return tmp_n;
+}
+
+function gen_world_name() {
+  var tmp_p = pick(DATA.worlds.pat);
+  return tmp_p
+    .replace("{a}", pick(DATA.worlds.a))
+    .replace("{b}", pick(DATA.worlds.b))
+    .replace("{c}", pick(DATA.worlds.c));
+}
+
+function item_slot(it) {
+  if (it.slot) return it.slot;
+  if (it.kind == "weapon") return "hand";
+  if (it.kind == "armor") return "upper";
+  if (it.kind == "pack") return "back";
+  if (it.kind == "trinket") return "acc";
+  return "";
+}
+
+function item_wearable(it) {
+  var tmp_s = item_slot(it);
+  if (tmp_s == "") return false;
+  return GEAR_SLOTS.indexOf(tmp_s) >= 0 || tmp_s == "hand" || tmp_s == "leg";
+}
+
+function slot_fits(it, slot) {
+  var tmp_s = item_slot(it);
+  if (slot == "hand_l" || slot == "hand_r") return tmp_s == "hand";
+  if (slot == "leg_l" || slot == "leg_r") return tmp_s == "leg";
+  if (BACKUP_SLOTS.indexOf(slot) >= 0) return tmp_s == "hand";
+  return tmp_s == slot;
+}
+
+function slot_label(slot) {
+  var names = {
+    head: "Head",
+    upper: "Upper",
+    hand_l: "Left hand",
+    hand_r: "Right hand",
+    lower: "Lower",
+    leg_l: "Left leg",
+    leg_r: "Right leg",
+    acc: "Accessory",
+    back: "Back",
+    hand: "Hand",
+    leg: "Leg",
+  };
+  return names[slot] || slot;
+}
+
+function item_icon(it) {
+  if (it.icon) return it.icon;
+  if (it.relic) return "star";
+  if (it.kind == "pack") return "pack";
+  if (it.kind == "ammo") {
+    if (it.name == "arrow") return "comet";
+    return "rock";
+  }
+  if (it.kind == "weapon") return "sword";
+  if (it.kind == "trinket") return "amulet";
+  if (it.kind == "use") {
+    var use_nm = it.name || it.n || "";
+    if (use_nm.indexOf("bomb") >= 0) return "bomb";
+    if (it.torch) return "lantern";
+    if (it.dmg) return "comet";
+    if (it.esc) return "door";
+    if (it.raw) return "fang";
+    return "flask";
+  }
+  var tmp_s = item_slot(it);
+  if (tmp_s == "head") return "helm";
+  if (tmp_s == "upper") return "cuirass";
+  if (tmp_s == "lower") return "pants";
+  if (tmp_s == "leg") return "greave";
+  return "pack";
+}
+
 function item_tool(it) {
   if (!it) return null;
   if (it.tool) return it.tool;
@@ -175,6 +244,7 @@ function item_tool(it) {
   }
   return null;
 }
+
 function gen_mat(name, npc_ent) {
   var it = {
     id: uid(),
@@ -189,6 +259,7 @@ function gen_mat(name, npc_ent) {
   it.kg = +(MASS_BY_NAME[name] * (it.n || 1)).toFixed(3);
   return it;
 }
+
 function count_mat(hero_ent, name) {
   var count = 0;
   hero_ent.bag.forEach((wx) => {
@@ -196,6 +267,7 @@ function count_mat(hero_ent, name) {
   });
   return count;
 }
+
 function take_mat(hero_ent, name, npc_ent) {
   for (var idx = hero_ent.bag.length - 1; idx >= 0 && npc_ent > 0; idx--) {
     var wx = hero_ent.bag[idx];
@@ -208,6 +280,7 @@ function take_mat(hero_ent, name, npc_ent) {
   }
   return npc_ent <= 0;
 }
+
 function has_tool(hero_ent, kind) {
   var found = null;
   hero_ent.bag.forEach((wx) => {
@@ -221,6 +294,7 @@ function has_tool(hero_ent, kind) {
   });
   return found;
 }
+
 function wielded_tool(hero_ent, kind) {
   var slots = ["hand_r", "hand_l", "hand_b1", "hand_b2"];
   for (var idx = 0; idx < slots.length; idx++) {
@@ -229,6 +303,7 @@ function wielded_tool(hero_ent, kind) {
   }
   return null;
 }
+
 function work_tool_for(hero_ent, kind, allow_bag) {
   if (!kind) return null;
   var held = wielded_tool(hero_ent, kind);
@@ -237,7 +312,7 @@ function work_tool_for(hero_ent, kind, allow_bag) {
   if (bag_ok) return has_tool(hero_ent, kind);
   return null;
 }
-var GOLD_KG = 0.01;
+
 function item_mass(it) {
   if (it.kg == null) {
     var base = MASS_BY_NAME[it.name] || MASS_BY_KIND[it.kind] || 1;
@@ -249,12 +324,13 @@ function item_mass(it) {
   }
   return it;
 }
+
 function ammo_kg(it) {
   var base = MASS_BY_NAME[it.name] || 0.05;
   it.kg = +(base * (it.n || 1)).toFixed(3);
   return it;
 }
-var STACK_MAX = 99;
+
 function item_stackable(it) {
   if (!it || it.relic) return false;
   if (it.kind == "ammo" || it.kind == "mat") return true;
@@ -262,6 +338,7 @@ function item_stackable(it) {
   if (it.atk || it.def || it.mods) return false;
   return true;
 }
+
 function stack_key(it) {
   var bits = [it.kind, it.name, it.tier || 1, it.rar || 1, it.price || 0];
   var keys = ["hp", "mp", "feed", "hydr", "dmg", "esc", "cure", "torch", "raw", "cook_n", "luk_up"];
@@ -270,6 +347,7 @@ function stack_key(it) {
   }
   return bits.join("|");
 }
+
 function stack_unit_kg(it) {
   if (it.kind == "ammo") return MASS_BY_NAME[it.name] || 0.05;
   if (it.kind == "mat") return MASS_BY_NAME[it.name] || 1.2;
@@ -278,11 +356,13 @@ function stack_unit_kg(it) {
   var tier_mul = 1 + Math.min(0.6, ((it.tier || 1) - 1) * 0.06);
   return base * jdx * tier_mul;
 }
+
 function stack_kg(it) {
   if (it.kind == "ammo") return ammo_kg(it);
   it.kg = +(stack_unit_kg(it) * (it.n || 1)).toFixed(3);
   return it;
 }
+
 function bag_add(hero_ent, it) {
   if (!item_stackable(it)) {
     hero_ent.bag.push(it);
@@ -311,6 +391,7 @@ function bag_add(hero_ent, it) {
   }
   return true;
 }
+
 function bag_take_one(hero_ent, it) {
   if (!it) return;
   if ((it.n || 1) > 1) {
@@ -321,12 +402,14 @@ function bag_take_one(hero_ent, it) {
   var idx = hero_ent.bag.indexOf(it);
   if (idx >= 0) hero_ent.bag.splice(idx, 1);
 }
+
 function hero_arms(hero_ent) {
   var idx = 1;
   if (hero_ent.body == 0 || hero_ent.body == 1 || hero_ent.body == 2) idx = hero_ent.body;
   var tmp_b = DATA.bodies[idx];
   return tmp_b && tmp_b.arms ? tmp_b.arms : 2;
 }
+
 function gen_ammo(name, npc_ent) {
   var it = {
     id: uid(),
@@ -340,6 +423,7 @@ function gen_ammo(name, npc_ent) {
   item_mass(it);
   return it;
 }
+
 function gen_raw_meat() {
   var it = {
     id: uid(),
@@ -356,6 +440,7 @@ function gen_raw_meat() {
   item_mass(it);
   return it;
 }
+
 function gen_corpse(name) {
   var it = {
     id: uid(),
@@ -371,6 +456,7 @@ function gen_corpse(name) {
   item_mass(it);
   return it;
 }
+
 function gen_cooked_meat() {
   var it = {
     id: uid(),
@@ -386,22 +472,12 @@ function gen_cooked_meat() {
   item_mass(it);
   return it;
 }
+
 function cook_spot_here() {
   var ch = tile_at(hero().pos.x, hero().pos.y);
   return "ptFEc".indexOf(ch) >= 0;
 }
-var WILD_FOOD_DEFS = {
-  "berry pouch": { feed: 20, hydr: 6 },
-  "wild mushrooms": { feed: 14 },
-  "wild roots": { feed: 18 },
-  "cattail shoots": { feed: 12, hydr: 8 },
-};
-var WILD_FOOD_TILES = {
-  g: ["berry pouch", "wild roots", "berry pouch"],
-  f: ["wild mushrooms", "berry pouch", "wild roots"],
-  m: ["wild mushrooms", "cattail shoots", "cattail shoots"],
-  h: ["wild roots", "berry pouch"],
-};
+
 function gen_food_item(ch) {
   var list = WILD_FOOD_TILES[ch] || ["berry pouch"];
   var name = pick(list);
@@ -411,26 +487,31 @@ function gen_food_item(ch) {
   item_mass(it);
   return it;
 }
+
 function tree_rank(hero_ent, id) {
   if (!hero_ent.tree) return 0;
   return hero_ent.tree[id] || 0;
 }
+
 function body_size(hero_ent) {
   var idx = 1;
   if (hero_ent.body == 0 || hero_ent.body == 1 || hero_ent.body == 2) idx = hero_ent.body;
   return DATA.bodies[idx].size;
 }
+
 function body_name(hero_ent) {
   var idx = 1;
   if (hero_ent.body == 0 || hero_ent.body == 1 || hero_ent.body == 2) idx = hero_ent.body;
   return DATA.bodies[idx].name;
 }
+
 function body_kg(hero_ent) {
   var idx = 1;
   if (hero_ent.body == 0 || hero_ent.body == 1 || hero_ent.body == 2) idx = hero_ent.body;
   var tmp_b = DATA.bodies[idx];
   return tmp_b.kg || 74;
 }
+
 function ent_body_kg(ent) {
   if (ent.bw) return ent.bw;
   var base = 40;
@@ -438,16 +519,13 @@ function ent_body_kg(ent) {
   ent.bw = Math.round(base);
   return ent.bw;
 }
-var PACK_CARRY = {
-  "leather backpack": 5,
-  "travel pack": 8,
-  "frame rucksack": 12,
-};
+
 function pack_carry_kg(hero_ent) {
   var it = hero_ent.gear ? hero_ent.gear.back : null;
   if (!it || !it.pack_w) return 0;
   return it.pack_w;
 }
+
 function carry_caps(hero_ent) {
   var derived = calc_derived(hero_ent);
   var kg = body_kg(hero_ent);
@@ -463,6 +541,7 @@ function carry_caps(hero_ent) {
     pack: pack_carry_kg(hero_ent),
   };
 }
+
 function bag_weight(hero_ent) {
   var sum = 0;
   hero_ent.bag.forEach((it) => {
@@ -471,15 +550,18 @@ function bag_weight(hero_ent) {
   sum += (hero_ent.gold || 0) * GOLD_KG;
   return sum;
 }
+
 function fmt_kg(val) {
   if (val >= 100) return Math.round(val) + " kg";
   return val.toFixed(1) + " kg";
 }
+
 function gear_cond_mul(it) {
   if (it.cond == null) return 1;
   if (it.cond <= 0) return 0;
   return Math.max(0.2, it.cond / 100);
 }
+
 function calc_derived(hero_ent) {
   var str = hero_ent.stats.str,
     agi = hero_ent.stats.agi,
@@ -532,6 +614,7 @@ function calc_derived(hero_ent) {
     vit: vit,
   };
 }
+
 function ent_crit_rating(ent) {
   if (!ent) return 10;
   if (ent == STATE.hero || ent.pos) return calc_derived(ent).crit;
@@ -541,6 +624,7 @@ function ent_crit_rating(ent) {
   if (ent.lvl) val += Math.min(20, ent.lvl * 0.5);
   return Math.round(val);
 }
+
 function ent_dodge_rating(ent) {
   if (!ent) return 8;
   if (ent == STATE.hero || ent.pos) return calc_derived(ent).dodge;
@@ -550,14 +634,17 @@ function ent_dodge_rating(ent) {
   if (ent.prey) val += 6;
   return Math.round(val);
 }
+
 function crit_chance_of(att_rating, def_rating) {
   var pct = clamp(8 + (att_rating - def_rating) * 0.6, 4, 75);
   return pct;
 }
+
 function dodge_chance_of(def_rating, att_rating) {
   var pct = clamp(6 + (def_rating - att_rating) * 0.4, 2, 60);
   return pct;
 }
+
 function create_base_stats(ex) {
   ex = ex || {};
   var out = { str: 5, agi: 5, int: 5, vit: 5, luk: 5 };
@@ -576,6 +663,7 @@ function create_base_stats(ex) {
   });
   return out;
 }
+
 function gen_hero(okey, cls_id, race_id, ex) {
   ex = ex || {};
   var tmp_o = POOLS.origins.find((wx) => wx.id == okey) || POOLS.origins[0];
@@ -710,6 +798,7 @@ function gen_hero(okey, cls_id, race_id, ex) {
   tmp_h.stam = derived.stam_max;
   return tmp_h;
 }
+
 function gen_item(tier, kind, rar_cap) {
   tier = Math.max(1, Math.round(tier || 1));
   if (POOLS.custom_items.length && chance(0.22)) {
@@ -813,6 +902,7 @@ function gen_item(tier, kind, rar_cap) {
   item_mass(it);
   return it;
 }
+
 function gen_mob(danger, boss, name_override) {
   bp_boot();
   danger = clamp(Math.round(danger || 1), 1, 20);
@@ -901,6 +991,7 @@ function gen_mob(danger, boss, name_override) {
   ent_job_init(roll_val);
   return roll_val;
 }
+
 function ent_job_init(ent) {
   if (ent.job) return ent.job;
   var pool = null;
@@ -914,6 +1005,7 @@ function ent_job_init(ent) {
   ent_skill_roll(ent);
   return ent.job;
 }
+
 function ent_skill_roll(ent) {
   if (ent.skills_rolled) return;
   ent.skills_rolled = 1;
@@ -959,9 +1051,11 @@ function ent_skill_roll(ent) {
     if (ent.def != null) ent.def += 1;
   }
 }
+
 function job_of(ent) {
   return ent_job_init(ent);
 }
+
 function job_stats_apply(ent) {
   if (ent.job_done || !ent.job) return;
   var jd = DATA.jobs[ent.job];
@@ -981,27 +1075,32 @@ function job_stats_apply(ent) {
   }
   ent.job_done = 1;
 }
+
 function job_flat(ent, key) {
   if (!ent) return 0;
   var jd = DATA.jobs[job_of(ent)];
   if (!jd || !jd.stats[key]) return 0;
   return jd.stats[key];
 }
+
 function job_skill(ent) {
   if (!ent) return null;
   var jd = DATA.jobs[job_of(ent)];
   return jd ? jd.skill : null;
 }
+
 function job_skill_id(ent) {
   var sk = job_skill(ent);
   return sk ? sk.id : "";
 }
+
 function job_turn_heal(ent) {
   var sid = job_skill_id(ent);
   if (sid != "knit" && sid != "bless") return;
   if (ent.hp == null || ent.hp_max == null || ent.hp >= ent.hp_max) return;
   ent.hp = Math.min(ent.hp_max, ent.hp + 1);
 }
+
 function job_pack_bonus(ent) {
   if (job_skill_id(ent) != "pack") return 0;
   var near = 0;
@@ -1011,15 +1110,18 @@ function job_pack_bonus(ent) {
   });
   return Math.min(3, near);
 }
+
 function job_open_bonus(ent) {
   if (STATE.turn - (ent.job_hit_t || -9999) < 40) return 1;
   return 1.4;
 }
+
 function age_text(ent) {
   if (!ent) return "";
   ent_age_init(ent);
   return ent.age + " years";
 }
+
 function npc_stat_fill(tmp_n, bp) {
   var st = bp && bp.stats ? bp.stats : null;
   if (!st && BP.has("npc", "villager")) st = BP.get("npc", "villager").stats;
@@ -1032,6 +1134,7 @@ function npc_stat_fill(tmp_n, bp) {
   tmp_n.hp_max = tmp_n.hp;
   return tmp_n;
 }
+
 function gen_npc(role, wx, wy) {
   bp_boot();
   var act = 1;
@@ -1055,7 +1158,7 @@ function gen_npc(role, wx, wy) {
   npc_stock_fill(tmp_n);
   return tmp_n;
 }
-var WANDER_ROLES = ["guard", "traveler", "hunter", "raider"];
+
 function gen_npc_wander(role, wx, wy) {
   bp_boot();
   var dg = 4;
@@ -1093,42 +1196,3 @@ function gen_npc_wander(role, wx, wy) {
   npc_stock_fill(tmp_n);
   return tmp_n;
 }
-var STOCK_RESTOCK = { 1: 180, 2: 420, 3: 900, 4: 1800 };
-var JOB_STOCKS = {
-  farmer: [["use", "ration", 2, 1], ["use", "water flask", 2, 1], ["use", "berry pouch", 3, 1]],
-  hunter: [["use", "dried meat", 2, 1], ["ammo", "arrow", 6, 1]],
-  scholar: [["use", "spirit tea", 1, 2], ["use", "mana tonic", 1, 3]],
-  healer: [["use", "herb salve", 2, 2], ["use", "antidote", 1, 2]],
-  merchant: [["use", "water flask", 4, 1], ["use", "ration", 6, 1], ["use", "torch", 2, 1], ["pack", 1, 1]],
-  servant: [["use", "water flask", 2, 1], ["use", "berry pouch", 2, 1]],
-  smith: [
-    ["mat", "wood", 4, 1],
-    ["mat", "stone block", 3, 1],
-    ["wpn", 1, 1],
-    ["wpn", 1, 2],
-    ["wpn", 2, 2],
-    ["wpn", 2, 3],
-    ["wpn", 3, 3],
-    ["arm", 1, 1],
-    ["arm", 1, 2],
-    ["arm", 2, 2],
-    ["arm", 2, 3],
-    ["arm", 3, 3],
-    ["ammo", "arrow", 8, 1],
-  ],
-  guard: [["use", "ration", 1, 1], ["use", "water flask", 1, 1]],
-  monarch: [["use", "cider flask", 1, 2], ["use", "spirit tea", 1, 2]],
-  priest: [["use", "cider flask", 1, 2], ["use", "antidote", 1, 2]],
-  elder: [["use", "spirit tea", 1, 2], ["use", "lucky coin", 1, 4]],
-  _any: [["use", "berry pouch", 2, 1], ["use", "water flask", 1, 1]],
-};
-var FAUNA_TILES = {
-  g: ["sheep", "cow", "chicken"],
-  f: ["chicken"],
-  h: ["sheep", "cow"],
-  n: ["sheep"],
-  s: [],
-  a: [],
-  m: [],
-};
-var FAUNA_TILE_BIOMES = { g: "grass", f: "forest", h: "hills", n: "snow", s: "sand", a: "ash", m: "marsh" };

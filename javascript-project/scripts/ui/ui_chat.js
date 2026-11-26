@@ -11,6 +11,7 @@ function chat_line_el(tmp_l) {
   if ((tmp_l.n || 1) > 1) elm.appendChild(elv("span", "lncount", "×" + tmp_l.n));
   return elm;
 }
+
 function chat_fill(container) {
   container.innerHTML = "";
   var lines = log_lines_for_view();
@@ -23,6 +24,7 @@ function chat_fill(container) {
   });
   chat_scroll_end(container);
 }
+
 function chat_scroll_end(container) {
   requestAnimationFrame(() => {
     container.scrollTop = container.scrollHeight;
@@ -30,10 +32,12 @@ function chat_scroll_end(container) {
     if (sc && sc.scrollHeight > sc.clientHeight) sc.scrollTop = sc.scrollHeight;
   });
 }
+
 function chat_refresh() {
   var tmp_v = elid("logv");
   if (tmp_v) chat_fill(tmp_v);
 }
+
 function chat_submit() {
   var inp = elid("chatinp");
   if (!inp) return;
@@ -45,6 +49,7 @@ function chat_submit() {
   chat_refresh();
   UI.log_strip();
 }
+
 function chat_panel(container) {
   var bar = log_filter_bar(() => {
     chat_refresh();

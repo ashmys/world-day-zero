@@ -12,15 +12,74 @@ var UI = {
   mask_ready: false,
   stack: [],
 };
+var BUG_TOAST = { last: "", t: 0 };
+var FOCUS_TAP = { t: 0 };
+var ZOOM_HOLD = { timer: null, fn: null };
+var SHORTCUT_FN = {
+  act: () => act_context(),
+  attack: () => act_attack(),
+  shoot: () => {
+    stop_walk();
+    player_shoot();
+    refresh();
+  },
+  work: () => {
+    stop_walk();
+    if (!act_work()) log("Work failed: nothing workable next to you. Merchants sell axe, pickaxe and shovel.");
+    refresh();
+  },
+  build: () => build_menu(),
+  wait: () => player_act("wait"),
+  inv: () => open_equip("inv"),
+  skills: () => open_skills("use"),
+  gear: () => open_equip("gear"),
+  tree: () => open_skills("learn"),
+  hero: () => panel_sheet("hero"),
+  map: () => panel_sheet("quests"),
+  folks: () => panel_sheet("folks"),
+  quests: () => panel_sheet("quests"),
+  world: () => open_others("world"),
+  log: () => open_others("history"),
+  get: () => player_act("pickup"),
+  talk: () => player_act("talk"),
+  interact: () => player_act("interact"),
+  menu: () => menu_modal(),
+  mark: () => inspect_toggle(),
+};
+var SHORTCUT_REPEAT = ["act", "attack", "shoot", "work", "wait", "get", "interact"];
+var BAR_HOLD = { timer: null, id: null, t: 0 };
+var SAVE_SPIN = null;
+var SAVE_SPIN_MIN = 0;
+var HIGHLIGHT = { on: false };
+var SH_DRAG = { row: null, grid: null, moved: false, t: 0, t0: 0, sx: 0, sy: 0, ox: 0, oy: 0, w: 0 };
+var MARK_COL_ITEM = "rgba(216,180,90,0.9)";
+var MARK_COL_ACT = "rgba(91,140,255,0.9)";
+var MARK_COL_FOE = "rgba(224,86,86,0.95)";
+var MARK_COL_OBS = "rgba(76,192,122,0.85)";
+var MARK_FILL_ITEM = "rgba(216,180,90,0.14)";
+var MARK_FILL_ACT = "rgba(91,140,255,0.16)";
+var MARK_FILL_FOE = "rgba(224,86,86,0.22)";
+var MARK_FILL_OBS = "rgba(76,192,122,0.10)";
+var TABS = [
+  ["hero", "comp", "Stats"],
+  ["equip", "cuirass", "Equipment"],
+  ["skills", "arts", "Skills"],
+  ["quests", "flag", "Quests"],
+  ["folks", "folks", "Folks"],
+  ["others", "globe", "Info"],
+];
+
 function elid(id) {
   return document.getElementById(id);
 }
+
 function elv(tag, cls, txt) {
   var elm = document.createElement(tag);
   if (cls) elm.className = cls;
   if (txt != null) elm.textContent = txt;
   return elm;
 }
+
 function opt_row(label, options, cur, on_pick) {
   var row = elv("div", "frow");
   row.appendChild(elv("label", null, label));
@@ -41,12 +100,14 @@ function opt_row(label, options, cur, on_pick) {
   row.appendChild(opts);
   return row;
 }
+
 function toast_hide(elm) {
   elm.hide_t1 = setTimeout(() => {
     elm.classList.remove("on");
     elm.hide_t2 = setTimeout(() => elm.remove(), 400);
   }, 2600);
 }
+
 function toast_dismiss(elm) {
   if (!elm || !elm.parentNode) return;
   if (elm.hide_t1) clearTimeout(elm.hide_t1);
@@ -54,6 +115,7 @@ function toast_dismiss(elm) {
   elm.classList.remove("on");
   elm.hide_t2 = setTimeout(() => elm.remove(), 200);
 }
+
 function toast_bump(elm, raw) {
   var count = (+elm.dataset.n || 1) + 1;
   elm.dataset.n = String(count);
@@ -69,7 +131,7 @@ function toast_bump(elm, raw) {
   elm.classList.add("on");
   toast_hide(elm);
 }
-var BUG_TOAST = { last: "", t: 0 };
+
 function bug_toast(msg) {
   var raw = String(msg == null ? "unknown error" : msg);
   if (raw.length > 180) raw = raw.slice(0, 177) + "...";
@@ -85,6 +147,7 @@ function bug_toast(msg) {
   if (typeof SET != "undefined" && SET && SET.err_popup === false) return;
   if (typeof toast == "function") toast("[bug] " + raw);
 }
+
 function toast(mob_ent) {
   var raw = String(mob_ent);
   var box = elid("toasts");
@@ -106,85 +169,17 @@ function toast(mob_ent) {
   setTimeout(() => elm.classList.add("on"), 10);
   toast_hide(elm);
 }
+
 function log_class(tmp_c) {
   if (!tmp_c) return "ln";
   return "ln " + tmp_c;
 }
-UI.mask_outside = function (ev) {
-  if (ev.target === elid("mask")) return true;
-  return !!(ev.target && ev.target.classList && ev.target.classList.contains("modal-over"));
-};
-UI.hook_mask = function () {
-  if (UI.mask_ready) return;
-  UI.mask_ready = true;
-  var mask = elid("mask");
-  mask.addEventListener("pointerdown", (ev) => {
-    UI.outside_id = null;
-    if (UI.mask_outside(ev)) UI.outside_id = ev.pointerId;
-  });
-  mask.addEventListener("pointerup", (ev) => {
-    var outside = ev.pointerId === UI.outside_id && UI.mask_outside(ev);
-    UI.outside_id = null;
-    if (outside && !UI.modal_lock) close_modal();
-  });
-  mask.addEventListener("pointercancel", () => {
-    UI.outside_id = null;
-  });
-  document.addEventListener(
-    "pointerdown",
-    (ev) => {
-      UI.doc_outside_id = null;
-      if (!mask_open()) return;
-      if (UI.mask_outside(ev)) {
-        var tmp_g = elid("game");
-        if (!tmp_g || tmp_g.classList.contains("hide")) return;
-        if (UI.modal_lock) return;
-        UI.doc_outside_id = ev.pointerId;
-        return;
-      }
-      if (mask.contains(ev.target)) return;
-      var g2 = elid("game");
-      if (!g2 || g2.classList.contains("hide")) return;
-      if (UI.modal_lock) return;
-      UI.doc_outside_id = ev.pointerId;
-    },
-    true,
-  );
-  document.addEventListener(
-    "pointerup",
-    (ev) => {
-      var id = UI.doc_outside_id;
-      UI.doc_outside_id = null;
-      if (ev.pointerId !== id) return;
-      if (!mask_open()) return;
-      if (!UI.mask_outside(ev) && elid("mask").contains(ev.target)) return;
-      var tmp_g = elid("game");
-      if (!tmp_g || tmp_g.classList.contains("hide")) return;
-      if (UI.modal_lock) return;
-      close_modal();
-      ev.stopPropagation();
-      ev.preventDefault();
-    },
-    true,
-  );
-  document.addEventListener(
-    "pointercancel",
-    () => {
-      UI.doc_outside_id = null;
-    },
-    true,
-  );
-};
-UI.open_mask = function (lock) {
-  UI.hook_mask();
-  UI.modal_lock = !!lock;
-  var mask = elid("mask");
-  mask.innerHTML = "";
-  mask.classList.remove("hide");
-};
+
 function modal(title, body, btns, lock, no_x, cls) {
+  var mask_probe = typeof document == "undefined" ? null : elid("mask");
+  if (!mask_probe) return null;
   UI.hook_mask();
-  var mask = elid("mask");
+  var mask = mask_probe;
   var base = !mask.classList.contains("hide") ? mask.querySelector(".modal") : null;
   var card = modal_card(title, body, btns, no_x, cls);
   if (base) {
@@ -198,6 +193,7 @@ function modal(title, body, btns, lock, no_x, cls) {
   UI.open_mask(lock);
   mask.appendChild(card);
 }
+
 function close_all_modals() {
   UI.stack.forEach((obj) => obj.remove());
   UI.stack = [];
@@ -206,6 +202,7 @@ function close_all_modals() {
   UI.panel_open = false;
   UI.modal_lock = false;
 }
+
 function modal_card(title, body, btns, no_x, cls) {
   var card = elv("div", cls ? "modal " + cls : "modal");
   var mh = elv("div", "mh");
@@ -247,38 +244,52 @@ function modal_card(title, body, btns, no_x, cls) {
   if ((btns || []).length) card.appendChild(mf);
   return card;
 }
+
 function pop_modal() {
   if (!UI.stack.length) return;
   var over = UI.stack.pop();
   over.remove();
 }
+
 function close_modal() {
   if (UI.stack.length) {
     pop_modal();
     refresh();
     return;
   }
-  elid("mask").classList.add("hide");
-  elid("mask").innerHTML = "";
+  var mask = typeof document == "undefined" ? null : elid("mask");
+  if (mask) {
+    mask.classList.add("hide");
+    mask.innerHTML = "";
+  }
   UI.panel_open = false;
   UI.modal_lock = false;
   refresh();
 }
+
 function close_all_modals() {
   UI.stack.forEach((obj) => obj.remove());
   UI.stack = [];
-  elid("mask").classList.add("hide");
-  elid("mask").innerHTML = "";
+  var mask = typeof document == "undefined" ? null : elid("mask");
+  if (mask) {
+    mask.classList.add("hide");
+    mask.innerHTML = "";
+  }
   UI.panel_open = false;
   UI.modal_lock = false;
 }
+
 function mask_open() {
-  return !elid("mask").classList.contains("hide");
+  if (typeof document == "undefined") return false;
+  var mask = elid("mask");
+  return !!(mask && !mask.classList.contains("hide"));
 }
+
 function fmt_kg3(val) {
   if (val > 0 && val < 0.1) return val.toFixed(3) + " kg";
   return fmt_kg(val);
 }
+
 function download_text(fname, text) {
   try {
     var blob = new Blob([text], { type: "application/octet-stream" });
@@ -297,6 +308,7 @@ function download_text(fname, text) {
     return false;
   }
 }
+
 function pick_file_text(accept, cb) {
   var inp = document.createElement("input");
   inp.type = "file";
@@ -311,28 +323,17 @@ function pick_file_text(accept, cb) {
   };
   inp.click();
 }
+
 function set_theme(tmp_t) {
   SET.theme = tmp_t;
   document.body.classList.toggle("light", tmp_t == "light");
   set_save();
 }
+
 function get_theme() {
   return SET.theme || "dark";
 }
-UI.enter = function () {
-  elid("app").classList.add("hide");
-  elid("game").classList.remove("hide");
-  UI.started = true;
-  ui_apply_frame();
-  REN.resize();
-  UI.build_shell();
-  IN.build_pad();
-  build_actbar();
-  AUD.bgm("game");
-  if (SET.gp_on && typeof GP != "undefined") GP.start();
-  UI.refresh();
-};
-var FOCUS_TAP = { t: 0 };
+
 function focus_button_tap() {
   var now = Date.now();
   var dbl = now - FOCUS_TAP.t < 450;
@@ -343,7 +344,7 @@ function focus_button_tap() {
   }
   REN.recenter();
 }
-var ZOOM_HOLD = { timer: null, fn: null };
+
 function zoom_hold_stop() {
   if (ZOOM_HOLD.timer) {
     clearInterval(ZOOM_HOLD.timer);
@@ -351,6 +352,7 @@ function zoom_hold_stop() {
   }
   ZOOM_HOLD.fn = null;
 }
+
 function zoom_hold_start(fn) {
   zoom_hold_stop();
   ZOOM_HOLD.t0 = Date.now();
@@ -360,105 +362,7 @@ function zoom_hold_start(fn) {
     if (ZOOM_HOLD.fn) ZOOM_HOLD.fn();
   }, 150);
 }
-UI.build_shell = function () {
-  if (elid("actbar").built) return;
-  elid("actbar").built = true;
-  var tmp_z = elid("zoomer");
-  [
-    ["zin", () => REN.zoom_tween(1.3), () => REN.zoom_at(1.13), "Zoom in"],
-    ["zout", () => REN.zoom_tween(0.77), () => REN.zoom_at(0.87), "Zoom out"],
-    ["center", () => focus_button_tap(), null, "Recenter on player — double tap zooms near"],
-    [
-      "globe",
-      () => REN.view_toggle(),
-      null,
-      "Toggle sector / tile view",
-    ],
-  ].forEach((tmp_b) => {
-    var bt = elv("button");
-    bt.appendChild(icon_el(tmp_b[0], 16));
-    bt.title = tmp_b[3];
-    if (tmp_b[2]) {
-      bt.dataset.hold = "1";
-      bt.addEventListener("pointerdown", (ev) => {
-        ev.preventDefault();
-        zoom_hold_start(tmp_b[2]);
-      });
-    }
-    bt.onclick = () => {
-      if (tmp_b[2] && ZOOM_HOLD.t0 && Date.now() - ZOOM_HOLD.t0 < 450) return;
-      tmp_b[1]();
-    };
-    tmp_z.appendChild(bt);
-  });
-  if (!UI.zoom_hold_hooked) {
-    UI.zoom_hold_hooked = true;
-    window.addEventListener("pointerup", () => {
-      zoom_hold_stop();
-      ZOOM_HOLD.t0 = Date.now();
-    });
-    window.addEventListener("pointercancel", zoom_hold_stop);
-    window.addEventListener("blur", zoom_hold_stop);
-  }
-};
-UI.log_line = function () {
-  UI.log_strip();
-  if (UI.panel_open && UI.tab == "others" && UI.others_tab == "history") chat_refresh();
-};
-UI.log_strip = function () {
-  var lb = elid("logbar");
-  if (!lb) return;
-  var tg = elid("logtoggle");
-  if (tg && typeof icon_el == "function" && !tg.dataset.hooked) {
-    tg.dataset.hooked = "1";
-    tg.onclick = () => UI.log_toggle();
-  }
-  if (SET.log_open === false) {
-    lb.classList.add("closed");
-    if (tg) {
-      tg.classList.add("closed");
-      if (typeof icon_el == "function" && !tg.firstChild) tg.appendChild(icon_el("arrow_down", 14));
-      tg.title = "Open the log";
-    }
-    document.documentElement.style.setProperty("--lbh", "0px");
-    return;
-  }
-  lb.classList.remove("closed");
-  if (tg) {
-    tg.classList.remove("closed");
-    if (typeof icon_el == "function" && !tg.firstChild) tg.appendChild(icon_el("arrow_up", 14));
-    tg.title = "Close the log";
-  }
-  var near_bottom = lb.scrollHeight - lb.scrollTop - lb.clientHeight < 30;
-  lb.innerHTML = "";
-  log_view(SET.log_filter || "all")
-    .slice(-8)
-    .forEach((tmp_l) => lb.appendChild(log_line_el(tmp_l)));
-  if (near_bottom) lb.scrollTop = lb.scrollHeight;
-  document.documentElement.style.setProperty("--lbh", lb.offsetHeight + "px");
-};
-UI.log_toggle = function () {
-  SET.log_open = !(SET.log_open !== false);
-  set_save();
-  var tg = elid("logtoggle");
-  if (tg && typeof icon_el == "function") {
-    tg.innerHTML = "";
-    tg.appendChild(icon_el(SET.log_open === false ? "arrow_down" : "arrow_up", 14));
-  }
-  UI.log_strip();
-  if (typeof REN != "undefined" && REN.request) REN.request();
-};
-UI.refresh = function () {
-  if (!STATE) return;
-  if (STATE.dying && STATE.phase == "play" && !UI.stack.length && elid("mask").classList.contains("hide")) {
-    UI.death();
-    return;
-  }
-  topbar();
-  if (typeof REN != "undefined" && REN.request) REN.request();
-  UI.log_strip();
-  if (UI.panel_open) panel();
-};
+
 function topbar() {
   var hero_ent = STATE.hero,
     derived = calc_derived(hero_ent),
@@ -591,6 +495,7 @@ function topbar() {
       );
   });
 }
+
 function bar_txt(tmp_b, txt, pct) {
   if (!mx_ok(pct)) pct = 0;
   pct = clamp(pct, 0, 100);
@@ -598,9 +503,11 @@ function bar_txt(tmp_b, txt, pct) {
   t1.textContent = txt;
   tmp_b.appendChild(t1);
 }
+
 function mx_ok(wx) {
   return typeof wx == "number" && isFinite(wx);
 }
+
 function stat_bar(lbl, val, mx, cls, txt) {
   if (!mx_ok(mx) || mx <= 0) mx = 1;
   var elm = elv("div", "tb");
@@ -613,6 +520,7 @@ function stat_bar(lbl, val, mx, cls, txt) {
   elm.appendChild(elm_2);
   return elm;
 }
+
 function stat_chip(key, val, tmp_c, xtra) {
   var elm = elv("div", "tb");
   if (xtra) elm.classList.add("xtra");
@@ -622,6 +530,7 @@ function stat_chip(key, val, tmp_c, xtra) {
   elm.appendChild(elm_2);
   return elm;
 }
+
 function stat_chip_icon(icon, val, tmp_c, xtra) {
   var elm = elv("div", "tb");
   if (xtra) elm.classList.add("xtra");
@@ -631,36 +540,7 @@ function stat_chip_icon(icon, val, tmp_c, xtra) {
   elm.appendChild(elm_2);
   return elm;
 }
-var SHORTCUT_FN = {
-  act: () => act_context(),
-  attack: () => act_attack(),
-  shoot: () => {
-    stop_walk();
-    player_shoot();
-    refresh();
-  },
-  work: () => {
-    stop_walk();
-    if (!act_work()) log("Work failed: nothing workable next to you. Merchants sell axe, pickaxe and shovel.");
-    refresh();
-  },
-  build: () => build_menu(),
-  wait: () => player_act("wait"),
-  inv: () => open_equip("inv"),
-  skills: () => open_skills("use"),
-  gear: () => open_equip("gear"),
-  tree: () => open_skills("learn"),
-  hero: () => panel_sheet("hero"),
-  map: () => panel_sheet("quests"),
-  folks: () => panel_sheet("folks"),
-  quests: () => panel_sheet("quests"),
-  world: () => open_others("world"),
-  log: () => open_others("history"),
-  get: () => player_act("pickup"),
-  talk: () => player_act("talk"),
-  interact: () => player_act("interact"),
-  menu: () => menu_modal(),
-};
+
 function shortcut_run(id) {
   if (id && id.indexOf("sk_") == 0) {
     stop_walk();
@@ -669,8 +549,7 @@ function shortcut_run(id) {
   }
   if (SHORTCUT_FN[id]) SHORTCUT_FN[id]();
 }
-var SHORTCUT_REPEAT = ["act", "attack", "shoot", "work", "wait", "get", "interact"];
-var BAR_HOLD = { timer: null, id: null, t: 0 };
+
 function bar_hold_stop() {
   if (BAR_HOLD.timer) {
     clearInterval(BAR_HOLD.timer);
@@ -679,9 +558,17 @@ function bar_hold_stop() {
   if (BAR_HOLD.id) BAR_HOLD.t = Date.now();
   BAR_HOLD.id = null;
 }
+
+function inspect_toggle() {
+  if (!STATE || STATE.phase != "play") return;
+  HIGHLIGHT.on = !HIGHLIGHT.on;
+  if (typeof REN != "undefined" && REN.request) REN.request();
+}
+
 function bar_hold_just() {
   return Date.now() - BAR_HOLD.t < 450;
 }
+
 function bar_hold_start(id) {
   if (SHORTCUT_REPEAT.indexOf(id) < 0) return false;
   if (!STATE || STATE.phase != "play") return false;
@@ -698,6 +585,7 @@ function bar_hold_start(id) {
   }, Math.max(22, turn_ms_swim()));
   return true;
 }
+
 function build_actbar() {
   var ab = elid("actbar");
   if (!ab) return;
@@ -742,13 +630,13 @@ function build_actbar() {
   }
   ui_abh_sync();
 }
+
 function ui_abh_sync() {
   var ab = elid("actbar");
   var tmp_h = ab && !ab.classList.contains("hide") ? ab.offsetHeight : 0;
   document.documentElement.style.setProperty("--abh", tmp_h + "px");
 }
-var SAVE_SPIN = null;
-var SAVE_SPIN_MIN = 0;
+
 function save_spin(on) {
   if (typeof document == "undefined") return;
   if (typeof anim_css_sync == "function") anim_css_sync();
@@ -776,16 +664,19 @@ function save_spin(on) {
     setTimeout(() => dead.remove(), typeof anim_ms == "function" ? anim_ms(380) : 380);
   }, wait);
 }
+
 function shortcuts_body() {
   var wrap = elv("div", "shwrap");
   shortcuts_body_fill(wrap);
   return wrap;
 }
+
 function shortcuts_refresh() {
   var wrap = elid("mask").querySelector(".shwrap");
   if (!wrap) return;
   shortcuts_body_fill(wrap);
 }
+
 function shortcuts_body_fill(wrap) {
   wrap.innerHTML = "";
   if (shortcut_bar_is_run()) {
@@ -821,26 +712,21 @@ function shortcuts_body_fill(wrap) {
       elv(
         "div",
         "mini",
-        "Toggle the shortcut buttons shown in the bottom action bar. The first nine get keys 1-9. Use < and > to reorder a button on the bar.",
+        "Toggle a shortcut to put it on the bar — it jumps to the top. Drag a row to reorder. The first nine get keys 1-9.",
       ),
     );
   }
-  var grid = elv("div", "shgrid");
+  var arr = shortcut_bar_list();
+  var rows = [];
   SHORTCUT_DEFS.forEach((text) => {
-    grid.appendChild(shortcut_toggle_row(text[0], text[1], text[2]));
+    rows.push({ id: text[0], icon: text[1], label: text[2], skill: false });
   });
-  wrap.appendChild(grid);
   if (STATE && STATE.hero) {
-    wrap.appendChild(elv("h3", "sh", "Skills"));
-    wrap.appendChild(
-      elv("div", "mini", "Cast buttons for everything your hero knows."),
-    );
-    var sk_grid = elv("div", "shgrid");
     STATE.hero.skill_ids.forEach((sid) => {
       var sk = skill_def(sid);
       if (!sk) return;
       var art = skill_icon(sid);
-      sk_grid.appendChild(shortcut_toggle_row(skill_shortcut_id(sid), art[0], sk.name));
+      rows.push({ id: skill_shortcut_id(sid), icon: art[0], label: sk.name, skill: true });
     });
     DATA.tree.cats.forEach((cat) => {
       cat.nodes.forEach((node) => {
@@ -848,17 +734,117 @@ function shortcuts_body_fill(wrap) {
         if (tree_rank(STATE.hero, node.id) <= 0) return;
         var art = TREE_ARTS[node.id];
         var ic = skill_icon(node.id);
-        sk_grid.appendChild(shortcut_toggle_row(skill_shortcut_id(node.id), ic[0], art.name));
+        rows.push({ id: skill_shortcut_id(node.id), icon: ic[0], label: art.name, skill: true });
       });
     });
-    wrap.appendChild(sk_grid);
+  }
+  rows.sort((tmp_a, tmp_b) => {
+    var ia = arr.indexOf(tmp_a.id),
+      ib = arr.indexOf(tmp_b.id);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1;
+    if (ib >= 0) return 1;
+    if (tmp_a.skill != tmp_b.skill) return tmp_a.skill ? 1 : -1;
+    return 0;
+  });
+  var grid = elv("div", "shgrid");
+  rows.forEach((row) => {
+    grid.appendChild(shortcut_toggle_row(row.id, row.icon, row.label));
+  });
+  wrap.appendChild(grid);
+  if (STATE && STATE.hero) {
+    wrap.appendChild(
+      elv(
+        "div",
+        "mini",
+        "Skill cast buttons live in the same list — everything your hero knows, plus learned arts.",
+      ),
+    );
   }
 }
+
 function shortcuts_modal() {
   modal("Action bar shortcuts", shortcuts_body(), [{ t: "Done", pri: 1 }]);
 }
+
+function shortcut_drag_just() {
+  return Date.now() - SH_DRAG.t < 350;
+}
+
+function shortcut_bar_apply_dom(grid) {
+  var cur = shortcut_bar_get().slice();
+  var shown = [];
+  Array.prototype.forEach.call(grid.querySelectorAll(".shcell"), (row) => {
+    var id = row.dataset.id;
+    if (!id) return;
+    if (cur.indexOf(id) >= 0 && shown.indexOf(id) < 0) shown.push(id);
+  });
+  var rest = cur.filter((id) => shown.indexOf(id) < 0);
+  shortcut_bar_set(shown.concat(rest));
+}
+
+function shortcut_drag_start(row, ev) {
+  var grid = row.parentNode;
+  SH_DRAG.row = row;
+  SH_DRAG.grid = grid;
+  SH_DRAG.moved = false;
+  SH_DRAG.t0 = Date.now();
+  SH_DRAG.sx = ev.clientX;
+  SH_DRAG.sy = ev.clientY;
+  var move = (mev) => {
+    if (!SH_DRAG.row) return;
+    var ddx = mev.clientX - SH_DRAG.sx,
+      ddy = mev.clientY - SH_DRAG.sy;
+    if (!SH_DRAG.moved && Math.abs(ddx) + Math.abs(ddy) < 8) return;
+    if (!SH_DRAG.moved) {
+      SH_DRAG.moved = true;
+      var rect = row.getBoundingClientRect();
+      SH_DRAG.w = rect.width;
+      SH_DRAG.ox = mev.clientX - rect.left;
+      SH_DRAG.oy = mev.clientY - rect.top;
+      row.classList.add("dragging");
+      row.style.width = rect.width + "px";
+      row.style.touchAction = "none";
+    }
+    mev.preventDefault();
+    row.style.left = mev.clientX - SH_DRAG.ox + "px";
+    row.style.top = mev.clientY - SH_DRAG.oy + "px";
+    var under = document.elementFromPoint(mev.clientX, mev.clientY);
+    var hit = under ? under.closest(".shcell") : null;
+    if (hit && hit.parentNode == grid && hit != row) {
+      var rmid = hit.getBoundingClientRect();
+      var after = mev.clientY > rmid.top + rmid.height / 2;
+      if (after) grid.insertBefore(row, hit.nextSibling);
+      else grid.insertBefore(row, hit);
+    }
+  };
+  var up = () => {
+    document.removeEventListener("pointermove", move, true);
+    document.removeEventListener("pointerup", up, true);
+    document.removeEventListener("pointercancel", up, true);
+    if (!SH_DRAG.row) return;
+    if (SH_DRAG.moved) {
+      SH_DRAG.t = Date.now();
+      row.classList.remove("dragging");
+      row.style.left = "";
+      row.style.top = "";
+      row.style.width = "";
+      row.style.touchAction = "";
+      shortcut_bar_apply_dom(grid);
+      build_actbar();
+      shortcuts_refresh();
+    }
+    SH_DRAG.row = null;
+    SH_DRAG.grid = null;
+  };
+  document.addEventListener("pointermove", move, true);
+  document.addEventListener("pointerup", up, true);
+  document.addEventListener("pointercancel", up, true);
+}
+
 function shortcut_toggle_row(id, icon, label) {
   var row = elv("div", "optrow shcell");
+  row.dataset.id = id;
   var arr = shortcut_bar_list();
   var on = arr.indexOf(id) >= 0;
   var idx = arr.indexOf(id);
@@ -871,60 +857,40 @@ function shortcut_toggle_row(id, icon, label) {
     elm.appendChild(num);
   }
   elm.onclick = () => {
+    if (shortcut_drag_just()) return;
     var cur = shortcut_bar_get().slice();
     var at = cur.indexOf(id);
     if (at >= 0) cur.splice(at, 1);
-    else cur.push(id);
+    else cur.unshift(id);
     shortcut_bar_set(cur);
     build_actbar();
     shortcuts_refresh();
   };
   main.appendChild(elm);
   row.appendChild(main);
-  if (on) {
-    var ord = elv("div", "shorder");
-    var mv_up = elv("button", null, "<");
-    mv_up.title = "Move earlier on the action bar";
-    if (idx <= 0) mv_up.disabled = true;
-    mv_up.onclick = () => {
-      shortcut_bar_move(id, -1);
-      build_actbar();
-      shortcuts_refresh();
-    };
-    ord.appendChild(mv_up);
-    var mv_dn = elv("button", null, ">");
-    mv_dn.title = "Move later on the action bar";
-    if (idx >= arr.length - 1) mv_dn.disabled = true;
-    mv_dn.onclick = () => {
-      shortcut_bar_move(id, 1);
-      build_actbar();
-      shortcuts_refresh();
-    };
-    ord.appendChild(mv_dn);
-    row.appendChild(ord);
-  }
+  row.addEventListener("pointerdown", (ev) => {
+    if (!on) return;
+    if (ev.button != null && ev.button > 0) return;
+    shortcut_drag_start(row, ev);
+  });
   return row;
 }
-var TABS = [
-  ["hero", "comp", "Stats"],
-  ["equip", "cuirass", "Equipment"],
-  ["skills", "arts", "Skills"],
-  ["quests", "flag", "Quests"],
-  ["folks", "folks", "Folks"],
-  ["others", "globe", "Info"],
-];
+
 function open_equip(tab) {
   if (tab == "inv") UI.gear_slot = null;
   panel_sheet("equip");
 }
+
 function open_skills(tab) {
   UI.skills_tab = tab;
   panel_sheet("skills");
 }
+
 function open_others(tab) {
   UI.others_tab = tab;
   panel_sheet("others");
 }
+
 function panel_sheet(tab) {
   if (STATE && STATE.dying) {
     notify("You are dying — deal with that first.");
@@ -963,6 +929,7 @@ function panel_sheet(tab) {
   elid("mask").appendChild(card);
   panel();
 }
+
 function sheet_title(tab) {
   var tmp_t = "Panel";
   TABS.forEach((tmp_p) => {
@@ -970,6 +937,7 @@ function sheet_title(tab) {
   });
   return tmp_t;
 }
+
 function panel_sheet_refresh() {
   var tabs = elid("mask").querySelector(".tabsrow");
   if (!tabs) {
@@ -984,6 +952,7 @@ function panel_sheet_refresh() {
   });
   panel();
 }
+
 function scroll_keep(root, fill) {
   var els = null;
   var marks = [];
@@ -1005,6 +974,7 @@ function scroll_keep(root, fill) {
     if (elm && elm.className == mark.cls && elm.scrollHeight > elm.clientHeight) elm.scrollTop = mark.top;
   });
 }
+
 function panel() {
   scroll_keep(elid("mask"), () => {
     var tmp_p = elid("panelbody");
@@ -1023,17 +993,7 @@ function panel() {
     if (UI.tab == "others") others_panel(tmp_p);
   });
 }
-UI.menu = function () {
-  run_to_menu();
-  close_modal();
-  tgt_chip_hide();
-  bld_chip_hide();
-  elid("game").classList.add("hide");
-  elid("mask").classList.add("hide");
-  elid("app").classList.remove("hide");
-  AUD.bgm("menu");
-  render_menu();
-};
+
 function menu_save_status() {
   var st = vfs_status();
   if (!st.supported)
@@ -1042,6 +1002,7 @@ function menu_save_status() {
     return 'Saves: writing to linked folder "' + st.label + '/saves" on disk.';
   return "Saves: browser memory only — open Saves to link a saves folder on disk.";
 }
+
 function render_menu() {
   var app = elid("app");
   app.innerHTML = "";
@@ -1111,6 +1072,7 @@ function render_menu() {
   elm.appendChild(ver);
   app.appendChild(elm);
 }
+
 function help_menu_modal() {
   var body = elv("div");
   body.appendChild(help_body());
@@ -1130,3 +1092,200 @@ function help_menu_modal() {
   body.appendChild(go);
   modal("Help — how to play", body, [{ t: "Close", pri: 1 }]);
 }
+
+UI.mask_outside = function (ev) {
+  if (ev.target === elid("mask")) return true;
+  return !!(ev.target && ev.target.classList && ev.target.classList.contains("modal-over"));
+};
+UI.hook_mask = function () {
+  if (UI.mask_ready) return;
+  UI.mask_ready = true;
+  var mask = elid("mask");
+  if (!mask) return;
+  mask.addEventListener("pointerdown", (ev) => {
+    UI.outside_id = null;
+    if (UI.mask_outside(ev)) UI.outside_id = ev.pointerId;
+  });
+  mask.addEventListener("pointerup", (ev) => {
+    var outside = ev.pointerId === UI.outside_id && UI.mask_outside(ev);
+    UI.outside_id = null;
+    if (outside && !UI.modal_lock) close_modal();
+  });
+  mask.addEventListener("pointercancel", () => {
+    UI.outside_id = null;
+  });
+  document.addEventListener(
+    "pointerdown",
+    (ev) => {
+      UI.doc_outside_id = null;
+      if (!mask_open()) return;
+      if (UI.mask_outside(ev)) {
+        var tmp_g = elid("game");
+        if (!tmp_g || tmp_g.classList.contains("hide")) return;
+        if (UI.modal_lock) return;
+        UI.doc_outside_id = ev.pointerId;
+        return;
+      }
+      if (mask.contains(ev.target)) return;
+      var g2 = elid("game");
+      if (!g2 || g2.classList.contains("hide")) return;
+      if (UI.modal_lock) return;
+      UI.doc_outside_id = ev.pointerId;
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointerup",
+    (ev) => {
+      var id = UI.doc_outside_id;
+      UI.doc_outside_id = null;
+      if (ev.pointerId !== id) return;
+      if (!mask_open()) return;
+      if (!UI.mask_outside(ev) && elid("mask").contains(ev.target)) return;
+      var tmp_g = elid("game");
+      if (!tmp_g || tmp_g.classList.contains("hide")) return;
+      if (UI.modal_lock) return;
+      close_modal();
+      ev.stopPropagation();
+      ev.preventDefault();
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointercancel",
+    () => {
+      UI.doc_outside_id = null;
+    },
+    true,
+  );
+};
+UI.open_mask = function (lock) {
+  UI.hook_mask();
+  UI.modal_lock = !!lock;
+  var mask = elid("mask");
+  mask.innerHTML = "";
+  mask.classList.remove("hide");
+};
+UI.enter = function () {
+  elid("app").classList.add("hide");
+  elid("game").classList.remove("hide");
+  UI.started = true;
+  ui_apply_frame();
+  REN.resize();
+  UI.build_shell();
+  IN.build_pad();
+  build_actbar();
+  AUD.bgm("game");
+  if (SET.gp_on && typeof GP != "undefined") GP.start();
+  UI.refresh();
+};
+UI.build_shell = function () {
+  if (elid("actbar").built) return;
+  elid("actbar").built = true;
+  var tmp_z = elid("zoomer");
+  [
+    ["zin", () => REN.zoom_tween(1.3), () => REN.zoom_at(1.13), "Zoom in"],
+    ["zout", () => REN.zoom_tween(0.77), () => REN.zoom_at(0.87), "Zoom out"],
+    ["center", () => focus_button_tap(), null, "Recenter on player — double tap zooms near"],
+    [
+      "globe",
+      () => REN.view_toggle(),
+      null,
+      "Toggle sector / tile view",
+    ],
+  ].forEach((tmp_b) => {
+    var bt = elv("button");
+    bt.appendChild(icon_el(tmp_b[0], 16));
+    bt.title = tmp_b[3];
+    if (tmp_b[2]) {
+      bt.dataset.hold = "1";
+      bt.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        zoom_hold_start(tmp_b[2]);
+      });
+    }
+    bt.onclick = () => {
+      if (tmp_b[2] && ZOOM_HOLD.t0 && Date.now() - ZOOM_HOLD.t0 < 450) return;
+      tmp_b[1]();
+    };
+    tmp_z.appendChild(bt);
+  });
+  if (!UI.zoom_hold_hooked) {
+    UI.zoom_hold_hooked = true;
+    window.addEventListener("pointerup", () => {
+      zoom_hold_stop();
+      ZOOM_HOLD.t0 = Date.now();
+    });
+    window.addEventListener("pointercancel", zoom_hold_stop);
+    window.addEventListener("blur", zoom_hold_stop);
+  }
+};
+UI.log_line = function () {
+  UI.log_strip();
+  if (UI.panel_open && UI.tab == "others" && UI.others_tab == "history") chat_refresh();
+};
+UI.log_strip = function () {
+  var lb = elid("logbar");
+  if (!lb) return;
+  var tg = elid("logtoggle");
+  if (tg && typeof icon_el == "function" && !tg.dataset.hooked) {
+    tg.dataset.hooked = "1";
+    tg.onclick = () => UI.log_toggle();
+  }
+  if (SET.log_open === false) {
+    lb.classList.add("closed");
+    if (tg) {
+      tg.classList.add("closed");
+      if (typeof icon_el == "function" && !tg.firstChild) tg.appendChild(icon_el("arrow_down", 14));
+      tg.title = "Open the log";
+    }
+    document.documentElement.style.setProperty("--lbh", "40px");
+    return;
+  }
+  lb.classList.remove("closed");
+  if (tg) {
+    tg.classList.remove("closed");
+    if (typeof icon_el == "function" && !tg.firstChild) tg.appendChild(icon_el("arrow_up", 14));
+    tg.title = "Close the log";
+  }
+  var near_bottom = lb.scrollHeight - lb.scrollTop - lb.clientHeight < 30;
+  lb.innerHTML = "";
+  log_view(SET.log_filter || "all")
+    .slice(-8)
+    .forEach((tmp_l) => lb.appendChild(log_line_el(tmp_l)));
+  if (near_bottom) lb.scrollTop = lb.scrollHeight;
+  document.documentElement.style.setProperty("--lbh", lb.offsetHeight + "px");
+};
+UI.log_toggle = function () {
+  SET.log_open = !(SET.log_open !== false);
+  set_save();
+  var tg = elid("logtoggle");
+  if (tg && typeof icon_el == "function") {
+    tg.innerHTML = "";
+    tg.appendChild(icon_el(SET.log_open === false ? "arrow_down" : "arrow_up", 14));
+  }
+  UI.log_strip();
+  if (typeof REN != "undefined" && REN.request) REN.request();
+};
+UI.refresh = function () {
+  if (!STATE) return;
+  if (STATE.dying && STATE.phase == "play" && !UI.stack.length && elid("mask").classList.contains("hide")) {
+    UI.death();
+    return;
+  }
+  topbar();
+  if (typeof REN != "undefined" && REN.request) REN.request();
+  UI.log_strip();
+  if (UI.panel_open) panel();
+};
+UI.menu = function () {
+  run_to_menu();
+  close_modal();
+  tgt_chip_hide();
+  bld_chip_hide();
+  elid("game").classList.add("hide");
+  elid("mask").classList.add("hide");
+  elid("app").classList.remove("hide");
+  AUD.bgm("menu");
+  render_menu();
+};

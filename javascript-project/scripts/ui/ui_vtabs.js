@@ -20,6 +20,7 @@ var VTABS = {
     return cfg.tabs[0];
   },
 };
+
 function vtab_btn(tb, on) {
   var cls = "vtabbtn";
   if (on) cls += " on";
@@ -29,6 +30,7 @@ function vtab_btn(tb, on) {
   btn.appendChild(document.createTextNode(" " + tb[2]));
   return btn;
 }
+
 function vtab_mount(parent, name, body_cls) {
   var cfg = VTABS.def(name);
   if (!cfg) return null;
@@ -49,6 +51,7 @@ function vtab_mount(parent, name, body_cls) {
   if (cfg.render) cfg.render(VTABS.tab_of(cfg)[0], body);
   return body;
 }
+
 function vtab_rerender(parent, name) {
   var cfg = VTABS.def(name);
   if (!cfg) return;
@@ -61,6 +64,7 @@ function vtab_rerender(parent, name) {
   var body = parent.querySelector(".vtabbody");
   if (body && top) body.scrollTop = top;
 }
+
 function vtab_sync_rail(root, name) {
   var cfg = VTABS.def(name);
   if (!cfg || !root) return;

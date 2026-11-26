@@ -1,4 +1,5 @@
 var TIP = { el: null, t: null, hover: null };
+
 function tip_find(el) {
   var tmp_e = el;
   while (tmp_e) {
@@ -7,6 +8,7 @@ function tip_find(el) {
   }
   return null;
 }
+
 function tip_bind(el, fn) {
   if (!el || !fn || typeof document == "undefined") return;
   el._tipfn = fn;
@@ -23,12 +25,14 @@ function tip_bind(el, fn) {
     tip_clear_timer();
   });
 }
+
 function tip_clear_timer() {
   if (TIP.t) {
     clearTimeout(TIP.t);
     TIP.t = null;
   }
 }
+
 function tip_show(el, px, py) {
   if (typeof document == "undefined") return;
   tip_clear_timer();
@@ -53,6 +57,7 @@ function tip_show(el, px, py) {
   elm.style.left = Math.round(wx) + "px";
   elm.style.top = Math.round(wy) + "px";
 }
+
 function tip_hide() {
   if (TIP.el) {
     TIP.el.remove();

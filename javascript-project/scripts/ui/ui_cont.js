@@ -10,17 +10,17 @@ var QF_TAGS = [
   ["ammo", "Ammo"],
   ["pack", "Packs"],
 ];
-UI.qf = {};
-UI.qpage = {};
-UI.qsort = {};
+
 function qf_state(scope) {
   if (!UI.qf[scope]) UI.qf[scope] = { q: "", tag: "all" };
   return UI.qf[scope];
 }
+
 function qsort_state(scope, def_key) {
   if (!UI.qsort[scope]) UI.qsort[scope] = { key: def_key || "name", dir: 1 };
   return UI.qsort[scope];
 }
+
 function qsort_wrap(list, scope, base_fn) {
   var sst = qsort_state(scope, "name");
   var out = list.slice();
@@ -28,12 +28,14 @@ function qsort_wrap(list, scope, base_fn) {
   if (sst.dir < 0) out.reverse();
   return out;
 }
+
 function item_type_txt(it) {
   if (it.coin) return "coin";
   var tmp_s = item_slot(it);
   if (tmp_s) return tmp_s;
   return it.kind || "";
 }
+
 function qf_tag_match(it, tag) {
   if (tag == "all") return true;
   if (tag == "hand") return item_slot(it) == "hand";
@@ -47,14 +49,17 @@ function qf_tag_match(it, tag) {
   if (tag == "pack") return it.kind == "pack";
   return true;
 }
+
 function qf_text_match(it, q) {
   if (!q) return true;
   var hay = (it.name + " " + item_type_txt(it)).toLowerCase();
   return hay.indexOf(q) >= 0;
 }
+
 function qf_match(it, st) {
   return qf_text_match(it, (st.q || "").trim().toLowerCase()) && qf_tag_match(it, st.tag || "all");
 }
+
 function qf_bar(scope, on_change, opts) {
   var st = qf_state(scope);
   var wrap = elv("div", "bagctrl qfbar2");
@@ -108,6 +113,7 @@ function qf_bar(scope, on_change, opts) {
   wrap.appendChild(frow);
   return wrap;
 }
+
 function qf_refocus(scope) {
   if (typeof document == "undefined") return;
   var inp = document.querySelector('input[data-qf="' + scope + '"]');
@@ -118,21 +124,27 @@ function qf_refocus(scope) {
     inp.setSelectionRange(end, end);
   } catch (err) {}
 }
+
 function qpage_reset(key) {
   UI.qpage[key] = 0;
 }
+
 function qpage_cur(key) {
   return UI.qpage[key] || 0;
 }
+
 function qpage_size(key, per) {
   return per;
 }
+
 function qpage_start(key, per) {
   return qpage_cur(key) * per;
 }
+
 function qpage_more(key) {
   UI.qpage[key] = (UI.qpage[key] || 0) + 1;
 }
+
 function qpage_fit(key, holder, fill_fn, min_per, max_per) {
   var per = qpage_size(key, min_per);
   fill_fn(per);
@@ -149,6 +161,7 @@ function qpage_fit(key, holder, fill_fn, min_per, max_per) {
   if (fit > max_per) fit = max_per;
   if (fit != per) fill_fn(fit);
 }
+
 function expand_nav(body, shown, total, key, per, on_more, foot) {
   var pages = Math.max(1, Math.ceil(total / per));
   var cur = qpage_cur(key);
@@ -178,6 +191,7 @@ function expand_nav(body, shown, total, key, per, on_more, foot) {
   nav.appendChild(next);
   body.appendChild(nav);
 }
+
 function list_scroll_capture(root) {
   var map = {};
   if (typeof document == "undefined" || !root || !root.querySelectorAll) return map;
@@ -186,6 +200,7 @@ function list_scroll_capture(root) {
   });
   return map;
 }
+
 function list_scroll_restore(root, map) {
   if (typeof document == "undefined" || !root || !root.querySelectorAll) return;
   root.querySelectorAll(".listfill").forEach((col, idx) => {
@@ -193,7 +208,7 @@ function list_scroll_restore(root, map) {
     if (val) col.scrollTop = val;
   });
 }
-UI.cont_state = null;
+
 function container_mode_at(wx, wy) {
   var tmp_o = obj_at(wx, wy);
   if (tmp_o && tmp_o.k == "chest") return "chest";
@@ -201,6 +216,7 @@ function container_mode_at(wx, wy) {
   if (ch == "c") return "campfire";
   return "ground";
 }
+
 function container_open(wx, wy, mode) {
   if (!STATE || STATE.phase != "play") return;
   UI.cont_state = { wx: wx, wy: wy, mode: mode || container_mode_at(wx, wy) };
@@ -211,10 +227,12 @@ function container_open(wx, wy, mode) {
   modal(container_label_at(wx, wy) + " items", body, [{ t: "Leave", pri: 1 }], null, null, "sheet");
   container_fill(body);
 }
+
 function container_refresh() {
   var body = document.querySelector(".contbody");
   if (body) container_fill(body);
 }
+
 function cont_row(cv, it, btn_lbl, enabled, on_btn, on_inspect) {
   var li = elv("div", "li itrow invrow");
   var r2 = elv("div", "row invline");
@@ -248,6 +266,7 @@ function cont_row(cv, it, btn_lbl, enabled, on_btn, on_inspect) {
   });
   cv.appendChild(li);
 }
+
 function container_fill(body) {
   if (!UI.cont_state) return;
   var st = UI.cont_state;
@@ -322,6 +341,7 @@ function container_fill(body) {
     body.appendChild(elv("div", "mini", "You carry " + fmt_kg(bag_weight(hero_ent)) + " of " + fmt_kg(caps.w) + " — the chest holds the rest of your hoard."));
   }
 }
+
 function cont_side_rows(holder, side_items, per_side, st, wx, wy, body) {
   holder.innerHTML = "";
   var box = elv("div", "listfill");
@@ -357,6 +377,7 @@ function cont_side_rows(holder, side_items, per_side, st, wx, wy, body) {
   });
   expand_nav(holder, Math.min(per_side, side_items.length), side_items.length, "cont_side", per_side, () => container_fill(body), true);
 }
+
 function cont_bag_rows(holder, bag_items, per_bag, st, wx, wy, body, hero_ent) {
   holder.innerHTML = "";
   var box = elv("div", "listfill");
@@ -405,3 +426,8 @@ function cont_bag_rows(holder, bag_items, per_bag, st, wx, wy, body, hero_ent) {
   });
   expand_nav(holder, Math.min(per_bag, bag_items.length), bag_items.length, "cont_bag", per_bag, () => container_fill(body), true);
 }
+
+UI.qf = {};
+UI.qpage = {};
+UI.qsort = {};
+UI.cont_state = null;

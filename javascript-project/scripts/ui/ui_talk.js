@@ -1,10 +1,43 @@
+function npc_where_list(npc_ent) {
+  var hero_ent = hero();
+  var out = [];
+  var used = {};
+  WORLD.npcs.forEach((folk) => {
+    if (folk.hp != null && folk.hp <= 0) return;
+    if (used[folk.id]) return;
+    var known = STATE.met[folk.id] || VIS.get(folk.x + "," + folk.y);
+    if (!known) return;
+    used[folk.id] = 1;
+    out.push(folk);
+  });
+  out.sort(
+    (tmp_a, tmp_b) =>
+      dist(tmp_a.x, tmp_a.y, hero_ent.pos.x, hero_ent.pos.y) -
+      dist(tmp_b.x, tmp_b.y, hero_ent.pos.x, hero_ent.pos.y),
+  );
+  return out.slice(0, 10);
+}
+
+function talk_head_line(npc_ent) {
+  var tmp_b = npc_brief(npc_ent);
+  return (
+    tmp_b.role +
+    " · " +
+    tmp_b.fac +
+    " (" +
+    tmp_b.stance +
+    ") · " +
+    tmp_b.temper
+  );
+}
+
 UI.interact = function (npc_ent, greet_line) {
   var body = elv("div", "talkbody");
   var head = elv("div", "li talkhead");
   head.title = "Tap the info row to show or hide this person's stats";
   var hrow = elv("div", "row");
   var role_icon = "comp";
-  if (npc_ent.role == "merch") role_icon = "merch";
+  if (npc_ent.role == "merch" || npc_ent.role == "grocer") role_icon = "merch";
   hrow.appendChild(icon_el(role_icon, 18));
   hrow.appendChild(elv("span", "nm", npc_ent.name));
   hrow.appendChild(elv("span", "sp"));
@@ -59,7 +92,7 @@ UI.interact = function (npc_ent, greet_line) {
     acts.appendChild(b_where);
     draw_job_acts();
     draw_role_acts();
-    if (stance(npc_ent.fac, "player") >= 0 && npc_ent.role != "merch" && typeof trade_open == "function") {
+    if (stance(npc_ent.fac, "player") >= 0 && npc_ent.role != "merch" && npc_ent.role != "grocer" && typeof trade_open == "function") {
       var b_tr = elv("button", null, "Trade");
       b_tr.onclick = () => {
         close_modal();
@@ -172,6 +205,13 @@ UI.interact = function (npc_ent, greet_line) {
         trade_open(npc_ent);
       };
     }
+    if (npc_ent.role == "grocer") {
+      label = "Trade (food)";
+      fn = () => {
+        close_modal();
+        trade_open(npc_ent);
+      };
+    }
     if (npc_ent.role == "smith") {
       label = "Repair gear";
       fn = () => {
@@ -233,34 +273,3 @@ UI.interact = function (npc_ent, greet_line) {
   }
   draw_acts();
 };
-function npc_where_list(npc_ent) {
-  var hero_ent = hero();
-  var out = [];
-  var used = {};
-  WORLD.npcs.forEach((folk) => {
-    if (folk.hp != null && folk.hp <= 0) return;
-    if (used[folk.id]) return;
-    var known = STATE.met[folk.id] || VIS.get(folk.x + "," + folk.y);
-    if (!known) return;
-    used[folk.id] = 1;
-    out.push(folk);
-  });
-  out.sort(
-    (tmp_a, tmp_b) =>
-      dist(tmp_a.x, tmp_a.y, hero_ent.pos.x, hero_ent.pos.y) -
-      dist(tmp_b.x, tmp_b.y, hero_ent.pos.x, hero_ent.pos.y),
-  );
-  return out.slice(0, 10);
-}
-function talk_head_line(npc_ent) {
-  var tmp_b = npc_brief(npc_ent);
-  return (
-    tmp_b.role +
-    " · " +
-    tmp_b.fac +
-    " (" +
-    tmp_b.stance +
-    ") · " +
-    tmp_b.temper
-  );
-}

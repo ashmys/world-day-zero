@@ -4,9 +4,10 @@ var fs = require("fs"),
 var root = path.join(__dirname, "..");
 var CATS = ["core", "world", "travel", "store", "regression", "bot", "all"];
 var wanted = process.argv.slice(2).filter((arg) => CATS.indexOf(arg.replace("cat:", "")) >= 0);
+var fails = 0;
+
 if (wanted.indexOf("all") >= 0) wanted = ["all"];
 if (!wanted.length) wanted = ["default"];
-var fails = 0;
 wanted.forEach((cat) => {
   var arg = "cat:" + cat;
   if (cat == "all") arg = "all";

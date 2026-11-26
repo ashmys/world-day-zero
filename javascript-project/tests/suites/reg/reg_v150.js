@@ -1,34 +1,27 @@
-suite("regression", "v1.50.0 fixes");
-
-section("view radius is fixed and only the settings dial moves it");
-sys_world("reg150-view-1");
 var saved_rad_150 = SET.view_rad;
-SET.view_rad = 20;
-eq(view_range(), 20, "dial 20 gives a 20 tile reveal radius");
-SET.view_rad = 56;
-eq(view_range(), 56, "dial 56 gives a 56 tile reveal radius");
-REN.zoom = 3;
-REN.vw = 1400;
-REN.vh = 900;
-eq(view_range(), 56, "zooming out never grows the fixed radius");
-REN.zoom = 40;
-REN.vw = 320;
-REN.vh = 240;
-eq(view_range(), 56, "zooming in never shrinks the fixed radius");
-REN.zoom = 26;
-REN.vw = 640;
-REN.vh = 400;
-SET.view_rad = saved_rad_150;
 var view_src_150 = script_src("game/world_view.js");
-ok(view_src_150.indexOf("SET.view_rad") >= 0, "the reveal radius reads the settings dial");
 var mods_src_150 = script_src("ui/ui_mods.js");
-ok(mods_src_150.indexOf("view_rad", mods_src_150.indexOf("Render distance")) >= 0, "the Render distance dial stays in settings");
+var well_reg_150 = null;
+var well_spot_150 = null;
+var well_side_150 = null;
+var buy_reg_150 = null;
+var shop_npcs = [];
+var merch_spot_150 = null;
+var mkt_reg_150 = null;
+var mkt_merch_150 = null;
+var mkt_npcs = [];
+var fauna_hero_150 = null;
+var grass_spot_150 = null;
+var hunt_hero_150 = null;
+var hunt_grass_150 = null;
+var guard_reg_150 = null;
+var guard_spot_150 = null;
+var guard_150 = null;
+var guard_hp0_150 = 0;
+var mended_150 = false;
+var wander_hero_150 = null;
+var wander_spot_150 = null;
 
-section("townfolk drink free at the town well");
-sys_world("reg150-well-1");
-var well_reg_150 = WORLD.towns[0];
-ok(!!well_reg_150, "spawn town exists");
-ensure_area(well_reg_150.x, well_reg_150.y);
 function scan_town_tile(chars, reg) {
   var rr = Math.ceil(reg.r || TOWN_R);
   for (var tmp_r = 0; tmp_r <= rr + 2; tmp_r++) {
@@ -43,6 +36,7 @@ function scan_town_tile(chars, reg) {
   }
   return null;
 }
+
 function free_adjacent(spot) {
   if (!spot) return null;
   var offs = [
@@ -64,8 +58,62 @@ function free_adjacent(spot) {
   }
   return null;
 }
-var well_spot_150 = scan_town_tile("W", well_reg_150);
-var well_side_150 = free_adjacent(well_spot_150);
+
+function market_ration_n(shop_ent) {
+  var row = shop_ent.stock.filter((it) => it && it.name == "ration")[0];
+  return row ? row.n || 0 : 0;
+}
+
+function drain_rations(shop_ent) {
+  var row = shop_ent.stock.filter((it) => it && it.name == "ration")[0];
+  if (row) {
+    row.n = 0;
+    row.sold_t = STATE.turn + 400;
+  }
+}
+
+function scan_loaded_tile(chars, from_x, from_y, max_r) {
+  for (var tmp_r = 1; tmp_r <= max_r; tmp_r++) {
+    for (var dy = -tmp_r; dy <= tmp_r; dy++)
+      for (var dx = -tmp_r; dx <= tmp_r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) != tmp_r) continue;
+        var tx = from_x + dx,
+          ty = from_y + dy;
+        if (!chunk_ready(tx, ty)) continue;
+        if (chars.indexOf(tile_at(tx, ty)) >= 0 && walkable(tx, ty) && !mob_at(tx, ty) && !npc_at(tx, ty)) return { x: tx, y: ty };
+      }
+  }
+  return null;
+}
+
+suite("regression", "v1.50.0 fixes");
+section("view radius is fixed and only the settings dial moves it");
+sys_world("reg150-view-1");
+SET.view_rad = 20;
+eq(view_range(), 20, "dial 20 gives a 20 tile reveal radius");
+SET.view_rad = 56;
+eq(view_range(), 56, "dial 56 gives a 56 tile reveal radius");
+REN.zoom = 3;
+REN.vw = 1400;
+REN.vh = 900;
+eq(view_range(), 56, "zooming out never grows the fixed radius");
+REN.zoom = 40;
+REN.vw = 320;
+REN.vh = 240;
+eq(view_range(), 56, "zooming in never shrinks the fixed radius");
+REN.zoom = 26;
+REN.vw = 640;
+REN.vh = 400;
+SET.view_rad = saved_rad_150;
+ok(view_src_150.indexOf("SET.view_rad") >= 0, "the reveal radius reads the settings dial");
+ok(mods_src_150.indexOf("view_rad", mods_src_150.indexOf("Render distance")) >= 0, "the Render distance dial stays in settings");
+section("townfolk drink free at the town well");
+sys_world("reg150-well-1");
+well_reg_150 = WORLD.towns[0];
+well_spot_150 = scan_town_tile("W", well_reg_150);
+well_side_150 = free_adjacent(well_spot_150);
+ok(!!well_reg_150, "spawn town exists");
+ensure_area(well_reg_150.x, well_reg_150.y);
 if (well_spot_150 && well_side_150) {
   hero().pos = { x: well_side_150.x + 1, y: well_side_150.y, z: 0 };
   ensure_area(hero().pos.x, hero().pos.y);
@@ -89,10 +137,11 @@ if (well_spot_150 && well_side_150) {
 
 section("hungry townfolk buy food from the food merchant");
 sys_world("reg150-buy-1");
-var buy_reg_150 = WORLD.towns[0];
+buy_reg_150 = WORLD.towns[0];
+WORLD.npcs.filter((tmp_n) => tmp_n.role == "grocer").forEach((tmp_n) => ix_zap(tmp_n));
+ix_dirty();
+shop_npcs = [];
 ensure_area(buy_reg_150.x, buy_reg_150.y);
-var merch_spot_150 = null;
-var shop_npcs = WORLD.npcs.filter((tmp_n) => tmp_n.role == "merch");
 if (shop_npcs.length) merch_spot_150 = { x: shop_npcs[0].x, y: shop_npcs[0].y };
 if (!merch_spot_150) {
   var plaza_side = free_adjacent({ x: buy_reg_150.x, y: buy_reg_150.y });
@@ -101,7 +150,7 @@ if (!merch_spot_150) {
 if (merch_spot_150) {
   hero().pos = { x: merch_spot_150.x + 2, y: merch_spot_150.y + 2, z: 0 };
   ensure_area(hero().pos.x, hero().pos.y);
-  var merch_150 = gen_npc("merch", merch_spot_150.x, merch_spot_150.y);
+  var merch_150 = gen_npc("grocer", merch_spot_150.x, merch_spot_150.y);
   add_npc(merch_150);
   food_market_restock(merch_150);
   var ration_row_150 = merch_150.stock.filter((it) => it && it.name == "ration")[0];
@@ -138,15 +187,14 @@ if (merch_spot_150) {
 
 section("the food market restocks to feed the town every day and pays wages");
 sys_world("reg150-market-1");
-var mkt_reg_150 = WORLD.towns[0];
+mkt_reg_150 = WORLD.towns[0];
+mkt_npcs = WORLD.npcs.filter((tmp_n) => tmp_n.role == "grocer");
 ensure_area(mkt_reg_150.x, mkt_reg_150.y);
-var mkt_merch_150 = null;
-var mkt_npcs = WORLD.npcs.filter((tmp_n) => tmp_n.role == "merch");
 if (mkt_npcs.length) mkt_merch_150 = mkt_npcs[0];
 if (!mkt_merch_150) {
   var mkt_side = free_adjacent({ x: mkt_reg_150.x, y: mkt_reg_150.y });
   if (mkt_side) {
-    mkt_merch_150 = gen_npc("merch", mkt_side.x, mkt_side.y);
+    mkt_merch_150 = gen_npc("grocer", mkt_side.x, mkt_side.y);
     mkt_merch_150.tn = mkt_reg_150.sx + "_" + mkt_reg_150.sy + "_s9";
     add_npc(mkt_merch_150);
   }
@@ -176,36 +224,11 @@ if (mkt_merch_150) {
 function ration_row_exists(shop_ent) {
   return !!shop_ent.stock.filter((it) => it && it.name == "ration")[0];
 }
-function market_ration_n(shop_ent) {
-  var row = shop_ent.stock.filter((it) => it && it.name == "ration")[0];
-  return row ? row.n || 0 : 0;
-}
-function drain_rations(shop_ent) {
-  var row = shop_ent.stock.filter((it) => it && it.name == "ration")[0];
-  if (row) {
-    row.n = 0;
-    row.sold_t = STATE.turn + 400;
-  }
-}
-
 section("animals graze and drink from their surroundings");
 sys_world("reg150-fauna-1");
 go_wild();
-var fauna_hero_150 = hero();
-function scan_loaded_tile(chars, from_x, from_y, max_r) {
-  for (var tmp_r = 1; tmp_r <= max_r; tmp_r++) {
-    for (var dy = -tmp_r; dy <= tmp_r; dy++)
-      for (var dx = -tmp_r; dx <= tmp_r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) != tmp_r) continue;
-        var tx = from_x + dx,
-          ty = from_y + dy;
-        if (!chunk_ready(tx, ty)) continue;
-        if (chars.indexOf(tile_at(tx, ty)) >= 0 && walkable(tx, ty) && !mob_at(tx, ty) && !npc_at(tx, ty)) return { x: tx, y: ty };
-      }
-  }
-  return null;
-}
-var grass_spot_150 = scan_loaded_tile("ghn", fauna_hero_150.pos.x, fauna_hero_150.pos.y, 24);
+fauna_hero_150 = hero();
+grass_spot_150 = scan_loaded_tile("ghn", fauna_hero_150.pos.x, fauna_hero_150.pos.y, 24);
 if (grass_spot_150) {
   fauna_hero_150.pos = { x: grass_spot_150.x + 1, y: grass_spot_150.y, z: 0 };
   ensure_area(fauna_hero_150.pos.x, fauna_hero_150.pos.y);
@@ -248,8 +271,8 @@ if (river_spot_150) {
 section("hostile predators hunt prey when starving");
 sys_world("reg150-hunt-1");
 go_wild();
-var hunt_hero_150 = hero();
-var hunt_grass_150 = scan_loaded_tile("gfh", hunt_hero_150.pos.x, hunt_hero_150.pos.y, 24);
+hunt_hero_150 = hero();
+hunt_grass_150 = scan_loaded_tile("gfh", hunt_hero_150.pos.x, hunt_hero_150.pos.y, 24);
 if (hunt_grass_150) {
   hunt_hero_150.pos = { x: hunt_grass_150.x + 2, y: hunt_grass_150.y + 2, z: 0 };
   ensure_area(hunt_hero_150.pos.x, hunt_hero_150.pos.y);
@@ -286,24 +309,23 @@ if (hunt_grass_150) {
 
 section("guards mend their wounds at their post");
 sys_world("reg150-guard-1");
-var guard_reg_150 = WORLD.towns[0];
+guard_reg_150 = WORLD.towns[0];
 ensure_area(guard_reg_150.x, guard_reg_150.y);
-var guard_spot_150 = free_adjacent({ x: guard_reg_150.x, y: guard_reg_150.y }) || { x: guard_reg_150.x + 1, y: guard_reg_150.y };
-var guard_150 = gen_npc("guard", guard_spot_150.x, guard_spot_150.y);
+guard_spot_150 = free_adjacent({ x: guard_reg_150.x, y: guard_reg_150.y }) || { x: guard_reg_150.x + 1, y: guard_reg_150.y };
+guard_150 = gen_npc("guard", guard_spot_150.x, guard_spot_150.y);
 guard_150.fac = "town";
 guard_150.tn = guard_reg_150.sx + "_" + guard_reg_150.sy + "_g9";
 guard_150.anchor = { x: guard_150.x, y: guard_150.y };
 guard_150.hp = Math.max(1, Math.round(guard_150.hp_max * 0.3));
+guard_hp0_150 = guard_150.hp;
 add_npc(guard_150);
-var guard_hp0_150 = guard_150.hp;
-var mended_150 = ent_sleep_heal_tick(guard_150);
+mended_150 = ent_sleep_heal_tick(guard_150);
 ok(mended_150 && guard_150.hp > guard_hp0_150, "a wounded guard rests and heals at their anchor");
-
 section("wanderers forage for food piles in the wilds");
 sys_world("reg150-wander-1");
 go_wild();
-var wander_hero_150 = hero();
-var wander_spot_150 = scan_loaded_tile("gRtF", wander_hero_150.pos.x, wander_hero_150.pos.y, 24);
+wander_hero_150 = hero();
+wander_spot_150 = scan_loaded_tile("gRtF", wander_hero_150.pos.x, wander_hero_150.pos.y, 24);
 if (wander_spot_150) {
   wander_hero_150.pos = { x: wander_spot_150.x + 4, y: wander_spot_150.y, z: 0 };
   ensure_area(wander_hero_150.pos.x, wander_hero_150.pos.y);

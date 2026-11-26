@@ -7,6 +7,7 @@ var EVENT_DEFS = [
   { id: "hurt_traveler", name: "wounded traveler", w: 6, foe: 0, run: ev_traveler_run },
   { id: "dead_rest", name: "dead man's rest", w: 6, foe: 0.3, run: ev_dead_run },
 ];
+
 function event_spot(max_r) {
   var hero_ent = hero();
   for (var count = 1; count <= max_r; count++)
@@ -23,15 +24,18 @@ function event_spot(max_r) {
       }
   return null;
 }
+
 function event_ground(wx, wy, it, kind) {
   var rec = { kind: kind || "item", x: wx, y: wy, it: it };
   WORLD.ground.push(rec);
   return rec;
 }
+
 function event_tile(spot, ch) {
   set_tile(spot.x, spot.y, ch);
   fov();
 }
+
 function event_ring_tile(spot, ch) {
   var dirs = [
     [1, 0],
@@ -49,6 +53,7 @@ function event_ring_tile(spot, ch) {
   }
   if (spot_r) set_tile(spot_r.x, spot_r.y, ch);
 }
+
 function ev_patch(spot, ch, tmp_r) {
   for (var dy = -tmp_r; dy <= tmp_r; dy++)
     for (var dx = -tmp_r; dx <= tmp_r; dx++) {
@@ -60,6 +65,7 @@ function ev_patch(spot, ch, tmp_r) {
       set_tile(wx, wy, ch);
     }
 }
+
 function ev_camp_run(spot) {
   event_tile(spot, "p");
   var torch_spot = { x: spot.x + 1, y: spot.y };
@@ -76,6 +82,7 @@ function ev_camp_run(spot) {
   }
   return false;
 }
+
 function ev_ruin_run(spot) {
   ev_patch(spot, "X", 2);
   var chest_spot = spot;
@@ -89,12 +96,14 @@ function ev_ruin_run(spot) {
   }
   return false;
 }
+
 function ev_cache_run(spot) {
   event_tile(spot, "u");
   event_ground(spot.x, spot.y, gen_item(clamp(Math.round(danger_now() / 2) + 1, 1, 6)), "chest");
   log("A buried cache — a supply chest stashed off the road.", "good");
   return false;
 }
+
 function ev_shrine_run(spot) {
   var key = extra_obj_key(spot.x, spot.y);
   STATE.extra_objs[key] = "lantern";
@@ -106,6 +115,7 @@ function ev_shrine_run(spot) {
   log("A roadside shrine with a lantern still burning. You rest a moment (+" + heal_n + " HP).", "good");
   return false;
 }
+
 function ev_merchant_run(spot) {
   var npc_ent = gen_npc_wander("merch", spot.x, spot.y);
   npc_ent.hp_max = Math.max(1, npc_ent.hp_max);
@@ -114,6 +124,7 @@ function ev_merchant_run(spot) {
   notify("Merchant nearby — tap to trade");
   return false;
 }
+
 function ev_traveler_run(spot) {
   var npc_ent = gen_npc_wander("traveler", spot.x, spot.y);
   npc_ent.hp = Math.max(1, Math.round(npc_ent.hp_max * 0.3));
@@ -122,6 +133,7 @@ function ev_traveler_run(spot) {
   notify("Wounded traveler nearby");
   return false;
 }
+
 function ev_dead_run(spot) {
   event_tile(spot, "d");
   event_ground(spot.x, spot.y, gen_corpse(gen_name(flavor_key())), "item");
@@ -133,6 +145,7 @@ function ev_dead_run(spot) {
   }
   return false;
 }
+
 function roll_event_def() {
   var total = 0;
   EVENT_DEFS.forEach((tmp_d) => (total += tmp_d.w));
@@ -143,6 +156,7 @@ function roll_event_def() {
   }
   return EVENT_DEFS[0];
 }
+
 function event_fire(def) {
   var spot = event_spot(3);
   if (!spot) return false;
@@ -156,6 +170,7 @@ function event_fire(def) {
   ach_count();
   return halted;
 }
+
 function event_ambush() {
   var danger = danger_now();
   var pack = 1;
@@ -166,6 +181,7 @@ function event_ambush() {
   STATE.ev_cd = 40;
   return true;
 }
+
 function event_roll_done() {
   if (STATE.ev_cd > 0) {
     STATE.ev_cd--;
@@ -173,6 +189,7 @@ function event_roll_done() {
   }
   return false;
 }
+
 function event_travel_roll(danger) {
   if (event_roll_done()) return false;
   if (chance(0.0025)) return event_fire({ id: "ruin_travel", name: "ruins", w: 0, foe: 0.3, run: ev_ruin_run });

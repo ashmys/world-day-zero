@@ -2,12 +2,15 @@ var MODLIST = [];
 var MOD_FOLDER_FALLBACK = ["starter"];
 var MOD_BUILTIN_IDS = ["file_starter", "file_starter_structures"];
 var MODS_FOLDER_PENDING = false;
+
 function mods_user_list() {
   return MODLIST.filter((wx) => !wx.builtin);
 }
+
 function mods_save() {
   ls_set("mods", MODLIST);
 }
+
 function mods_load() {
   var tmp_m = ls_get("mods");
   if (tmp_m) {
@@ -36,6 +39,7 @@ function mods_load() {
   }
   mods_load_folders();
 }
+
 function mods_load_folders() {
   if (typeof fetch != "function") {
     mods_inject_folders();
@@ -66,6 +70,7 @@ function mods_load_folders() {
     mods_inject_folders();
   }
 }
+
 function mods_fetch_folder(folder_name) {
   try {
     fetch("mods/" + folder_name + "/mod.json")
@@ -79,6 +84,7 @@ function mods_fetch_folder(folder_name) {
       .catch(() => {});
   } catch (err) {}
 }
+
 function mods_inject_folders() {
   if (typeof document == "undefined" || !document || !document.head || !document.createElement) return;
   MOD_FOLDER_FALLBACK.forEach((folder_name) => {
@@ -87,6 +93,7 @@ function mods_inject_folders() {
     document.head.appendChild(tag);
   });
 }
+
 function mod_register(folder_name, data, builtin) {
   if (!folder_name || typeof folder_name != "string") return false;
   var errs = mod_validate(data);
@@ -116,6 +123,7 @@ function mod_register(folder_name, data, builtin) {
   if (typeof build_pools == "function") build_pools();
   return true;
 }
+
 function mod_validate(tmp_d) {
   var errs = [];
   if (!tmp_d || typeof tmp_d != "object" || Array.isArray(tmp_d))
@@ -210,6 +218,7 @@ function mod_validate(tmp_d) {
     });
   return errs;
 }
+
 function mod_add(name, data) {
   var errs = mod_validate(data);
   if (errs.length) return errs;
@@ -225,6 +234,7 @@ function mod_add(name, data) {
   ach_earn("mod1");
   return [];
 }
+
 function mod_toggle(id) {
   var tmp_m = MODLIST.find((wx) => wx.id == id);
   if (!tmp_m) return;
@@ -232,6 +242,7 @@ function mod_toggle(id) {
   mods_save();
   build_pools();
 }
+
 function mod_remove(id) {
   MODLIST = MODLIST.filter((wx) => wx.id != id);
   mods_save();

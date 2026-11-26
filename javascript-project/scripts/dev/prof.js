@@ -2,6 +2,82 @@ var fs = require("fs"),
   path = require("path"),
   vm = require("vm");
 var root = path.join(__dirname, "..", "..");
+var game_files = [
+  "core/rng.js",
+  "core/core.js",
+  "core/vfs.js",
+  "data/data_names.js",
+  "data/data_classes.js",
+  "data/data_world.js",
+  "data/data_mobs.js",
+  "data/data_bp.js",
+  "data/data_items.js",
+  "data/data_tree.js",
+  "data/data_story.js",
+  "data/data_ach.js",
+  "data/data_glyph.js",
+  "data/pools.js",
+  "game/gen.js",
+  "game/world.js",
+  "game/town.js",
+  "game/path.js",
+  "core/store.js",
+  "game/mods.js",
+  "game/fx.js",
+  "game/combat.js",
+  "game/fauna.js",
+  "game/campaign.js",
+  "game/items.js",
+  "game/skills.js",
+  "game/walk.js",
+  "game/travel.js",
+  "game/talk.js",
+  "game/dialog.js",
+  "game/quests.js",
+  "game/needs.js",
+  "game/game.js",
+  "game/chat.js",
+  "ui/bbcode.js",
+];
+var RESULTS = [];
+var hero_ent = hero();
+var prof_gen_i = 0;
+var total = RESULTS.reduce((text, tmp_r) => text + tmp_r.total_ms, 0);
+var top = RESULTS[0];
+var share = ((top.total_ms / total) * 100).toFixed(1);
+var ctx = [];
+
+function timeit(name, iters, fn) {
+  for (var count = 0; count < 2; count++) fn();
+  var t0 = process.hrtime.bigint();
+  for (var idx = 0; idx < iters; idx++) fn();
+  var t1 = process.hrtime.bigint();
+  var ms = Number(t1 - t0) / 1e6;
+  RESULTS.push({
+    name: name,
+    iters: iters,
+    total_ms: ms,
+    per_call_ms: ms / iters,
+  });
+}
+
+function sys_world_perf(seed) {
+  var tmp_o = {
+    mode: "normal",
+    size: 5,
+    permadeath: false,
+    endless: false,
+    npcs_on: true,
+    origin: "reborn",
+    cls: "sword",
+    race: "human",
+    seed: seed || "prof-seed-1",
+    dials: { mob: 1, loot: 1, danger: 1 },
+    flavor: { fan: 2, grim: 2, sys: 2 },
+  };
+  start_run(tmp_o);
+}
+
 global.window = global;
 global.localStorage = {
   _m: {},
@@ -45,43 +121,6 @@ global.document = {
     return {};
   },
 };
-var game_files = [
-  "core/rng.js",
-  "core/core.js",
-  "core/vfs.js",
-  "data/data_names.js",
-  "data/data_classes.js",
-  "data/data_world.js",
-  "data/data_mobs.js",
-  "data/data_bp.js",
-  "data/data_items.js",
-  "data/data_tree.js",
-  "data/data_story.js",
-  "data/data_ach.js",
-  "data/data_glyph.js",
-  "data/pools.js",
-  "game/gen.js",
-  "game/world.js",
-  "game/town.js",
-  "game/path.js",
-  "core/store.js",
-  "game/mods.js",
-  "game/fx.js",
-  "game/combat.js",
-  "game/fauna.js",
-  "game/campaign.js",
-  "game/items.js",
-  "game/skills.js",
-  "game/walk.js",
-  "game/travel.js",
-  "game/talk.js",
-  "game/dialog.js",
-  "game/quests.js",
-  "game/needs.js",
-  "game/game.js",
-  "game/chat.js",
-  "ui/bbcode.js",
-];
 game_files.forEach((tmp_f) => {
   vm.runInThisContext(fs.readFileSync(path.join(root, "scripts", tmp_f), "utf8"), {
     filename: "scripts/" + tmp_f,
@@ -89,40 +128,8 @@ game_files.forEach((tmp_f) => {
 });
 mods_load();
 build_pools();
-
-var RESULTS = [];
-function timeit(name, iters, fn) {
-  for (var count = 0; count < 2; count++) fn();
-  var t0 = process.hrtime.bigint();
-  for (var idx = 0; idx < iters; idx++) fn();
-  var t1 = process.hrtime.bigint();
-  var ms = Number(t1 - t0) / 1e6;
-  RESULTS.push({
-    name: name,
-    iters: iters,
-    total_ms: ms,
-    per_call_ms: ms / iters,
-  });
-}
-function sys_world_perf(seed) {
-  var tmp_o = {
-    mode: "normal",
-    size: 5,
-    permadeath: false,
-    endless: false,
-    npcs_on: true,
-    origin: "reborn",
-    cls: "sword",
-    race: "human",
-    seed: seed || "prof-seed-1",
-    dials: { mob: 1, loot: 1, danger: 1 },
-    flavor: { fan: 2, grim: 2, sys: 2 },
-  };
-  start_run(tmp_o);
-}
 console.log("=== Unknown World performance profile ===");
 sys_world_perf("prof-seed-1");
-var hero_ent = hero();
 hero_ent.pos = { x: 60, y: 60 };
 ensure_chunks(true);
 fov();
@@ -153,7 +160,6 @@ timeit("path_find (JPS, 30 tiles)", 30, () => {
     16000,
   );
 });
-var prof_gen_i = 0;
 timeit("chunk generation (24x24 tiles)", 24, () => {
   prof_gen_i++;
   get_chunk(Math.floor(hero_ent.pos.x / CS) + 20 + prof_gen_i, Math.floor(hero_ent.pos.y / CS) - 12);
@@ -171,7 +177,6 @@ timeit("tile_cost x2000", 20, () => {
   for (var idx = 0; idx < 2000; idx++) tile_cost(hero_ent.pos.x + (idx % 9), hero_ent.pos.y + ((idx * 3) % 9));
 });
 RESULTS.sort((tmp_a, tmp_b) => tmp_b.total_ms - tmp_a.total_ms);
-var total = RESULTS.reduce((text, tmp_r) => text + tmp_r.total_ms, 0);
 console.log("");
 console.log("subsystem                       iters   total ms   per call");
 console.log("----------------------------------------------------------");
@@ -184,12 +189,9 @@ RESULTS.forEach((tmp_r) => {
 });
 console.log("----------------------------------------------------------");
 console.log("measured total: " + total.toFixed(1) + " ms");
-var top = RESULTS[0];
-var share = ((top.total_ms / total) * 100).toFixed(1);
 console.log("");
 console.log("bottleneck: " + top.name + " (" + share + "% of profiled time, " + top.per_call_ms.toFixed(3) + " ms/call)");
 console.log("");
-var ctx = [];
 ctx.push("chunks loaded: " + Object.keys(WORLD.chunks).length);
 ctx.push("mobs: " + WORLD.mobs.length);
 ctx.push("npcs: " + WORLD.npcs.length);

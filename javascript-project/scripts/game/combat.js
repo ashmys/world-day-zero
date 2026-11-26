@@ -1,12 +1,17 @@
+var HURT_VOICE = { next: null };
+var WATER_SLOW_SPD = 11;
+
 function hero_cause(txt) {
   if (!STATE || !txt) return;
   STATE.death_cause = txt;
 }
+
 function hurt_scale_of(ent, dm) {
   var mx = ent && ent.hp_max ? ent.hp_max : 0;
   if (mx <= 0) return 0.5;
   return clamp(dm / mx, 0.12, 1);
 }
+
 function shot_block_kind(wx, wy) {
   var tmp_e = ent_any_at(wx, wy);
   if (tmp_e) return "ent";
@@ -21,6 +26,7 @@ function shot_block_kind(wx, wy) {
   if (tile_ent && tile_ent.pass == 0 && !tile_ent.swim) return "tile";
   return null;
 }
+
 function shot_first_block(sx, sy, tx, ty) {
   var dx = Math.abs(tx - sx),
     dy = Math.abs(ty - sy);
@@ -51,12 +57,14 @@ function shot_first_block(sx, sy, tx, ty) {
   }
   return null;
 }
+
 function shot_absorb(block, dm, who) {
   if (!block) return false;
   if (block.kind == "ent") return false;
   if (block.kind == "obj") return obj_shot_hit(block.x, block.y, dm);
   return tile_shot_hit(block.x, block.y, dm);
 }
+
 function set_hp(val) {
   var hero_ent = hero();
   var mx = calc_derived(hero_ent).hp_max;
@@ -67,12 +75,14 @@ function set_hp(val) {
   if (STATE.sleep && hero_ent.hp < hp_before) STATE.sleep.wound = 1;
   if (hero_ent.hp <= 0) on_death();
 }
+
 function add_hp(npc_ent, msg) {
   if (msg) log(msg);
   var val = hero().hp + npc_ent;
   if (!isFinite(val)) val = 0;
   set_hp(val);
 }
+
 function swing(mob_ent) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -137,6 +147,7 @@ function swing(mob_ent) {
   );
   if (mob_ent.hp <= 0) mob_die(mob_ent);
 }
+
 function swing_npc(npc_ent) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -184,7 +195,7 @@ function swing_npc(npc_ent) {
   }
   if (npc_ent.hp <= 0) npc_die(npc_ent, "player");
 }
-var HURT_VOICE = { next: null };
+
 function hurt_hero(npc_ent, src, by) {
   var hero_ent = hero();
   if (npc_ent > 0 && hero_ent.buff.shield) {
@@ -209,20 +220,25 @@ function hurt_hero(npc_ent, src, by) {
   if (STATE.phase != "play") return;
   if (STATE.hero.hp <= 0) on_death();
 }
+
 function ent_sight_mul() {
   if (typeof SET == "undefined" || !SET || !SET.ent_sight_mul) return 1.4;
   return clamp(+SET.ent_sight_mul, 1, 3);
 }
+
 function mob_sight(mob_ent) {
   return Math.max(1, Math.round((mob_ent.sight || 1) * ent_sight_mul()));
 }
+
 function npc_sight(npc_ent) {
   return Math.max(1, Math.round((npc_ent.sight || 1) * ent_sight_mul()));
 }
+
 function can_see_foe(tmp_d, wx, wy) {
   if (tmp_d > 2 && !lit_here(wx, wy)) return false;
   return true;
 }
+
 function taunt_set(ent, kind, id) {
   if (!ent) return;
   ent.grudge_kind = kind;
@@ -233,6 +249,7 @@ function taunt_set(ent, kind, id) {
     if (VIS.get(ent.x + "," + ent.y)) log(ent.name + " jolts awake.", "sys");
   }
 }
+
 function ent_any_at(wx, wy) {
   var mob_ent = mob_at(wx, wy);
   if (mob_ent && mob_ent.hp > 0) return mob_ent;
@@ -240,25 +257,30 @@ function ent_any_at(wx, wy) {
   if (npc_ent && npc_ent.hp != null && npc_ent.hp > 0) return npc_ent;
   return null;
 }
+
 function ent_hostile(ent) {
   if (!ent || (ent.hp != null && ent.hp <= 0)) return false;
   return stance(ent.fac, "player") < 0 || ent.player_aggressor || fac_aggro(ent.fac);
 }
+
 function ent_civilian(ent) {
   if (!ent) return false;
   return npc_at(ent.x, ent.y) === ent && !ent_hostile(ent);
 }
+
 function ent_slain(ent, killer) {
   if (!ent || ent.hp > 0) return;
   if (npc_at(ent.x, ent.y) === ent) npc_die(ent, killer);
   else mob_die(ent, killer);
 }
+
 function npc_player_aggro(npc_ent) {
   if (!npc_ent || npc_ent.player_aggressor) return;
   if (npc_ent.fac != "town" && npc_ent.fac != "wanderer") return;
   set_stance("player", npc_ent.fac, -1);
   log("Relation change: " + fac_label(npc_ent.fac) + " are now hostile to player.", "warn");
 }
+
 function adj_hostile_ents() {
   var hero_ent = hero();
   var out = [];
@@ -270,6 +292,7 @@ function adj_hostile_ents() {
     }
   return out;
 }
+
 function grudge_foe(mob_ent) {
   if (!mob_ent.grudge_id || STATE.turn - (mob_ent.grudge_t || 0) > 40) return null;
   var tmp_t = null;
@@ -290,10 +313,12 @@ function grudge_foe(mob_ent) {
   if (dist_val > mob_sight(mob_ent) * 2 + 2) return null;
   return { kind: kind, ent: tmp_t, pos: pos };
 }
+
 function ent_pos(ev) {
   if (ev.pos) return { x: ev.pos.x, y: ev.pos.y };
   return { x: ev.x, y: ev.y };
 }
+
 function weak_foe(mob_ent) {
   var best = null;
   var check = (kind, ent) => {
@@ -312,6 +337,7 @@ function weak_foe(mob_ent) {
   if (stance(mob_ent.fac, "player") < 0) check("player", hero_ent);
   return best;
 }
+
 function ent_sleep_tick(ent) {
   ent.asleep--;
   if (ent.hp != null && ent.hp_max && ent.hp > 0 && ent.hp < ent.hp_max && STATE.turn % 4 == 0)
@@ -321,6 +347,7 @@ function ent_sleep_tick(ent) {
     if (VIS.get(ent.x + "," + ent.y)) log(ent.name + " wakes up rested.", "sys");
   }
 }
+
 function ent_try_sleep(ent) {
   if (!is_night() || ent.asleep) return;
   if (ent.calm > 0 || ent.stun > 0) return;
@@ -331,6 +358,7 @@ function ent_try_sleep(ent) {
   ent.asleep = roll(30, 90);
   if (VIS.get(ent.x + "," + ent.y)) log(ent.name + " settles down to sleep.", "sys");
 }
+
 function mobs_act() {
   WORLD.mobs.forEach((mob_ent) => {
     if (mob_ent.hp > 0) job_turn_heal(mob_ent);
@@ -433,6 +461,7 @@ function mobs_act() {
   WORLD.mobs = WORLD.mobs.filter((mob_ent) => mob_ent.hp > 0);
   ix_dirty();
 }
+
 function nearest_foe(mob_ent) {
   var hero_ent = hero();
   var best = null,
@@ -452,6 +481,7 @@ function nearest_foe(mob_ent) {
   });
   return best;
 }
+
 function player_foe_near(npc_ent) {
   var hero_ent = hero();
   var best = null,
@@ -471,6 +501,7 @@ function player_foe_near(npc_ent) {
   if (!best) return null;
   return { kind: "mob", ent: best, pos: { x: best.x, y: best.y } };
 }
+
 function npc_help_chance(npc_ent, foe) {
   var hero_ent = hero();
   var tmp_c = 0.22;
@@ -483,6 +514,7 @@ function npc_help_chance(npc_ent, foe) {
   if (stance(npc_ent.fac, "player") > 0) tmp_c += 0.5;
   return clamp(tmp_c, 0.02, 0.95);
 }
+
 function mob_foe_of_player_ally(mob_ent) {
   var hero_ent = hero();
   var best = null,
@@ -500,6 +532,7 @@ function mob_foe_of_player_ally(mob_ent) {
   if (!best) return null;
   return { kind: "mob", ent: best, pos: { x: best.x, y: best.y } };
 }
+
 function npcs_act() {
   respawn_check_specials();
   var h0 = hero();
@@ -584,6 +617,7 @@ function npcs_act() {
   WORLD.npcs = WORLD.npcs.filter((npc_ent) => npc_ent.hp == null || npc_ent.hp > 0);
   ix_dirty();
 }
+
 function npc_idle_move(npc_ent) {
   if (npc_ent.move_tgt) {
     if (dist(npc_ent.x, npc_ent.y, npc_ent.move_tgt.x, npc_ent.move_tgt.y) <= 1) {
@@ -600,11 +634,13 @@ function npc_idle_move(npc_ent) {
   if (npc_ent.anchor) town_wander(npc_ent);
   else npc_wander(npc_ent);
 }
+
 function shot_spares_civilian(shooter, blocker) {
   if (!shooter || !blocker) return false;
   if (npc_at(blocker.x, blocker.y) !== blocker) return false;
   return stance(shooter.fac, blocker.fac) >= 0;
 }
+
 function npc_shoot_mob(npc_ent, mob_ent) {
   if (!los_clear(npc_ent.x, npc_ent.y, mob_ent.x, mob_ent.y)) {
     step_toward(npc_ent, mob_ent);
@@ -656,6 +692,7 @@ function npc_shoot_mob(npc_ent, mob_ent) {
   );
   if (mob_ent.hp <= 0) mob_die(mob_ent, npc_ent.name);
 }
+
 function npc_shoot_player(npc_ent) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -687,11 +724,13 @@ function npc_shoot_player(npc_ent) {
   log(fac_label(npc_ent.fac) + " " + entx(npc_ent.name) + " shoots player for " + numx(dm) + " damage.", "bad");
   hurt_hero(dm, null, "a shot from " + fac_label(npc_ent.fac) + " " + npc_ent.name);
 }
+
 function guard_on_duty(npc_ent) {
   var ph = day_phase();
   if (npc_ent.shift == "night") return ph == "night" || ph == "dusk";
   return ph == "day" || ph == "dawn";
 }
+
 function town_wander(npc_ent) {
   if (npc_ent.patrol && npc_ent.patrol.length && npc_ent.anchor) {
     if (guard_on_duty(npc_ent)) {
@@ -723,6 +762,7 @@ function town_wander(npc_ent) {
   npc_ent.y = ny;
   ix_move(npc_ent, ox, oy);
 }
+
 function npc_nearest_foe(npc_ent) {
   var hero_ent = hero();
   var best = null,
@@ -742,6 +782,7 @@ function npc_nearest_foe(npc_ent) {
   });
   return best;
 }
+
 function npc_wander(npc_ent) {
   var dx = roll(-1, 1),
     dy = roll(-1, 1);
@@ -753,6 +794,7 @@ function npc_wander(npc_ent) {
     ix_move(npc_ent, ox, oy);
   }
 }
+
 function npc_pass(wx, wy) {
   if (!passable(wx, wy)) return false;
   if (mob_at(wx, wy)) return false;
@@ -761,6 +803,7 @@ function npc_pass(wx, wy) {
   if (hero_ent.pos.x == wx && hero_ent.pos.y == wy) return false;
   return true;
 }
+
 function npc_hit_mob(npc_ent, mob_ent) {
   if (!melee_line(npc_ent.x, npc_ent.y, mob_ent.x, mob_ent.y)) {
     step_toward(npc_ent, mob_ent);
@@ -791,6 +834,7 @@ function npc_hit_mob(npc_ent, mob_ent) {
   );
   if (mob_ent.hp <= 0) mob_die(mob_ent, npc_ent.name);
 }
+
 function mob_hit_npc(mob_ent, npc_ent) {
   if (!melee_line(mob_ent.x, mob_ent.y, npc_ent.x, npc_ent.y)) {
     step_toward(mob_ent, npc_ent);
@@ -820,6 +864,7 @@ function mob_hit_npc(mob_ent, npc_ent) {
   );
   if (npc_ent.hp <= 0) npc_die(npc_ent, mob_ent.name);
 }
+
 function mob_shoot_npc(mob_ent, npc_ent) {
   if (!los_clear(mob_ent.x, mob_ent.y, npc_ent.x, npc_ent.y)) {
     step_toward(mob_ent, npc_ent);
@@ -865,6 +910,7 @@ function mob_shoot_npc(mob_ent, npc_ent) {
   );
   if (npc_ent.hp <= 0) npc_die(npc_ent, mob_ent.name);
 }
+
 function npc_hit_player(npc_ent) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -888,6 +934,7 @@ function npc_hit_player(npc_ent) {
   log(fac_label(npc_ent.fac) + " " + entx(npc_ent.name) + " hits player for " + numx(dm) + " damage.", "bad");
   hurt_hero(dm, null, fac_label(npc_ent.fac) + " " + npc_ent.name);
 }
+
 function spec_death_record(npc_ent, killer) {
   if (!STATE.dead_specials) STATE.dead_specials = {};
   var home = npc_ent.anchor || { x: npc_ent.x, y: npc_ent.y };
@@ -906,6 +953,7 @@ function spec_death_record(npc_ent, killer) {
   };
   return key;
 }
+
 function spec_gear_ring(npc_ent) {
   if (!npc_ent.gear) npc_ent.gear = {};
   if (npc_ent.gear.acc) return;
@@ -923,6 +971,7 @@ function spec_gear_ring(npc_ent) {
   item_mass(it);
   npc_ent.gear.acc = it;
 }
+
 function spec_state_reset(ent) {
   ent.chase_cc = null;
   ent.grudge_kind = null;
@@ -944,6 +993,7 @@ function spec_state_reset(ent) {
   if (ent.def == null || !isFinite(ent.def) || ent.def < 0) ent.def = 1;
   if (ent.sight == null || !isFinite(ent.sight) || ent.sight < 1) ent.sight = 6;
 }
+
 function spec_reborn_make(rec) {
   var ent = gen_npc(rec.role, rec.home.x, rec.home.y);
   ent.name = rec.name;
@@ -966,6 +1016,7 @@ function spec_reborn_make(rec) {
   spec_gear_ring(ent);
   return ent;
 }
+
 function respawn_spot_near(hx, hy) {
   if (passable(hx, hy) && !mob_at(hx, hy) && !npc_at(hx, hy)) return { x: hx, y: hy };
   for (var dy = -1; dy <= 1; dy++)
@@ -977,6 +1028,7 @@ function respawn_spot_near(hx, hy) {
     }
   return null;
 }
+
 function respawn_check_specials() {
   if (!STATE.dead_specials) return;
   var keys = Object.keys(STATE.dead_specials);
@@ -1007,6 +1059,7 @@ function respawn_check_specials() {
     );
   }
 }
+
 function npc_die(npc_ent, killer) {
   if (npc_ent.spec) {
     spec_death_record(npc_ent, killer);
@@ -1041,9 +1094,11 @@ function npc_die(npc_ent, killer) {
   WORLD.npcs = WORLD.npcs.filter((wx) => wx !== npc_ent);
   ix_zap(npc_ent);
 }
+
 function step_mob(mob_ent, hero_ent) {
   step_toward(mob_ent, hero_ent.pos);
 }
+
 function chase_step(fx, fy, tx, ty, pass, terrain, budget) {
   if (typeof terrain != "function") terrain = pass;
   var wrap = (wx, wy) => {
@@ -1058,12 +1113,13 @@ function chase_step(fx, fy, tx, ty, pass, terrain, budget) {
   if (st[0] == tx && st[1] == ty) return null;
   return [st[0] - fx, st[1] - fy];
 }
-var WATER_SLOW_SPD = 11;
+
 function chase_safe_blocked(ent, nx, ny) {
   if (!safe_zone_at(nx, ny)) return false;
   if (stance(ent.fac, "player") < 0) return true;
   return !!ent.player_aggressor;
 }
+
 function water_slow_apply(ent) {
   if (!is_swim(ent.x, ent.y)) return;
   var spd_v = ent.spd == null ? 10 : ent.spd;
@@ -1071,6 +1127,7 @@ function water_slow_apply(ent) {
   if (spd_v < 9) ent.wet_slow = 2;
   else ent.wet_slow = 1;
 }
+
 function step_greedy_pick(ent, pos) {
   var dx = sgn(pos.x - ent.x),
     dy = sgn(pos.y - ent.y);
@@ -1101,6 +1158,7 @@ function step_greedy_pick(ent, pos) {
   if (best_i < 0) return null;
   return opts[best_i];
 }
+
 function step_move_ent(ent, move_d) {
   var ox2 = ent.x,
     oy2 = ent.y;
@@ -1109,6 +1167,7 @@ function step_move_ent(ent, move_d) {
   ix_move(ent, ox2, oy2);
   water_slow_apply(ent);
 }
+
 function chase_stuck_track(ent, pos, d0) {
   if (ent.chase_tk_x != pos.x || ent.chase_tk_y != pos.y) {
     ent.chase_tk_x = pos.x;
@@ -1120,6 +1179,7 @@ function chase_stuck_track(ent, pos, d0) {
   if (d1 >= d0 - 0.25) ent.chase_stuck = (ent.chase_stuck || 0) + 1;
   else ent.chase_stuck = 0;
 }
+
 function step_toward(ent, pos) {
   var far_step = dist(ent.x, ent.y, pos.x, pos.y) > 12;
   var cc = ent.chase_cc;
@@ -1160,6 +1220,7 @@ function step_toward(ent, pos) {
   var greedy_near = step_greedy_pick(ent, pos);
   if (greedy_near) step_move_ent(ent, greedy_near);
 }
+
 function wander_mob(mob_ent) {
   var dx = roll(-1, 1),
     dy = roll(-1, 1);
@@ -1173,6 +1234,7 @@ function wander_mob(mob_ent) {
     water_slow_apply(mob_ent);
   }
 }
+
 function mob_pass(wx, wy) {
   if (!mob_terrain(wx, wy)) return false;
   if (mob_at(wx, wy)) return false;
@@ -1181,6 +1243,7 @@ function mob_pass(wx, wy) {
   if (hero_ent.pos.x == wx && hero_ent.pos.y == wy) return false;
   return true;
 }
+
 function mob_terrain(wx, wy) {
   if (!chunk_ready(wx, wy)) return false;
   if (!passable(wx, wy) && tile_at(wx, wy) != "w" && tile_at(wx, wy) != "v") return false;
@@ -1188,11 +1251,13 @@ function mob_terrain(wx, wy) {
   if (tile_at(wx, wy) == "o") return false;
   return true;
 }
+
 function guard_val(hero_ent) {
   var gv = 0;
   if (hero_ent.buff.def) gv = hero_ent.buff.def.v;
   return gv;
 }
+
 function mob_swing(mob_ent) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -1218,6 +1283,7 @@ function mob_swing(mob_ent) {
   hurt_hero(dm, null, mob_ent.name);
   hero_counter(mob_ent);
 }
+
 function hero_counter(mob_ent) {
   if (!SET.act_counter) return;
   if (!mob_ent || mob_ent.hp <= 0) return;
@@ -1234,6 +1300,7 @@ function hero_counter(mob_ent) {
   log("You counterattack " + entx(mob_ent.name) + " for " + numx(dm) + " — the effort costs your next turn.", "good");
   if (mob_ent.hp <= 0) mob_die(mob_ent);
 }
+
 function mob_hit_mob(mob_ent, m2) {
   if (!melee_line(mob_ent.x, mob_ent.y, m2.x, m2.y)) {
     step_toward(mob_ent, m2);
@@ -1259,6 +1326,7 @@ function mob_hit_mob(mob_ent, m2) {
   );
   if (m2.hp <= 0) mob_die(m2, mob_ent.name);
 }
+
 function mob_shoot_mob(mob_ent, m2) {
   if (!los_clear(mob_ent.x, mob_ent.y, m2.x, m2.y)) {
     step_toward(mob_ent, m2);
@@ -1274,6 +1342,7 @@ function mob_shoot_mob(mob_ent, m2) {
   log(mob_ent.name + " shoots " + entx(m2.name) + " for " + numx(dm) + " damage.");
   if (m2.hp <= 0) mob_die(m2, mob_ent.name);
 }
+
 function mob_shoot(mob_ent) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -1318,6 +1387,7 @@ function mob_shoot(mob_ent) {
   HURT_VOICE.next = "wbow";
   hurt_hero(dm, null, "a shot from " + mob_ent.name);
 }
+
 function ent_drop_inv(wx, wy, inv) {
   if (!inv || !inv.length) return;
   inv.forEach((it) => {
@@ -1325,6 +1395,7 @@ function ent_drop_inv(wx, wy, inv) {
     WORLD.ground.push({ kind: "item", x: wx, y: wy, it: it });
   });
 }
+
 function drop_held_gear(mob_ent) {
   var held = mob_ent.gear && mob_ent.gear.hand_r;
   if (!held || !held.kind) return;
@@ -1345,6 +1416,7 @@ function drop_held_gear(mob_ent) {
   if (held.cond != null && held.cond < 100 && VIS.get(mob_ent.x + "," + mob_ent.y))
     log("The " + entx(held.name) + " clatters down, worn to " + held.cond + "% condition.", "sys");
 }
+
 function mob_die(mob_ent, killer) {
   var hero_ent = hero();
   var by = killer || "player";

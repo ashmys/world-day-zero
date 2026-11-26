@@ -4,6 +4,7 @@ var TALK = {
     traveler: "traveler",
     hunter: "hunter",
     merch: "merchant",
+    grocer: "food merchant",
     heal: "healer",
     elder: "village elder",
     comp: "companion",
@@ -237,11 +238,13 @@ var TALK = {
     "I manage on my own for now.",
   ],
 };
+
 function talk_role_label(npc_ent) {
   var tmp_r = TALK.role_names[npc_ent.role];
   if (tmp_r) return tmp_r;
   return npc_ent.role || "local";
 }
+
 function say_fill(text, npc_ent) {
   var out = String(text).split("{name}").join(entx(npc_ent.name));
   out = out.split("{role}").join(talk_role_label(npc_ent));
@@ -272,6 +275,7 @@ function say_fill(text, npc_ent) {
   if (task_e) out = out.split("{gold}").join(numx(task_e.gold));
   return out;
 }
+
 function npc_mood_key(npc_ent) {
   var tmp_m = npc_ent.mood;
   if (tmp_m == null) tmp_m = 50;
@@ -279,12 +283,14 @@ function npc_mood_key(npc_ent) {
   if (tmp_m >= 45) return "steady";
   return "sour";
 }
+
 function npc_mood_label(npc_ent) {
   var key = npc_mood_key(npc_ent);
   if (key == "sunny") return "cheerful";
   if (key == "sour") return "sour";
   return "composed";
 }
+
 function npc_cond_key(npc_ent) {
   if (npc_ent.hp == null) return "fine";
   var tmp_r = npc_ent.hp / Math.max(1, npc_ent.hp_max);
@@ -292,21 +298,25 @@ function npc_cond_key(npc_ent) {
   if (tmp_r <= 0.75) return "worn";
   return "fine";
 }
+
 function npc_cond_label(npc_ent) {
   var key = npc_cond_key(npc_ent);
   if (key == "hurt") return "badly hurt";
   if (key == "worn") return "worn out";
   return "in good shape";
 }
+
 function npc_moral_key() {
   var hero_ent = hero().karma;
   if (hero_ent >= 1) return "kind";
   if (hero_ent <= -1) return "cruel";
   return "plain";
 }
+
 function npc_temper(npc_ent) {
   return npc_mood_label(npc_ent) + " · " + npc_cond_label(npc_ent);
 }
+
 function npc_greet_line(npc_ent) {
   var line;
   if (!npc_ent.intro) {
@@ -324,6 +334,7 @@ function npc_greet_line(npc_ent) {
   if (stance(npc_ent.fac, "player") > 0) pool2 = TALK.greet[mood].ally;
   return say_fill(pick(pool2), npc_ent);
 }
+
 function npc_chat_line(npc_ent) {
   if (npc_cond_key(npc_ent) == "hurt" && chance(0.4)) return say_fill(pick(TALK.chat_hurt), npc_ent);
   var mood = npc_mood_key(npc_ent);
@@ -331,6 +342,7 @@ function npc_chat_line(npc_ent) {
   if (role_pool && chance(0.55)) return say_fill(pick(role_pool), npc_ent);
   return say_fill(pick(TALK.chat.any[mood]), npc_ent);
 }
+
 function npc_ask_reply(npc_ent) {
   var pool = TALK.ask[npc_ent.role];
   if (npc_ent.role == "hunter") {
@@ -341,9 +353,11 @@ function npc_ask_reply(npc_ent) {
   if (!pool) pool = TALK.ask.any;
   return say_fill(pick(pool), npc_ent);
 }
+
 function npc_bye_line(npc_ent) {
   return say_fill(pick(TALK.bye), npc_ent);
 }
+
 function near_hostile_count() {
   var hero_ent = hero();
   var count = 0;
@@ -352,6 +366,7 @@ function near_hostile_count() {
   });
   return count;
 }
+
 function npc_job_roll(npc_ent) {
   var act = STATE.act;
   var job = { on: 0, done: 0 };
@@ -375,6 +390,7 @@ function npc_job_roll(npc_ent) {
   }
   return job;
 }
+
 function npc_task_of(npc_ent) {
   if (!npc_ent) return null;
   if (npc_ent.task) return npc_ent.task;
@@ -385,6 +401,7 @@ function npc_task_of(npc_ent) {
   }
   return null;
 }
+
 function npc_job_offer(npc_ent) {
   var wline = quest_work_ask(npc_ent);
   if (wline) return wline;
@@ -399,12 +416,14 @@ function npc_job_offer(npc_ent) {
   var line = say_fill(pick(TALK.job_need[npc_ent.task.kind]), npc_ent);
   return line;
 }
+
 function npc_job_accept(npc_ent) {
   var live = npc_task_of(npc_ent);
   if (!live || live.on) return null;
   live.on = 1;
   return say_fill(pick(TALK.job_accept), npc_ent);
 }
+
 function npc_job_count(npc_ent) {
   var live = npc_task_of(npc_ent);
   if (!live) return 0;
@@ -418,11 +437,13 @@ function npc_job_count(npc_ent) {
   }
   return clamp(ACH.counters.kills - live.base, 0, live.need);
 }
+
 function npc_job_ready(npc_ent) {
   var live = npc_task_of(npc_ent);
   if (!live) return false;
   return npc_job_count(npc_ent) >= live.need;
 }
+
 function npc_job_turn_in(npc_ent) {
   var live = npc_task_of(npc_ent);
   if (!live || !npc_job_ready(npc_ent)) return null;
@@ -465,6 +486,7 @@ function npc_job_turn_in(npc_ent) {
   ach_count();
   return say_fill(pick(TALK.job_done), npc_ent);
 }
+
 function npc_brief(npc_ent) {
   var job = null;
   var live = npc_task_of(npc_ent);
@@ -497,12 +519,34 @@ function npc_brief(npc_ent) {
     jobs_done: npc_ent.jobs_done || 0,
   };
 }
+
 function npc_jobs_all() {
   return WORLD.npcs.filter((npc_ent) => {
     var live = npc_task_of(npc_ent);
     return live && live.on && !live.done;
   });
 }
+
+function beast_line(mob_ent) {
+  var kind = String(mob_ent.kind || "").toLowerCase();
+  var pool = TALK.beast[kind];
+  if (!pool) {
+    var name_txt = String(mob_ent.name || "").toLowerCase();
+    for (var key in TALK.beast) {
+      if (key == "any") continue;
+      if (name_txt.indexOf(key) >= 0) pool = TALK.beast[key];
+    }
+  }
+  if (!pool) pool = TALK.beast.any;
+  return pick(pool);
+}
+
+function beast_say(mob_ent) {
+  var line = beast_line(mob_ent);
+  if (typeof fx_say == "function") fx_say(mob_ent.x, mob_ent.y, line);
+  log_talk(mob_ent.name, line);
+}
+
 TALK.beast = {
   sheep: [
     "Baa.",
@@ -532,21 +576,3 @@ TALK.beast = {
     "The beast shuffles and keeps one eye on you.",
   ],
 };
-function beast_line(mob_ent) {
-  var kind = String(mob_ent.kind || "").toLowerCase();
-  var pool = TALK.beast[kind];
-  if (!pool) {
-    var name_txt = String(mob_ent.name || "").toLowerCase();
-    for (var key in TALK.beast) {
-      if (key == "any") continue;
-      if (name_txt.indexOf(key) >= 0) pool = TALK.beast[key];
-    }
-  }
-  if (!pool) pool = TALK.beast.any;
-  return pick(pool);
-}
-function beast_say(mob_ent) {
-  var line = beast_line(mob_ent);
-  if (typeof fx_say == "function") fx_say(mob_ent.x, mob_ent.y, line);
-  log_talk(mob_ent.name, line);
-}

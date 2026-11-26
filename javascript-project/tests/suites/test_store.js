@@ -1,10 +1,18 @@
-suite("store", "saves slots and migration");
+var saved_name = null;
+var saved_x = 0,
+    saved_y = 0;
+
 function vfs_drain() {
   return vfs_enqueue(function () {});
 }
+
+suite("store", "saves slots and migration");
 section("save folder layout");
 localStorage.clear();
 sys_world("store-core-1");
+saved_name = STATE.hero.name;
+saved_x = STATE.hero.pos.x;
+saved_y = STATE.hero.pos.y;
 SET.world_cache = true;
 cache_load();
 ok(CHUNK_CACHE.on, "cache on after load");
@@ -13,9 +21,6 @@ cache_flush();
 STATE.hero.gold = 999;
 save_to("0", true);
 ok(ls_get("slot_0"), "ls slot written");
-var saved_name = STATE.hero.name;
-var saved_x = STATE.hero.pos.x,
-    saved_y = STATE.hero.pos.y;
 vfs_drain().then(function () {
   suite("store", "saves slots and migration");
   section("save folder files");

@@ -466,6 +466,7 @@ function npc_stock_tick() {
     if (STATE.turn % 720 == 0 && typeof npc_craft == "function") npc_craft(npc_ent);
   });
 }
+
 function npc_sold_to_gold(npc_ent) {
   if (!npc_ent.inv || !npc_ent.inv.length) return 0;
   var total = 0;

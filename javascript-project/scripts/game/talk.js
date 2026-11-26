@@ -18,6 +18,7 @@ function interact_npc(npc_ent) {
   }
   refresh();
 }
+
 function npc_service(npc_ent) {
   var hero_ent = hero();
   if (stance(npc_ent.fac, "player") < 0) {
@@ -41,6 +42,13 @@ function npc_service(npc_ent) {
   }
   if (npc_ent.role == "merch") {
     fx_say(npc_ent.x, npc_ent.y, "Wares for sale, friend.");
+    if (typeof trade_open == "function") {
+      trade_open(npc_ent);
+      return;
+    }
+    log("NPC " + npc_ent.name + " opened shop.");
+  } else if (npc_ent.role == "grocer") {
+    fx_say(npc_ent.x, npc_ent.y, "Fresh rations and drink, friend.");
     if (typeof trade_open == "function") {
       trade_open(npc_ent);
       return;
@@ -70,6 +78,7 @@ function npc_service(npc_ent) {
     talk_comp(npc_ent);
   }
 }
+
 function talk_guard(npc_ent) {
   var hero_ent = hero();
   var tmp_g = goal_for();
@@ -99,6 +108,7 @@ function talk_guard(npc_ent) {
     );
   if (tmp_p) rough_reveal(tmp_p.x, tmp_p.y);
 }
+
 function talk_traveler(npc_ent) {
   var tmp_t = nearest_town();
   if (tmp_t) {
@@ -115,6 +125,7 @@ function talk_traveler(npc_ent) {
     rough_reveal(tmp_t.x, tmp_t.y);
   }
 }
+
 function talk_hunter(npc_ent) {
   var cnt = 0;
   WORLD.mobs.forEach((mob_ent) => {
@@ -126,6 +137,7 @@ function talk_hunter(npc_ent) {
   log("Hunter " + npc_ent.name + " marked hostiles in 8 tile range: " + cnt + ".");
   fx_say(npc_ent.x, npc_ent.y, "Marked " + cnt + " prey for you.");
 }
+
 function talk_elder(npc_ent) {
   var hero_ent = hero();
   var tmp_g = goal_for();
@@ -161,6 +173,7 @@ function talk_elder(npc_ent) {
     }
   }
 }
+
 function talk_royal(npc_ent) {
   var hero_ent = hero();
   var tmp_g = goal_for();
@@ -198,6 +211,7 @@ function talk_royal(npc_ent) {
     }
   }
 }
+
 function talk_comp(npc_ent) {
   var hero_ent = hero();
   var tmp_c = STATE.npcs.comps.find((wx) => wx.id == npc_ent.id);

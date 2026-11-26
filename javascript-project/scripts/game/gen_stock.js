@@ -1,3 +1,10 @@
+var FOOD_MARKET_ROWS = [
+  ["ration", 1.2, 6],
+  ["water flask", 0.5, 4],
+];
+var FOOD_MARKET_CAP = 48;
+var TOWN_WAGE_CAP = 400;
+
 function stock_use(name, n) {
   var def = null;
   POOLS.items.uses.forEach((wx) => {
@@ -167,18 +174,14 @@ function npc_stock_fill(npc_ent) {
   }
   if (out.length) npc_ent.stock = out;
 }
-var FOOD_MARKET_ROWS = [
-  ["ration", 1.2, 6],
-  ["water flask", 0.5, 4],
-];
-var FOOD_MARKET_CAP = 48;
-var TOWN_WAGE_CAP = 400;
+
 function town_tn_prefix(tn) {
   if (!tn) return null;
   var bits = String(tn).split("_");
   if (bits.length < 2 || !isFinite(+bits[0]) || !isFinite(+bits[1])) return null;
   return bits[0] + "_" + bits[1] + "_";
 }
+
 function food_market_pop(npc_ent) {
   var prefix = town_tn_prefix(npc_ent.tn);
   if (!prefix) return 0;
@@ -188,6 +191,7 @@ function food_market_pop(npc_ent) {
   });
   return count;
 }
+
 function food_market_row(name, n, ent) {
   var def = null;
   POOLS.items.uses.forEach((wx) => {
@@ -216,6 +220,7 @@ function food_market_row(name, n, ent) {
   stack_kg(it);
   return it;
 }
+
 function food_market_restock(npc_ent) {
   if (!npc_ent) return;
   if (!npc_ent.stock) npc_ent.stock = [];
@@ -243,6 +248,7 @@ function food_market_restock(npc_ent) {
     }
   });
 }
+
 function town_economy_ent(npc_ent) {
   if (!npc_ent || npc_ent.adv) return;
   if (npc_ent.fac != "town" || !npc_ent.tn) return;
@@ -255,5 +261,5 @@ function town_economy_ent(npc_ent) {
     tier_v = town_tier(+bits[0], +bits[1]);
   }
   npc_ent.gold = Math.min(TOWN_WAGE_CAP, (npc_ent.gold || 0) + 4 + tier_v * 2);
-  if (npc_ent.role == "merch" || npc_ent.job == "merchant") food_market_restock(npc_ent);
+  if (npc_ent.role == "grocer" || npc_ent.job == "grocer") food_market_restock(npc_ent);
 }

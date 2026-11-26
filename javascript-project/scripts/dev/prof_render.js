@@ -2,7 +2,6 @@ const { chromium } = require("playwright");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-
 const ROOT = path.join(__dirname, "..", "..");
 const MIME = {
   ".html": "text/html",
@@ -31,7 +30,6 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
-
 const ZOOMS = [6, 10, 17, 26, 48];
 const RATES = [
   [1, "high-end"],

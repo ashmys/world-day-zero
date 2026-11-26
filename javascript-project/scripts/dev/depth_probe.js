@@ -2,31 +2,6 @@ var fs = require("fs"),
   path = require("path"),
   vm = require("vm");
 var root = path.join(__dirname, "..", "..");
-global.window = global;
-global.localStorage = {
-  _m: {},
-  getItem(k) {
-    return k in this._m ? this._m[k] : null;
-  },
-  setItem(k, v) {
-    this._m[k] = String(v);
-  },
-  removeItem(k) {
-    delete this._m[k];
-  },
-  clear() {
-    this._m = {};
-  },
-  get length() {
-    return Object.keys(this._m).length;
-  },
-  key(i) {
-    return Object.keys(this._m)[i] || null;
-  },
-};
-global.toast = function () {};
-global.btoa = (s) => Buffer.from(s, "binary").toString("base64");
-global.atob = (s) => Buffer.from(s, "base64").toString("binary");
 var files = [
   "core/rng.js",
   "core/core.js",
@@ -69,13 +44,39 @@ var files = [
   "core/bgm.js",
   "ui/bbcode.js",
 ];
+var found = null;
+
+global.window = global;
+global.localStorage = {
+  _m: {},
+  getItem(k) {
+    return k in this._m ? this._m[k] : null;
+  },
+  setItem(k, v) {
+    this._m[k] = String(v);
+  },
+  removeItem(k) {
+    delete this._m[k];
+  },
+  clear() {
+    this._m = {};
+  },
+  get length() {
+    return Object.keys(this._m).length;
+  },
+  key(i) {
+    return Object.keys(this._m)[i] || null;
+  },
+};
+global.toast = function () {};
+global.btoa = (s) => Buffer.from(s, "binary").toString("base64");
+global.atob = (s) => Buffer.from(s, "base64").toString("binary");
 files.forEach((f) => {
   vm.runInThisContext(fs.readFileSync(path.join(root, "scripts", f), "utf8"), { filename: f });
 });
 mods_load();
 build_pools();
 start_run({ mode: "normal", size: 3, permadeath: false, endless: false, npcs_on: true, origin: "reborn", cls: "sword", race: "human", seed: "depth-probe-1", dials: { mob: 1, loot: 1, danger: 1 }, flavor: { fan: 5, grim: 0, sys: 0 } });
-var found = null;
 for (var rad = 4; rad < 90 && !found; rad++)
   for (var dy = -rad; dy <= rad && !found; dy++)
     for (var dx = -rad; dx <= rad && !found; dx++) {

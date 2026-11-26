@@ -2,7 +2,7 @@
 
 "Unknown World" — open-world turn-based roguelike RPG in vanilla HTML/CSS/JS. No frameworks, no
 build step, no dependencies: double-click `index.html` and it runs from `file://`. Deliverable is
-this folder. Current version: v1.49.0 (see `docs/changelogs/v1.49.0.md`).
+this folder. Current version: v1.51.0 (see `docs/changelogs/v1.51.0.md`).
 
 ## Hard rules
 
@@ -14,30 +14,41 @@ this folder. Current version: v1.49.0 (see `docs/changelogs/v1.49.0.md`).
    globals included (STATE = game state, WORLD = world, SET = settings, REN = renderer).
 5. File size: aim 100-500 lines, hard max ~1000. Split oversized files into sibling modules.
 6. Vanilla JS only: no npm, no imports, no bundler. Plain `<script>` globals so `file://` works.
-   Web Workers are off the table (blocked on file://).
+   Web Workers are off the table (blocked on file://). Top-level `var` declarations come before
+   function declarations and one blank line separates functions — run
+   `python3 tests/python/organize_js.py scripts` after adding files (it reports any drift), and
+   keep the same discipline in Python with `python3 tests/python/style_py.py` (constants before
+   defs, no 1-char names, two blank lines between top-level defs, no tabs).
 7. No emoji anywhere. All art is one SVG icon per file under `assets/icons/<bucket>/<name>.svg`
    (buckets: ui/tiles/entity/items/object); new icon = drop the file + add the name to ICON_LIST in
    data_glyph.js and the name-to-bucket map when not ui. Tiles are line icons; entity/item/object
    icons are FILLED silhouettes (trees render filled because they are blocking obstacles). Draw via
    `icon_el` (DOM mask) or `draw_icon` (canvas, cached tint).
-8. After any change run `node tests/runner.js` — all green (730+ checks, ~25s). The long simulation
-   suites live in cat "bot" (test_game.js, test_features.js, reg/reg_v132.js random-input soak) and
-   are EXCLUDED from the default run; run them explicitly via `node tests/runner.js bot` or
-   `node tests/runner.js all` before shipping behavioral changes. Update the matching
-   `tests/test_*.js` or add a `tests/suites/reg/reg_<version>.js` suite for behavioral changes.
-   New reg suites go at the END of the SUITES table in tests/runner.js (order = RNG stream safety).
-   Never gate assertions behind chance() — retry-loop them instead.
+8. After any change run `node tests/runner.js` — all green (585+ checks, ~30s). The long
+   simulation suite lives in cat "bot" (test_game.js) and is EXCLUDED from the default run; run it
+   explicitly via `node tests/runner.js bot` or `node tests/runner.js all` before shipping
+   behavioral changes. Update the matching `tests/test_*.js` or add a
+   `tests/suites/reg/reg_<version>.js` suite for behavioral changes.
+9. Regression suites follow the changelog policy: keep the LAST 3 VERSIONS only (plus
+   `tests/suites/reg/reg_legacy.js`, the module that melted still-true structural guards from
+   retired suites). When v1.52 lands, delete reg_v148 and fold any still-relevant checks into
+   reg_legacy or the new suite. Version-specific dev probes follow the same rule.
+10. Suite top-level statements run ONCE per process against the preflight world — any probe that
+    must match a section's `sys_world(seed)` capture belongs INSIDE that section, never at file
+    top level (the shipped v1.50 debug zip broke every suite by hoisting captures).
 
 ## Script order manifest
 
 The load order lives twice and must stay in sync: the `<script>` tags in `index.html` and the
-`game_files` array in `tests/runner.js`. Order: core (rng, core, audio, bgm, vfs) -> data (names,
-classes, world, mobs, bp, items, tree, story, ach, glyph, pools) -> desc -> gen -> world -> town ->
-path -> store -> mods -> fx -> combat -> fauna -> campaign -> items -> tilework -> container ->
-terrain_live -> skills -> walk -> travel -> events -> talk -> dialog -> quests -> needs -> game ->
-chat -> render -> render_tex -> render_sec -> bbcode -> input -> input_keys -> ui_keys -> ui ->
-ui_vtabs -> ui_log -> ui_chat -> ui_tips -> ui_boot -> ui_quests -> ui_inspect -> ui_talk ->
-ui_trade -> ui_cont -> ui_panels -> ui_inv -> ui_create -> ui_saves -> ui_mods -> main.
+`game_files` array in `tests/runner.js` (the runner also needs the DOM stub + preflight world to
+run headless — keep both manifests identical when adding a file). Order: core (rng, core, audio,
+sfx_voices, sfx_names, bgm, vfs) -> data (names, classes, world, mobs, bp, items, tree, story, ach,
+glyph, pools) -> desc -> gen (+gen_stock, gen_fauna) -> world (+world_town, world_poi, world_live,
+world_tile, world_view, world_region, world_plan) -> town (+town_stamp) -> path -> store -> mods ->
+fx -> combat (+combat_life) -> fauna -> adventurer -> campaign -> items -> tilework -> container ->
+terrain_live -> skills -> walk -> travel -> events -> talk -> dialog -> quests -> needs -> game
+(+game_items, game_act) -> chat -> render (+render_tex, render_draw, render_sec, render_sec_comp,
+render_perf) -> bbcode -> input (+input_keys, ui_keys) -> ui (+ui_*, ui_forge) -> main.
 
 ## Where the knowledge lives (do not duplicate it here)
 
@@ -48,8 +59,8 @@ ui_trade -> ui_cont -> ui_panels -> ui_inv -> ui_create -> ui_saves -> ui_mods -
   adding/renaming globals or functions.
 - `docs/gotchas.md` — render caches, LRU rules, world layers, touch input, UI patterns, audio.
 - `docs/content-and-testing.md` — content recipes, carry/needs invariants, testing conventions.
-- `docs/changelogs/` — one markdown file per minor version with the behavioral deltas. Keep only the
-  last 3 version files; delete the oldest beyond that.
+- `docs/changelogs/` — one markdown file per minor version with the behavioral deltas. Keep only
+  the last 3 version files; delete the oldest beyond that.
 - `README.md` — player-facing feature description; keep it current with the version.
 
 Document behavioral changes in `docs/changelogs/<version>.md`, not in AGENTS.md. AGENTS.md is rules
@@ -67,10 +78,11 @@ only: keep it under 100 lines with no line over 300 characters.
    summaries re-enter as if new.
 4. Before changing any shared function's signature, grep ALL call sites and list them in
    AGENT_NOTES.md. Prefer gating at call sites over adding required parameters (see gotchas:
-   "Gate entity drawing in the draw_tiles collector"). reg_v141 fails on extra-argument calls.
-5. Verify: `node scripts/dev/name_check.js` then `node tests/runner.js` (default), plus
-   `node tests/runner.js bot` for behavioral changes. Add or update a reg suite for the bug
-   (rule 8); a bug without a failing-then-passing test is not fixed.
+   "Gate entity drawing in the draw_tiles collector"). The arity guards now live in reg_legacy.
+5. Verify: `node scripts/dev/name_check.js`, `python3 tests/python/style_py.py`, then
+   `node tests/runner.js` (default), plus `node tests/runner.js bot` for behavioral changes. Add
+   or update a reg suite for the bug (rule 8); a bug without a failing-then-passing test is not
+   fixed.
 
 ## Version invariants worth remembering
 
@@ -88,3 +100,14 @@ only: keep it under 100 lines with no line over 300 characters.
 - Fog alphas: fog_unexplored_alpha (surface SET.fog_shade, caves 255), fog_rough_alpha,
   fog_shadow_alpha; all touch FOG_EPOCH via fog_touch() when changed.
 - Saves: save payload v7; new STATE fields need a default in state_migrate for old saves.
+- Towns keep TWO shopkeepers: role "merch" is the general merchant, role "grocer" runs the food
+  market (restock, wages, townfolk meals). TOWN_SPEC_ROLES lists both; town_role_bld anchors the
+  grocer at a market stall when the tier has one.
+- Furniture: tile "u" holds a deterministic chest object (obj_at_calc) — town houses, the magic
+  tower and cache events included. town_chest_spot claims an in-house "u" chest for an npc's town
+  chest (locked while the owner lives via STATE.town_chests); other "u" chests open like wild
+  chests. Chests are solid but not blocking (walkable-on), so stamps and pathing are unchanged.
+- Inspect (the eye overlay): inspect_toggle (silent), HIGHLIGHT.on flag, Alt in input_keys.js.
+  mark_tile_kind classifies: foe (ent_is_visible-gated set), item (ground), act (obj verb "open"
+  or MARK_ACT_CHARS tiles), obs (block objects). ren_draw_marks gates VIS + lit_here per tile,
+  skips the quest map panel, and paints via mark_batch_frame paths — keep it batched.

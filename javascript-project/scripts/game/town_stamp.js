@@ -384,6 +384,12 @@ function town_role_bld(role, by_kind) {
   if (role == "elder") want = "hall";
   if (role == "merch") want = "shop";
   if (role == "heal") want = "inn";
+  if (role == "grocer") {
+    if (by_kind["stall"] && by_kind["stall"].length) return by_kind["stall"][0];
+    var shops = by_kind["shop"] || [];
+    if (shops.length > 1) return shops[1];
+    return null;
+  }
   if (!want || !by_kind[want]) return null;
   return by_kind[want][0];
 }

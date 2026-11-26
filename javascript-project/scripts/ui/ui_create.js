@@ -1,4 +1,5 @@
 var CRE = null;
+
 function new_run_screen() {
   var app = elid("app");
   app.innerHTML = "";
@@ -66,6 +67,7 @@ function new_run_screen() {
   elm.appendChild(btnrow);
   app.appendChild(elm);
 }
+
 function create_screen(mode, tpl) {
   var md = mode_def(mode);
   CRE = {
@@ -105,6 +107,7 @@ function create_screen(mode, tpl) {
   if (md && md.name) CRE.mode_name = md.name;
   create_render();
 }
+
 function create_steps() {
   var list = [
     { id: "identity", name: "Identity" },
@@ -117,6 +120,7 @@ function create_steps() {
   list.push({ id: "review", name: "Review" });
   return list;
 }
+
 function create_step_valid(stp) {
   if (stp.id == "identity") {
     var age_val = parseInt(CRE.age, 10);
@@ -124,6 +128,7 @@ function create_step_valid(stp) {
   }
   return true;
 }
+
 function create_skill_left() {
   var left = start_skill_budget();
   CRE.skills.forEach((sid) => {
@@ -134,9 +139,11 @@ function create_skill_left() {
   });
   return left;
 }
+
 function create_base() {
   return create_base_stats({ sex: CRE.sex, body: CRE.body, age: CRE.age, cls: CRE.cls, race: CRE.race, org: CRE.org });
 }
+
 function create_attr_notes() {
   var out = [];
   var tmp_r = POOLS.races.find((wx) => wx.id == CRE.race);
@@ -153,11 +160,13 @@ function create_attr_notes() {
   if (tmp_o) out.push({ src: "Origin — " + tmp_o.name, mods: tmp_o.mods || {} });
   return out;
 }
+
 function sex_label(sex) {
   var out = "Female";
   if (sex == "male") out = "Male";
   return out;
 }
+
 function mods_text(mods) {
   var parts = [];
   var names = { str: "STR", agi: "AGI", int: "INT", vit: "VIT", luk: "LUK", def: "DEF" };
@@ -170,6 +179,7 @@ function mods_text(mods) {
   if (!parts.length) return "no stat change";
   return parts.join(", ");
 }
+
 function create_render() {
   var app = elid("app");
   app.innerHTML = "";
@@ -229,6 +239,7 @@ function create_render() {
   elm.appendChild(nav);
   app.appendChild(elm);
 }
+
 function create_step_identity(elm) {
   elm.appendChild(elv("h3", "sh", "Name"));
   var nrow = elv("div", "nrow");
@@ -320,6 +331,7 @@ function create_step_identity(elm) {
   });
   elm.appendChild(pg);
 }
+
 function create_step_blood(elm) {
   elm.appendChild(elv("h3", "sh", "Race"));
   var rgrid = elv("div", "cgrid");
@@ -360,6 +372,7 @@ function create_step_blood(elm) {
   elm.appendChild(ogrid);
   elm.appendChild(elv("div", "mini locknote", "Locked origins unlock through achievements."));
 }
+
 function create_step_class(elm) {
   elm.appendChild(elv("div", "mini", "One table now: every class carries its own passive talent and active skills. Pick the life your character led."));
   var cg = elv("div", "cgrid");
@@ -393,6 +406,7 @@ function create_step_class(elm) {
     elm.appendChild(info);
   }
 }
+
 function create_drop_granted_skills() {
   var own_c = POOLS.classes.find((wx) => wx.id == CRE.cls);
   if (!own_c) return;
@@ -401,6 +415,7 @@ function create_drop_granted_skills() {
   if (own_c.passive) ids.push(own_c.passive.id);
   CRE.skills = CRE.skills.filter((sid) => ids.indexOf(sid) < 0);
 }
+
 function create_step_attrs(elm) {
   elm.appendChild(elv("h3", "sh", "Attribute Points (5 to add)"));
   elm.appendChild(
@@ -459,6 +474,7 @@ function create_step_attrs(elm) {
   elm.appendChild(prow);
   elm.appendChild(plbl);
 }
+
 function create_step_skills(elm) {
   var left = create_skill_left();
   elm.appendChild(elv("h3", "sh", "Starting Skills — " + left + " skill points"));
@@ -530,6 +546,7 @@ function create_step_skills(elm) {
     elm.appendChild(grid);
   });
 }
+
 function create_step_world(elm) {
   elm.appendChild(elv("h3", "sh", "World rules"));
   [
@@ -616,6 +633,7 @@ function create_step_world(elm) {
   });
   elm.appendChild(checks);
 }
+
 function create_step_review(elm) {
   var base = create_base();
   var sum = elv("div", "li");
@@ -685,10 +703,12 @@ function create_step_review(elm) {
     elv("div", "mini", "Saving is optional — a template keeps the name, look, race, origin, class, stat points and starting skills so the next run can begin from it. Skip it and nothing is stored."),
   );
 }
+
 function template_list() {
   if (!Array.isArray(SET.templates)) SET.templates = [];
   return SET.templates;
 }
+
 function template_screen(mode, sel_id) {
   var app = elid("app");
   app.innerHTML = "";
@@ -763,6 +783,7 @@ function template_screen(mode, sel_id) {
   elm.appendChild(btnrow);
   app.appendChild(elm);
 }
+
 function template_begin(mode, tpl) {
   var pts = { str: 0, agi: 0, int: 0, vit: 0, luk: 0 };
   if (tpl.pts) {
@@ -796,6 +817,7 @@ function template_begin(mode, tpl) {
     },
   });
 }
+
 function template_save() {
   if (!CRE) return;
   var tpls = template_list();
@@ -821,11 +843,13 @@ function template_save() {
   CRE.tpl_id = row.id;
   notify("Template saved: " + row.name);
 }
+
 function create_seed_value(seedin) {
   if (!seedin) return null;
   if (!seedin.value) return null;
   return seedin.value;
 }
+
 function create_begin() {
   create_drop_granted_skills();
   var mix = (DATA.flavors.find((tmp_f) => tmp_f.id == "mixall") || DATA.flavors[6]).mix;
@@ -862,6 +886,7 @@ function create_begin() {
     },
   });
 }
+
 function random_run_opts(seed_val) {
   set_seed("chaos" + (Date.now() % 999999));
   var r_cls = pick(POOLS.classes.filter((wx) => wx.hero != 0)).id;

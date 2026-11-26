@@ -2,6 +2,7 @@ var OBJ_REGROW_MIN = 480;
 var OBJ_REGROW_MAX = 1440;
 var GROW_CAP_PER_CHUNK = 12;
 var GROW_TICK_TURNS = 40;
+
 function obj_regrow_schedule(wx, wy, kind) {
   if (!STATE) return;
   var def = kind ? DATA.objs[kind] : null;
@@ -13,17 +14,20 @@ function obj_regrow_schedule(wx, wy, kind) {
     z: WORLD.z || 0,
   };
 }
+
 function regrow_key_z(key, row) {
   var zpos = key.indexOf(":");
   if (zpos >= 0) return +key.slice(0, zpos);
   return (row && row.z) || 0;
 }
+
 function regrow_key_xy(key) {
   var zpos = key.indexOf(":");
   var xy = zpos >= 0 ? key.slice(zpos + 1) : key;
   var bits = xy.split(",");
   return { x: +bits[0], y: +bits[1] };
 }
+
 function obj_regrow_tick() {
   if (!STATE || !STATE.obj_regrow) return 0;
   var made = 0;
@@ -48,22 +52,26 @@ function obj_regrow_tick() {
   if (made && typeof fov == "function") fov();
   return made;
 }
+
 function grow_kind_for(ch) {
   if (ch == "g" || ch == "f") return "tree";
   if (ch == "k" || ch == "M" || ch == "h") return "rock";
   if (ch == "m") return "flower";
   return null;
 }
+
 function grow_count_bump(cx, cy, val) {
   STATE.grow_count = STATE.grow_count || {};
   var key = cx + "," + cy;
   STATE.grow_count[key] = (STATE.grow_count[key] || 0) + val;
   return STATE.grow_count[key];
 }
+
 function grow_count_of(cx, cy) {
   STATE.grow_count = STATE.grow_count || {};
   return STATE.grow_count[cx + "," + cy] || 0;
 }
+
 function terrain_growth_tick() {
   if (!STATE || STATE.phase != "play" || WORLD.z >= 1) return;
   var hero_ent = hero();

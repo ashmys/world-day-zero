@@ -1,0 +1,5 @@
+# Keep Windows scripts runnable: cmd.exe misparses batch files with LF endings
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf

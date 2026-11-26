@@ -20,11 +20,11 @@
 }
 .instx .nm {
         font-weight: 700;
-        font-size: 13.5px;
+        font-size: calc(13.5px * var(--fs, 1));
 }
 .instx .ds {
         color: var(--mut);
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         line-height: 1.45;
         margin-top: 2px;
 }
@@ -34,7 +34,7 @@
         border-radius: 6px;
         padding: 7px 9px;
         margin-bottom: 7px;
-        font-size: 12.5px;
+        font-size: calc(12.5px * var(--fs, 1));
         min-width: 0;
 }
 .li .row {
@@ -55,25 +55,25 @@
 }
 .li .ds {
         color: var(--mut);
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         margin-top: 2px;
         overflow-wrap: anywhere;
 }
 .mini {
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         color: var(--mut);
 }
 .tag {
         display: inline-block;
         padding: 0 7px;
         border-radius: 9px;
-        font-size: 10.5px;
+        font-size: calc(10.5px * var(--fs, 1));
         border: 1px solid var(--line);
         color: var(--mut);
         margin-right: 4px;
 }
 h3.sh {
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         letter-spacing: 1.5px;
         color: var(--mut);
         text-transform: uppercase;
@@ -169,7 +169,7 @@ h3.sh:first-child {
         border-radius: 8px;
         min-width: 0;
         min-height: 46px;
-        font-size: 9px;
+        font-size: calc(9px * var(--fs, 1));
         color: var(--mut);
         justify-content: center;
 }
@@ -198,7 +198,7 @@ h3.sh:first-child {
         overflow: hidden;
         text-overflow: ellipsis;
         max-width: 100%;
-        font-size: 8.5px;
+        font-size: calc(8.5px * var(--fs, 1));
         pointer-events: none;
 }
 .gearfilter {
@@ -211,7 +211,7 @@ h3.sh:first-child {
         border-radius: 8px;
         background: var(--bar);
         color: var(--ink);
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
 }
 .gearfilter span {
         flex: 1;
@@ -220,7 +220,7 @@ h3.sh:first-child {
 .gearfilter button {
         min-height: 0;
         padding: 3px 9px;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
 }
 .bagctrl {
         margin-bottom: 8px;
@@ -233,12 +233,12 @@ h3.sh:first-child {
 }
 .bagrow button {
         padding: 2px 8px;
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
 }
 .bagrow select.bagsort {
         width: auto;
         padding: 2px 6px;
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         margin-left: auto;
 }
 .carryrow {
@@ -252,7 +252,7 @@ h3.sh:first-child {
 }
 .carryrow .clbl {
         font-weight: 700;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         color: var(--mut);
         width: 48px;
         white-space: nowrap;
@@ -289,7 +289,7 @@ h3.sh:first-child {
         justify-content: center;
         border: 1px solid var(--line);
         border-radius: 5px;
-        font-size: 10.5px;
+        font-size: calc(10.5px * var(--fs, 1));
         color: transparent;
         padding: 0 4px;
 }
@@ -320,7 +320,7 @@ h3.sh:first-child {
 }
 #logv {
         font-family: ui-monospace, Consolas, monospace;
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
         line-height: 1.55;
 }
 #logv .ln {
@@ -384,7 +384,7 @@ h3.sh:first-child {
         border-radius: 6px;
         color: var(--ink);
         padding: 7px 10px;
-        font-size: 13px;
+        font-size: calc(13px * var(--fs, 1));
         font-family: inherit;
 }
 .chatrow .chatinp:focus {
@@ -393,7 +393,7 @@ h3.sh:first-child {
 }
 .chatrow .chatsend {
         padding: 7px 14px;
-        font-size: 13px;
+        font-size: calc(13px * var(--fs, 1));
 }
 #tip {
         position: fixed;
@@ -402,7 +402,7 @@ h3.sh:first-child {
         border: 1px solid var(--line);
         border-radius: 6px;
         padding: 6px 9px;
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         line-height: 1.5;
         color: var(--ink);
         max-width: 264px;
@@ -420,7 +420,7 @@ h3.sh:first-child {
 .kv {
         display: flex;
         justify-content: space-between;
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
         padding: 2px 0;
 }
 .kv b {
@@ -452,7 +452,7 @@ h3.sh:first-child {
         padding: 12px 16px;
         border-bottom: 1px solid var(--line);
         font-weight: 700;
-        font-size: 15px;
+        font-size: calc(15px * var(--fs, 1));
 }
 .modal .mh .x {
         margin-left: auto;
@@ -460,7 +460,7 @@ h3.sh:first-child {
         color: var(--mut);
         border: 0;
         background: none;
-        font-size: 16px;
+        font-size: calc(16px * var(--fs, 1));
 }
 .modal .mb {
         padding: 14px 16px;
@@ -520,7 +520,7 @@ body.light .modal.sheet {
         background: transparent;
         padding: 9px 6px;
         color: var(--mut);
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
         white-space: nowrap;
 }
 .tabsrow button.on {
@@ -532,7 +532,7 @@ body.light .modal.sheet {
 }
 .frow label {
         display: block;
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         color: var(--mut);
         margin-bottom: 3px;
 }
@@ -562,14 +562,14 @@ body.light .modal.sheet {
 }
 .ach .nm {
         font-weight: 700;
-        font-size: 12.5px;
+        font-size: calc(12.5px * var(--fs, 1));
 }
 .ach.on .nm {
         color: var(--gold);
 }
 .ach .ds {
         color: var(--mut);
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
 }
 #toasts {
         position: fixed;
@@ -589,7 +589,7 @@ body.light .modal.sheet {
         color: var(--ink);
         border-radius: 8px;
         padding: 7px 16px;
-        font-size: 13px;
+        font-size: calc(13px * var(--fs, 1));
         opacity: 0;
         transition: opacity 0.3s;
         cursor: pointer;
@@ -604,20 +604,20 @@ body.light .modal.sheet {
 .toastn {
         margin-left: 6px;
         color: var(--mut);
-        font-size: 10.5px;
+        font-size: calc(10.5px * var(--fs, 1));
 }
 .endcard {
         text-align: center;
         padding: 10px 0;
 }
 .endcard h2 {
-        font-size: 22px;
+        font-size: calc(22px * var(--fs, 1));
         color: var(--gold);
         margin-bottom: 4px;
 }
 .endcard .deathcause {
         color: #ff8f7a;
-        font-size: 13.5px;
+        font-size: calc(13.5px * var(--fs, 1));
         font-weight: 700;
         padding: 6px 10px;
         border: 1px solid rgba(224, 86, 86, 0.45);
@@ -628,12 +628,12 @@ body.light .modal.sheet {
         color: var(--ink);
         text-align: left;
         margin: 10px 0;
-        font-size: 13.5px;
+        font-size: calc(13.5px * var(--fs, 1));
         line-height: 1.65;
 }
 .endcard .st {
         color: var(--mut);
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         margin-top: 12px;
         line-height: 1.8;
 }
@@ -700,15 +700,15 @@ body.light .modal.sheet {
                 padding: 8px 0;
         }
         .menu h1 {
-                font-size: 22px;
+                font-size: calc(22px * var(--fs, 1));
         }
         .menu .sub {
                 margin: 4px 0 6px;
-                font-size: 12px;
+                font-size: calc(12px * var(--fs, 1));
         }
         .menu .saveinfo {
                 margin: 0 0 12px;
-                font-size: 10.5px;
+                font-size: calc(10.5px * var(--fs, 1));
         }
         .menu .stack {
                 flex-direction: row;
@@ -718,7 +718,7 @@ body.light .modal.sheet {
         }
         .menu .stack button {
                 padding: 8px 14px;
-                font-size: 13px;
+                font-size: calc(13px * var(--fs, 1));
         }
         .menu .stack button .cwhen {
                 display: none;
@@ -743,11 +743,11 @@ body.light .modal.sheet {
                 padding: 6px 0 30px;
         }
         .create h1 {
-                font-size: 18px;
+                font-size: calc(18px * var(--fs, 1));
         }
         .create h3.sh {
                 margin: 7px 0 4px;
-                font-size: 10px;
+                font-size: calc(10px * var(--fs, 1));
         }
         .create .seedin {
                 margin: 6px 0 2px;
@@ -760,7 +760,7 @@ body.light .modal.sheet {
                 gap: 8px;
         }
         .create .frow label {
-                font-size: 10.5px;
+                font-size: calc(10.5px * var(--fs, 1));
                 margin: 0;
                 flex: none;
                 width: 76px;
@@ -771,13 +771,13 @@ body.light .modal.sheet {
         }
         .create .frow .opts button {
                 padding: 2px 6px;
-                font-size: 10.5px;
+                font-size: calc(10.5px * var(--fs, 1));
         }
         .create .checks {
                 flex-wrap: wrap;
         }
         .create .checks label {
-                font-size: 11px;
+                font-size: calc(11px * var(--fs, 1));
                 margin-right: 10px;
         }
         .create h1 {
@@ -792,7 +792,7 @@ body.light .modal.sheet {
         }
         .create .frow .opts button {
                 padding: 2px 5px;
-                font-size: 10px;
+                font-size: calc(10px * var(--fs, 1));
         }
         .create .ccols {
                 flex-direction: row;
@@ -806,7 +806,7 @@ body.light .modal.sheet {
                 gap: 4px;
         }
         .create .pgrid button {
-                font-size: 16px;
+                font-size: calc(16px * var(--fs, 1));
                 padding: 2px 6px;
         }
         .create .cgrid {
@@ -818,10 +818,10 @@ body.light .modal.sheet {
                 gap: 1px;
         }
         .create .card .ce {
-                font-size: 19px;
+                font-size: calc(19px * var(--fs, 1));
         }
         .create .card .cn {
-                font-size: 8.5px;
+                font-size: calc(8.5px * var(--fs, 1));
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
@@ -840,7 +840,7 @@ body.light .modal.sheet {
         }
         .create .ptrow span {
                 width: auto;
-                font-size: 10.5px;
+                font-size: calc(10.5px * var(--fs, 1));
         }
         .create .ptrow button {
                 width: 24px;
@@ -848,7 +848,7 @@ body.light .modal.sheet {
         }
         .create .ptrow b {
                 width: 20px;
-                font-size: 12px;
+                font-size: calc(12px * var(--fs, 1));
         }
         .create .mini {
                 margin: 2px 0;
@@ -893,12 +893,12 @@ body.light .modal.sheet {
 }
 .logbar2 button {
         padding: 3px 10px;
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
 }
 .logv.dbg,
 .dbg {
         font-family: ui-monospace, Consolas, monospace;
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         max-height: 50vh;
         overflow: auto;
         background: var(--card2);
@@ -957,20 +957,20 @@ body.light .modal.sheet {
         background: var(--bar2);
         border: 1px solid var(--acc);
         border-radius: 8px;
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
         color: var(--ink);
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
         white-space: nowrap;
 }
 .tgtchip button {
         padding: 3px 10px;
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
 }
 .ver {
         position: absolute;
         right: 12px;
         bottom: 10px;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         color: var(--mut);
         letter-spacing: 0.4px;
         user-select: text;
@@ -1009,11 +1009,11 @@ body.light .modal.sheet {
         justify-content: flex-start;
 }
 .modewall .modecard .mcname {
-        font-size: 17px;
+        font-size: calc(17px * var(--fs, 1));
         letter-spacing: 0.4px;
 }
 .modewall .modecard .mcdesc {
-        font-size: 12.5px;
+        font-size: calc(12.5px * var(--fs, 1));
         line-height: 1.5;
 }
 .modewall .modecard .mclocktxt {
@@ -1031,7 +1031,7 @@ body.light .modal.sheet {
 .modewidebtns button {
         min-width: 160px;
         padding: 11px 18px;
-        font-size: 15px;
+        font-size: calc(15px * var(--fs, 1));
 }
 .modegrid {
         display: grid;
@@ -1070,7 +1070,7 @@ body.light .modal.sheet {
 }
 .mcname {
         font-weight: 700;
-        font-size: 13.5px;
+        font-size: calc(13.5px * var(--fs, 1));
         flex: 1;
 }
 .mclock {
@@ -1078,7 +1078,7 @@ body.light .modal.sheet {
         color: var(--mut);
 }
 .mcdesc {
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         line-height: 1.45;
         color: var(--mut);
 }
@@ -1088,7 +1088,7 @@ body.light .modal.sheet {
 }
 .herocard .lvltag {
         color: var(--gold);
-        font-size: 14px;
+        font-size: calc(14px * var(--fs, 1));
 }
 .xprow {
         align-items: center;
@@ -1112,7 +1112,7 @@ body.light .modal.sheet {
 }
 .qarow .qa {
         padding: 2px 7px;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         min-width: 0;
         min-height: 0;
         flex: none;
@@ -1136,7 +1136,7 @@ button.arm {
         display: inline-block;
         padding: 1px 8px;
         border-radius: 9px;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         font-weight: 600;
         letter-spacing: 0.2px;
         white-space: nowrap;
@@ -1175,7 +1175,7 @@ button.arm {
         white-space: nowrap;
 }
 .saysay {
-        font-size: 13.5px;
+        font-size: calc(13.5px * var(--fs, 1));
         line-height: 1.5;
         border-left: 3px solid var(--gold);
         margin: 6px 0;
@@ -1201,7 +1201,7 @@ button.arm {
 }
 .create2 .sub {
         margin: 4px 0 10px;
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
         color: var(--mut);
         text-align: center;
 }
@@ -1229,7 +1229,7 @@ button.arm {
 }
 .pagenav button {
         padding: 2px 10px;
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         min-height: 0;
         min-width: 0;
 }
@@ -1250,7 +1250,7 @@ button.arm {
         display: flex;
         align-items: center;
         text-align: left;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         letter-spacing: 1.2px;
         text-transform: uppercase;
         color: var(--mut);
@@ -1352,20 +1352,20 @@ button.arm {
         border-radius: 999px;
         background: var(--bar);
         color: var(--ink);
-        font-size: 10.5px;
+        font-size: calc(10.5px * var(--fs, 1));
         white-space: nowrap;
 }
 @media (max-width: 640px) {
         .menuboard .tabsrow button {
                 padding: 10px 4px;
-                font-size: 11.5px;
+                font-size: calc(11.5px * var(--fs, 1));
         }
         .vtabrow {
                 flex: 0 0 92px;
         }
         .vtabbtn {
                 padding: 9px 7px;
-                font-size: 11.5px;
+                font-size: calc(11.5px * var(--fs, 1));
         }
 }
 
@@ -1395,7 +1395,7 @@ button.arm {
         border-radius: 8px;
         background: transparent;
         color: var(--mut);
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
         white-space: nowrap;
 }
 .vtabbtn.on {
@@ -1452,7 +1452,7 @@ button.arm {
 }
 .qmaprow .qdist {
         display: block;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         color: var(--mut);
 }
 .maplegend {
@@ -1468,7 +1468,7 @@ button.arm {
         border-radius: 999px;
         background: var(--bar);
         color: var(--ink);
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
 }
 
 .invrow {
@@ -1504,7 +1504,7 @@ button.arm {
         flex: none;
         white-space: nowrap;
         color: var(--mut);
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         margin-left: auto;
 }
 .invrow:hover {
@@ -1559,7 +1559,7 @@ button.arm {
         background: var(--bar);
         border: 1px solid var(--gold);
         color: var(--ink);
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
         opacity: 0.92;
 }
 .instats .kv {
@@ -1567,7 +1567,7 @@ button.arm {
         justify-content: space-between;
         gap: 10px;
         padding: 2px 0;
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
         border-bottom: 1px dashed var(--line);
 }
 
@@ -1582,10 +1582,10 @@ button.arm {
                 padding: 12px 10px;
         }
         .modewall .modecard .mcname {
-                font-size: 14px;
+                font-size: calc(14px * var(--fs, 1));
         }
         .modewall .modecard .mcdesc {
-                font-size: 11px;
+                font-size: calc(11px * var(--fs, 1));
         }
         .modewidebtns button {
                 min-width: 120px;
@@ -1615,7 +1615,7 @@ button.arm {
         min-width: 86px;
         max-width: 170px;
         padding: 3px 7px;
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         height: 26px;
 }
 .qftags.qftagsline {
@@ -1637,7 +1637,7 @@ button.arm {
 .qftags.qftagsline button {
         flex: none;
         padding: 2px 8px;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         min-height: 0;
         min-width: 0;
         border-radius: 999px;
@@ -1647,14 +1647,14 @@ button.arm {
         flex: none;
         width: auto;
         padding: 2px 5px;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         height: 26px;
         min-width: 74px;
 }
 .qfrow2 .qfdir {
         flex: none;
         padding: 2px 8px;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         min-height: 0;
         border-radius: 6px;
 }
@@ -1665,7 +1665,7 @@ button.arm {
 
 /* backup carry slots inside the gear doll */
 .slotbox.backupslotbox .slotlbl {
-        font-size: 8.5px;
+        font-size: calc(8.5px * var(--fs, 1));
 }
 .geardoll .slotbox.backupslotbox {
         border-style: dashed;
@@ -1679,7 +1679,7 @@ button.arm {
 }
 .qftags button {
         padding: 2px 9px;
-        font-size: 11.5px;
+        font-size: calc(11.5px * var(--fs, 1));
         min-height: 0;
         min-width: 0;
         border-radius: 999px;
@@ -1697,7 +1697,7 @@ button.arm {
         width: 30px;
         min-width: 30px;
         padding: 2px 0;
-        font-size: 14px;
+        font-size: calc(14px * var(--fs, 1));
         font-weight: 700;
         line-height: 1.2;
         min-height: 0;
@@ -1731,7 +1731,7 @@ button.arm {
 }
 .qmaprow .qdesc {
         display: block;
-        font-size: 11px;
+        font-size: calc(11px * var(--fs, 1));
         line-height: 1.45;
         color: var(--mut);
         margin-top: 3px;
@@ -1806,7 +1806,7 @@ button.arm {
         box-shadow: inset 0 0 0 2px var(--acc);
 }
 .create2 h1 {
-        font-size: 30px;
+        font-size: calc(30px * var(--fs, 1));
 }
 .create2 .sub {
         text-align: center;
@@ -1818,7 +1818,7 @@ button.arm {
         padding: 9px 11px;
 }
 .create2 .card .cd {
-        font-size: 10.5px;
+        font-size: calc(10.5px * var(--fs, 1));
 }
 .create2 .btnrow {
         position: sticky;
@@ -1827,12 +1827,21 @@ button.arm {
         padding: 10px 0 2px;
 }
 
-/* v1.38: action-bar shortcut editor reorder controls */
+/* action-bar shortcut editor rows */
 .shcell {
         display: flex;
         flex-direction: row;
         align-items: stretch;
         gap: 4px;
+}
+.shcell.dragging {
+        position: fixed;
+        z-index: 60;
+        pointer-events: none;
+        opacity: 0.85;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+        background: var(--bar2, #16181d);
+        border-radius: 8px;
 }
 .shcell .shmain {
         display: flex;
@@ -1844,25 +1853,6 @@ button.arm {
         min-width: 0;
         width: auto;
 }
-.shorder {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        width: 30px;
-        flex: none;
-}
-.shorder button {
-        flex: 1;
-        min-height: 0;
-        min-width: 0;
-        padding: 0 2px;
-        font-size: 11px;
-        line-height: 1.2;
-}
-.shorder button:disabled {
-        opacity: 0.35;
-}
-
 /* v1.38: item panels pin Prev/Next to the bottom, rows fill the space between */
 .invfill,
 .colfill {
@@ -1886,7 +1876,7 @@ button.arm {
         flex: 1;
         min-height: 32px;
         padding: 5px 12px;
-        font-size: 12.5px;
+        font-size: calc(12.5px * var(--fs, 1));
 }
 .equipbody .invside {
         display: flex;
@@ -1957,14 +1947,14 @@ button.arm {
         padding: 4px 10px;
         border: 1px solid var(--line2);
         border-radius: 999px;
-        font-size: 13px;
+        font-size: calc(13px * var(--fs, 1));
         color: var(--dim);
         background: var(--bar2);
         white-space: nowrap;
 }
 .create2 .crestep .num {
         font-weight: 700;
-        font-size: 12px;
+        font-size: calc(12px * var(--fs, 1));
         opacity: 0.85;
 }
 .create2 .crestep.on {
@@ -1985,7 +1975,7 @@ button.arm {
                 left: 6px;
         }
         .create2 .crestep {
-                font-size: 12px;
+                font-size: calc(12px * var(--fs, 1));
                 padding: 3px 8px;
         }
         .create2 .crenav {

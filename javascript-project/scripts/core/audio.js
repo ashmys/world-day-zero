@@ -8,6 +8,7 @@ var AUD = {
   bgm_kind: null,
   amb_kind: null,
 };
+
 AUD.init = function () {
   if (AUD.on) return;
   AUD.on = true;

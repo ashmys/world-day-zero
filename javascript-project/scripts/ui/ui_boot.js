@@ -1,17 +1,21 @@
 var BOOT = { n: 0, total: 0, flow: false };
+
 function boot_msg(mob_ent) {
   var el = elid("bootmsg");
   if (el) el.textContent = mob_ent;
 }
+
 function boot_total(npc_ent) {
   BOOT.total = npc_ent;
   boot_progress(null);
 }
+
 function boot_step(msg) {
   BOOT.n++;
   boot_progress(msg);
   boot_note(msg);
 }
+
 function boot_note(msg) {
   if (!msg) return;
   var list = elid("bootlist");
@@ -21,12 +25,14 @@ function boot_note(msg) {
   while (list.children.length > 60) list.removeChild(list.firstChild);
   list.scrollTop = list.scrollHeight;
 }
+
 function boot_progress(msg) {
   var pct = BOOT.total ? Math.min(100, Math.round((100 * BOOT.n) / BOOT.total)) : 0;
   var tmp_f = elid("bootfill");
   if (tmp_f) tmp_f.style.width = pct + "%";
   if (msg) boot_msg(msg);
 }
+
 function boot_show(msg) {
   var tmp_b = elid("boot");
   if (!tmp_b) return;
@@ -42,6 +48,7 @@ function boot_show(msg) {
   }
   boot_progress(null);
 }
+
 function boot_hide() {
   var tmp_b = elid("boot");
   if (!tmp_b) return;
@@ -51,9 +58,11 @@ function boot_hide() {
     if (!BOOT.flow) tmp_b.classList.add("hide");
   }, 500);
 }
+
 function boot_after_paint(fn) {
   requestAnimationFrame(() => setTimeout(fn, 20));
 }
+
 function run_begin(obj) {
   boot_show("Shaping the world");
   boot_after_paint(() => {
@@ -76,6 +85,7 @@ function run_begin(obj) {
     intro_show();
   });
 }
+
 function intro_show() {
   if (!STATE || STATE.intro_seen || !STATE.lore) return;
   STATE.intro_seen = 1;
@@ -114,6 +124,7 @@ function intro_show() {
     },
   ]);
 }
+
 function menu_rerender_if_visible() {
   if (typeof document == "undefined" || typeof render_menu != "function") return;
   var app = elid("app");
@@ -121,6 +132,7 @@ function menu_rerender_if_visible() {
   if (STATE && STATE.phase == "play") return;
   render_menu();
 }
+
 function run_load(slot) {
   boot_show("Restoring the world");
   boot_after_paint(() => {

@@ -21,6 +21,7 @@ function fauna_step_away(mob_ent, threat_pos) {
   ix_move(mob_ent, ox, oy);
   return true;
 }
+
 function fauna_threat(mob_ent) {
   var hero_ent = hero();
   var best = null,
@@ -52,6 +53,7 @@ function fauna_threat(mob_ent) {
   if (bd > mob_sight(mob_ent) + 2) return null;
   return best;
 }
+
 function fauna_flee(mob_ent) {
   var threat = fauna_threat(mob_ent);
   if (!threat && mob_ent.fear) threat = { kind: "fear", ent: null, pos: mob_ent.fear };
@@ -63,6 +65,7 @@ function fauna_flee(mob_ent) {
   if (near || mob_ent.hp < mob_ent.hp_max || chance(0.6)) fauna_step_away(mob_ent, threat.pos);
   if (mob_ent.fear && dist(mob_ent.x, mob_ent.y, mob_ent.fear.x, mob_ent.fear.y) > 10) mob_ent.fear = null;
 }
+
 function fauna_witness_death(wx, wy, by_player) {
   WORLD.mobs.forEach((w2) => {
     if (w2.hp <= 0 || w2.fac != "beast") return;
@@ -78,10 +81,12 @@ function fauna_witness_death(wx, wy, by_player) {
     }
   });
 }
+
 function fauna_kind_of(mob_ent) {
   if (mob_ent.kind) return String(mob_ent.kind);
   return String(mob_ent.name || "beast");
 }
+
 function shoo_mob(mob_ent) {
   var hero_ent = hero();
   var moved = fauna_step_away(mob_ent, hero_ent.pos);
@@ -109,6 +114,7 @@ function healer_cure_ills() {
     cure_ill(npc_ent);
   });
 }
+
 function corpse_pile_near(wx, wy, tmp_r) {
   var found = null,
     bd = 99999;
@@ -124,6 +130,7 @@ function corpse_pile_near(wx, wy, tmp_r) {
   });
   return found;
 }
+
 function bury_npc_for(reg, pile) {
   var best = null,
     bd = 99999;
@@ -139,6 +146,7 @@ function bury_npc_for(reg, pile) {
   });
   return best;
 }
+
 function bury_pick() {
   var hero_ent = hero();
   for (var idx = 0; idx < WORLD.towns.length; idx++) {
@@ -152,6 +160,7 @@ function bury_pick() {
   }
   return null;
 }
+
 function bury_step(npc_ent, pile) {
   var dx = sgn(pile.x - npc_ent.x),
     dy = sgn(pile.y - npc_ent.y);
@@ -172,6 +181,7 @@ function bury_step(npc_ent, pile) {
     return;
   }
 }
+
 function town_bury_tick() {
   if (!WORLD.towns.length || !WORLD.ground.length) return;
   var found = bury_pick();

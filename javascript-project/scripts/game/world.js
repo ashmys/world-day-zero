@@ -2,16 +2,73 @@ var CS = 32,
   TSEC = 128;
 var WORLD = null;
 var VIS = new Map();
+var TOWN_OK_CACHE = {};
+var CONTINENT_CELL_CACHE = {};
+var CONTINENT_ID_CACHE = {};
+var ROUGH_KNOWN_CACHE = {};
+var ROUGH_KNOWN_N = 0;
+var CHUNK_CACHE = {
+  prefix: null,
+  chunks: {},
+  dirty: false,
+  timer: null,
+  loaded_seed: null,
+  on: false,
+};
+var BIOME_TABLE_CACHE = {};
+var BIO_CELL = 48;
+var BIO_CELL_CACHE = {};
+var BIO_CELL_N = 0;
+var BIO_WARP = { x: 0, y: 0 };
+var BIO_EDGE = 0.34;
+var CAVE_MOUTH_CACHE = {};
+var ROUGH_RAD_SEC = 8;
+var TOWN_R = 13;
+var DL_TOWN_STEP = 8;
+var DL_TOWN_CAP = 24;
+var DL_BIOME = { g: -1, f: 0, m: 1, h: 0, n: 1, s: 0, a: 1, o: 0, w: 0, r: 1, k: 1 };
+var DL_CACHE = {};
+var MEGA_GUARDS = ["undead warlock", "undead mage", "knightmage", "undead mage", "knightmage", "undead warlock"];
+var DANGER_ZONE_TURN = -1;
+var DANGER_ZONES = [];
+var SEC_TERRAIN_CACHE = {};
+var REGION_NAME_A = [
+  "Vael", "Korr", "Ash", "Bryn", "Hal", "Mor", "Thal", "Dun",
+  "Eld", "Rav", "Ost", "Fen", "Gal", "Wyn", "Sar", "Umb",
+];
+var REGION_NAME_B = [
+  "moor", "wick", "reach", "fell", "mere", "gard", "holm", "vale",
+  "crest", "mark", "wood", "stead", "cliff", "run", "shade", "march",
+];
+var REGION_GRID = 1536;
+var REGION_CHANCE = 0.82;
+var REGION_WOBBLE = 320;
+var REGION_CACHE = {};
+var REGION_CACHE_N = 0;
+var REGION_TILE_CACHE = {};
+var REGION_BIAS_CHARS = "gfhsmnkar";
+var SEC_MASK_N = Math.ceil(TSEC / 3);
+var SEC_MASK = {};
+var MEGA_NAMES = [
+  "Ruins of the Silver Concord",
+  "The Sunken Arcanum",
+  "Spire of the Pale Kings",
+  "Vault of the First Flame",
+  "Halls of the Glyph Lords",
+];
+
 function zkey(sx, sy) {
   if (!WORLD || !WORLD.z) return sx + "," + sy;
   if (WORLD.z == 1) return "u:" + sx + "," + sy;
   return "d" + WORLD.z + ":" + sx + "," + sy;
 }
+
 function cell_hash(wx, wy, salt) {
   var tmp_n = (wx * 374761393 + wy * 668265263 + (salt | 0) * 144269 + BASE) | 0;
   tmp_n = Math.imul(tmp_n ^ (tmp_n >>> 13), 1274126177);
   return ((tmp_n ^ (tmp_n >>> 16)) >>> 0) / 4294967296;
 }
+
 function v_noise(wx, wy, sc, salt) {
   var fx = wx / sc,
     fy = wy / sc,
@@ -27,6 +84,7 @@ function v_noise(wx, wy, sc, salt) {
     roll_val_4 = cell_hash(x0 + 1, y0 + 1, salt);
   return roll_val + (roll_val_2 - roll_val) * sx + (roll_val_3 - roll_val) * sy + (roll_val - roll_val_2 - roll_val_3 + roll_val_4) * sx * sy;
 }
+
 function w_pick(weights, tmp_r, tmp_t) {
   var tot = 0;
   var facs = [];
@@ -44,19 +102,24 @@ function w_pick(weights, tmp_r, tmp_t) {
   }
   return weights[0][0];
 }
+
 function sstep(val, lo, hi) {
   var clamped = clamp((val - lo) / (hi - lo), 0, 1);
   return clamped * clamped * (3 - 2 * clamped);
 }
+
 function ramp_up(val, lo, hi) {
   return sstep(val, lo, hi);
 }
+
 function ramp_dn(val, lo, hi) {
   return 1 - sstep(val, lo, hi);
 }
+
 function temp_at(wx, wy) {
   return v_noise(wx, wy, 84, 73) * 0.46 + v_noise(wx, wy, 42, 74) * 0.3 + v_noise(wx, wy, 168, 75) * 0.24;
 }
+
 function temp_mul(ch, tmp_t) {
   var dt = Math.abs(tmp_t - 0.5);
   if (ch == "n") return 0.35 + 1.9 * ramp_dn(tmp_t, 0.3, 0.52);
@@ -67,12 +130,14 @@ function temp_mul(ch, tmp_t) {
   if (ch == "g") return 1 - 0.45 * ramp_up(tmp_t, 0.66, 0.92) - 0.4 * ramp_dn(tmp_t, 0.2, 0.42);
   return 1;
 }
+
 function cont_mask(wx, wy) {
   var wide = v_noise(wx, wy, 640, 4);
   var mid = v_noise(wx, wy, 180, 5);
   var blend = wide * 0.72 + mid * 0.28;
   return sstep(blend, 0.36, 0.64);
 }
+
 function elev(wx, wy) {
   var hill = cont_mask(wx, wy);
   var d0 = Math.sqrt(wx * wx + wy * wy);
@@ -84,11 +149,12 @@ function elev(wx, wy) {
   var home = (1 - ramp_up(d0, 10, 56)) * 0.5;
   return tmp_e * (1 - home) + 0.5 * home;
 }
+
 function land_at(wx, wy) {
   var tmp_e = elev(wx, wy);
   return tmp_e > 0.36 && tmp_e < 0.74;
 }
-var TOWN_OK_CACHE = {};
+
 function town_raw(sx, sy) {
   if (sx == 0 && sy == 0) return true;
   if (cell_hash(sx, sy, 70) >= 0.56) return false;
@@ -106,6 +172,7 @@ function town_raw(sx, sy) {
   }
   return true;
 }
+
 function has_town(sx, sy) {
   var key = sx + "," + sy;
   var hit = TOWN_OK_CACHE[key];
@@ -125,8 +192,7 @@ function has_town(sx, sy) {
   TOWN_OK_CACHE[key] = flag;
   return keep;
 }
-var CONTINENT_CELL_CACHE = {};
-var CONTINENT_ID_CACHE = {};
+
 function sector_land_frac(sx, sy) {
   var key = sx + "," + sy;
   var hit = CONTINENT_CELL_CACHE[key];
@@ -142,9 +208,11 @@ function sector_land_frac(sx, sy) {
   CONTINENT_CELL_CACHE[key] = land_n;
   return land_n;
 }
+
 function sector_is_land(sx, sy) {
   return sector_land_frac(sx, sy) >= 9;
 }
+
 function continent_anchor_sector(wx, wy) {
   if (elev(wx, wy) > 0.36) return [sec_of(wx), sec_of(wy)];
   for (var ring = 1; ring <= 2; ring++)
@@ -157,9 +225,11 @@ function continent_anchor_sector(wx, wy) {
       }
   return null;
 }
+
 function cont_sector_rank(sx, sy) {
   return (sx + 1048576) * 2097152 + (sy + 1048576);
 }
+
 function continent_id_of_sector(sx, sy) {
   var key = sx + "," + sy;
   if (CONTINENT_ID_CACHE[key] != null) return CONTINENT_ID_CACHE[key];
@@ -200,6 +270,7 @@ function continent_id_of_sector(sx, sy) {
   CONTINENT_ID_CACHE[key] = cont_id;
   return cont_id;
 }
+
 function cont_nearest_land_sector(sx, sy) {
   for (var rad = 1; rad <= 3; rad++)
     for (var dy = -rad; dy <= rad; dy++)
@@ -209,13 +280,13 @@ function cont_nearest_land_sector(sx, sy) {
       }
   return null;
 }
+
 function continent_at(wx, wy) {
   var anchor = continent_anchor_sector(wx, wy);
   if (!anchor) return -1;
   return continent_id_of_sector(anchor[0], anchor[1]);
 }
-var ROUGH_KNOWN_CACHE = {};
-var ROUGH_KNOWN_N = 0;
+
 function rough_sector_known(sx, sy) {
   if (!STATE || !STATE.hero) return false;
   var hsx = sec_of(hero().pos.x),
@@ -235,10 +306,12 @@ function rough_sector_known(sx, sy) {
   }
   return rough_known_extra(sx, sy);
 }
+
 function rough_known_extra(sx, sy) {
   if (!STATE || !STATE.rough_known) return false;
   return !!STATE.rough_known[sx + "," + sy];
 }
+
 function rough_reveal_sector(sx, sy) {
   if (!STATE) return false;
   STATE.rough_known = STATE.rough_known || {};
@@ -250,9 +323,11 @@ function rough_reveal_sector(sx, sy) {
   if (typeof REN != "undefined" && REN && REN.request) REN.request();
   return true;
 }
+
 function rough_reveal(wx, wy) {
   return rough_reveal_sector(sec_of(wx), sec_of(wy));
 }
+
 function rough_reveal_area(wx, wy, rad) {
   var out = 0;
   var tmp_r = clamp(Math.round(rad || 0), 0, 4);
@@ -264,6 +339,7 @@ function rough_reveal_area(wx, wy, rad) {
     }
   return out;
 }
+
 function town_pos(sx, sy) {
   var jit = town_tier_info(sx, sy).jitter;
   var span = jit * 2;
@@ -272,6 +348,7 @@ function town_pos(sx, sy) {
     y: sy * TSEC + 48 + ((cell_hash(sx, sy, 73) * span) | 0) - jit,
   };
 }
+
 function town_dist(wx, wy) {
   var sx = Math.round((wx - 48) / TSEC),
     sy = Math.round((wy - 48) / TSEC),
@@ -285,6 +362,7 @@ function town_dist(wx, wy) {
     }
   return best;
 }
+
 function town_edge_dist(wx, wy) {
   var sx = Math.round((wx - 48) / TSEC),
     sy = Math.round((wy - 48) / TSEC),
@@ -300,27 +378,23 @@ function town_edge_dist(wx, wy) {
     }
   return best;
 }
+
 function safe_zone_at(wx, wy) {
   if (WORLD && WORLD.z) return false;
   return town_edge_dist(wx, wy) < 2.5;
 }
+
 function chunk_key(cx, cy) {
   return cx + "," + cy;
 }
-var CHUNK_CACHE = {
-  prefix: null,
-  chunks: {},
-  dirty: false,
-  timer: null,
-  loaded_seed: null,
-  on: false,
-};
+
 function cache_fp() {
   var mods = MODLIST.filter((mob_ent) => mob_ent.on)
     .map((mob_ent) => mob_ent.id)
     .join(",");
   return hash(STATE.seed_text + "|" + STATE.flavor_key + "|" + mods + "|" + GAME_VERSION).toString(36);
 }
+
 function cache_key(cx, cy) {
   var fp = STATE ? cache_fp() : "x";
   var base = chunk_key(cx, cy);
@@ -330,17 +404,21 @@ function cache_key(cx, cy) {
   }
   return fp + ":" + base;
 }
+
 function cache_file() {
   var slot = CHUNK_CACHE.slot || (STATE && STATE.slot) || "auto";
   if (typeof run_cache_file == "function") return run_cache_file(slot);
   return "cache/chunks_" + CHUNK_CACHE.prefix + ".json";
 }
+
 function cache_file_legacy() {
   return "cache/chunks_" + CHUNK_CACHE.prefix + ".json";
 }
+
 function cache_cap() {
   return clamp(SET.cache_cap || 900, 320, 4000);
 }
+
 function cache_load() {
   if (!SET.world_cache || !STATE) return Promise.resolve(false);
   var fp = cache_fp();
@@ -368,6 +446,7 @@ function cache_load() {
     return true;
   });
 }
+
 function cache_flush() {
   if (!CHUNK_CACHE.dirty || !CHUNK_CACHE.on || !SET.world_cache) return;
   CHUNK_CACHE.dirty = false;
@@ -380,6 +459,7 @@ function cache_flush() {
   vfs_write(cache_file(), payload);
   dbg("chunk cache flush " + keys.length + " chunks", "cache");
 }
+
 function cache_flush_soon() {
   if (CHUNK_CACHE.timer) return;
   CHUNK_CACHE.timer = setTimeout(() => {
@@ -387,6 +467,7 @@ function cache_flush_soon() {
     cache_flush();
   }, 1500);
 }
+
 function cache_chunk_pack(tmp_c) {
   var mobs = [],
     npcs = [],
@@ -408,24 +489,29 @@ function cache_chunk_pack(tmp_c) {
     ground: ground,
   };
 }
+
 function cache_chunk_store(tmp_c, rec) {
   if (!SET.world_cache || !CHUNK_CACHE.on) return;
   CHUNK_CACHE.chunks[cache_key(tmp_c.cx, tmp_c.cy)] = rec;
   CHUNK_CACHE.dirty = true;
   cache_flush_soon();
 }
+
 function cache_bump_ids(list) {
   list.forEach((ev) => {
     if (ev && ev.id && ev.id >= UID) UID = ev.id + 1;
   });
 }
+
 function gkey(wx, wy) {
   return (wx + 32768) + (wy + 32768) * 65536;
 }
+
 function ix_init() {
   if (!WORLD.ix) WORLD.ix = { m: new Map(), n: new Map(), nm: 0, nn: 0 };
   return WORLD.ix;
 }
+
 function ix_bucket(ix, key) {
   var tmp_b = ix.get(key);
   if (!tmp_b) {
@@ -434,6 +520,7 @@ function ix_bucket(ix, key) {
   }
   return tmp_b;
 }
+
 function ix_add(ev, npc) {
   if (!WORLD || !ev) return;
   var ix = ix_init();
@@ -442,6 +529,7 @@ function ix_add(ev, npc) {
   if (npc) ix.nn++;
   else ix.nm++;
 }
+
 function ix_zap(ev) {
   if (!WORLD || !WORLD.ix || !ev || !ev.ixk) return;
   var tmp_b = (ev.ixk == 2 ? WORLD.ix.n : WORLD.ix.m).get(gkey(ev.x, ev.y));
@@ -453,6 +541,7 @@ function ix_zap(ev) {
     else WORLD.ix.nm--;
   }
 }
+
 function ix_move(ev, ox, oy) {
   if (typeof door_close_behind == "function") door_close_behind(ox, oy);
   if (!WORLD || !WORLD.ix || !ev || !ev.ixk) {
@@ -467,6 +556,7 @@ function ix_move(ev, ox, oy) {
   }
   ix_bucket(table, gkey(ev.x, ev.y)).push(ev);
 }
+
 function ix_rebuild() {
   if (!WORLD) return;
   WORLD.ix = null;
@@ -474,22 +564,27 @@ function ix_rebuild() {
   WORLD.mobs.forEach((mob_ent) => ix_add(mob_ent, false));
   WORLD.npcs.forEach((npc_ent) => ix_add(npc_ent, true));
 }
+
 function ix_dirty() {
   if (WORLD) WORLD.ix = null;
 }
+
 function ix_ready() {
   if (!WORLD.ix || WORLD.ix.nm != WORLD.mobs.length || WORLD.ix.nn != WORLD.npcs.length) ix_rebuild();
 }
+
 function add_mob(mob_ent) {
   WORLD.mobs.push(mob_ent);
   ix_add(mob_ent, false);
   return mob_ent;
 }
+
 function add_npc(npc_ent) {
   WORLD.npcs.push(npc_ent);
   ix_add(npc_ent, true);
   return npc_ent;
 }
+
 function chunk_restore(tmp_c, rec) {
   tmp_c.t = rec.t;
   tmp_c.towns = rec.towns || [];
@@ -516,6 +611,7 @@ function chunk_restore(tmp_c, rec) {
   tmp_c.pop = 1;
   return tmp_c;
 }
+
 function chunk_restore_seen(tmp_c) {
   if (WORLD.all_seen) {
     tmp_c.seen = new Uint8Array(CS * CS).fill(1);
@@ -532,19 +628,23 @@ function chunk_restore_seen(tmp_c) {
       tmp_c.seen_n = (tmp_c.seen_n || 0) + 1;
     }
 }
+
 function chunk_of_x(val) {
   return Math.floor(val / CS);
 }
+
 function get_chunk(cx, cy) {
   var chunk = chunk_key(cx, cy);
   if (WORLD.chunks[chunk]) return WORLD.chunks[chunk];
   return gen_chunk(cx, cy);
 }
+
 function sec_dirty_mark(wx, wy) {
   if (typeof WORLD == "undefined" || !WORLD) return;
   WORLD.sec_dirty = WORLD.sec_dirty || {};
   WORLD.sec_dirty[zkey(sec_of(wx), sec_of(wy))] = 1;
 }
+
 function gen_chunk(cx, cy) {
   if (WORLD.z >= 1) return gen_uchunk(cx, cy);
   var chunk = chunk_key(cx, cy);
@@ -595,7 +695,7 @@ function gen_chunk(cx, cy) {
   cache_chunk_store(tmp_c, cache_chunk_pack(tmp_c));
   return tmp_c;
 }
-var BIOME_TABLE_CACHE = {};
+
 function biome_table_at(wx, wy) {
   var reg = region_theme_at(wx, wy);
   var key = STATE.flavor_key + "|" + reg.id;
@@ -616,15 +716,14 @@ function biome_table_at(wx, wy) {
   BIOME_TABLE_CACHE[key] = out;
   return out;
 }
+
 function biome_temp_at(wx, wy) {
   var reg = region_theme_at(wx, wy);
   var tmp_t = temp_at(wx, wy);
   tmp_t = 0.5 + (tmp_t - 0.5) * 0.78;
   return tmp_t + reg.temp_off;
 }
-var BIO_CELL = 48;
-var BIO_CELL_CACHE = {};
-var BIO_CELL_N = 0;
+
 function bio_seed(gx, gy) {
   var key = gx + "," + gy;
   var hit = BIO_CELL_CACHE[key];
@@ -640,7 +739,7 @@ function bio_seed(gx, gy) {
   BIO_CELL_N++;
   return hit;
 }
-var BIO_WARP = { x: 0, y: 0 };
+
 function bio_warp(wx, wy) {
   BIO_WARP.x =
     wx + (v_noise(wx, wy, 96, 305) - 0.5) * 30 + (v_noise(wx, wy, 24, 307) - 0.5) * 10 +
@@ -649,7 +748,7 @@ function bio_warp(wx, wy) {
     wy + (v_noise(wx, wy, 96, 306) - 0.5) * 30 + (v_noise(wx, wy, 24, 308) - 0.5) * 10 +
     (v_noise(wx, wy, 11, 310) - 0.5) * 12;
 }
-var BIO_EDGE = 0.34;
+
 function bio_cell_at(wx, wy) {
   bio_warp(wx, wy);
   var tmp_t = biome_temp_at(wx, wy);
@@ -689,6 +788,7 @@ function bio_cell_at(wx, wy) {
   }
   return best.ch;
 }
+
 function terrain_char_at(wx, wy, bi) {
   var tmp_e = elev(wx, wy);
   if (tmp_e < 0.3) return "o";
@@ -702,6 +802,7 @@ function terrain_char_at(wx, wy, bi) {
   if (wild == "f" && cell_hash(wx, wy, 207) < 0.14) return "g";
   return wild;
 }
+
 function river_char(wx, wy, ch) {
   if ("ofwMk".indexOf(ch) >= 0) return null;
   if (town_dist(wx, wy) < TOWN_R + 3) return null;
@@ -711,6 +812,7 @@ function river_char(wx, wy, ch) {
   if (Math.abs(rv2) < 0.007) return "v";
   return null;
 }
+
 function gen_tiles(cx, cy) {
   var out = "";
   for (var ly = 0; ly < CS; ly++)
@@ -728,12 +830,14 @@ function gen_tiles(cx, cy) {
     }
   return out;
 }
+
 function surface_open_rock(wx, wy) {
   var tmp_e = elev(wx, wy);
   if (tmp_e > 0.74 && tmp_e < 0.8) return true;
   if (tmp_e > 0.8) return v_noise(wx, wy, 9, 17) < 0.42;
   return false;
 }
+
 function dungeon_poi_near(wx, wy) {
   for (var idx = 0; idx < WORLD.pois.length; idx++) {
     var tmp_p = WORLD.pois[idx];
@@ -742,6 +846,7 @@ function dungeon_poi_near(wx, wy) {
   }
   return null;
 }
+
 function cave_mouth_at(wx, wy) {
   var dpoi = dungeon_poi_near(wx, wy);
   if (dpoi) return wx == dpoi.x && wy == dpoi.y;
@@ -749,6 +854,7 @@ function cave_mouth_at(wx, wy) {
   if (!surface_open_rock(wx, wy)) return false;
   return cell_hash(wx, wy, 201) < 0.004;
 }
+
 function cave_mouth_base_col(wx, wy) {
   var base_ch = terrain_char_at(wx, wy, biome_table_at(wx, wy));
   var rv = river_char(wx, wy, base_ch);
@@ -757,12 +863,14 @@ function cave_mouth_base_col(wx, wy) {
   if (bt && bt.col) return bt.col;
   return "#333";
 }
+
 function cave_band(depth) {
   var band = (Math.max(1, depth) - 1) % 3;
   if (band == 0) return { floor: "C", wall: "K" };
   if (band == 1) return { floor: "J", wall: "Q" };
   return { floor: "j", wall: "q" };
 }
+
 function ucave_char_at(wx, wy, depth) {
   var dep = depth;
   if (dep == null) dep = Math.max(1, WORLD ? WORLD.z || 1 : 1);
@@ -779,16 +887,19 @@ function ucave_char_at(wx, wy, depth) {
   if (ty < 2 || tx < 2) return band.floor;
   return band.wall;
 }
+
 function pass_up_pred(wx, wy, depth) {
   if (depth <= 1) return cave_mouth_at(wx, wy);
   return pass_down_pred(wx, wy, depth - 1);
 }
+
 function pass_down_pred(wx, wy, depth) {
   if (depth < 1) return false;
   if (ucave_char_at(wx, wy, depth) != cave_band(depth).floor) return false;
   if (pass_up_pred(wx, wy, depth)) return false;
   return cell_hash(wx, wy, 250 + ((depth % 23) * 13)) < 0.0012;
 }
+
 function pass_clear_near(wx, wy, depth) {
   for (var dy = -1; dy <= 1; dy++)
     for (var dx = -1; dx <= 1; dx++) {
@@ -797,6 +908,7 @@ function pass_clear_near(wx, wy, depth) {
     }
   return false;
 }
+
 function gen_utiles(cx, cy) {
   var depth = Math.max(1, WORLD.z || 1);
   var band = cave_band(depth);
@@ -820,7 +932,7 @@ function gen_utiles(cx, cy) {
     }
   return out;
 }
-var CAVE_MOUTH_CACHE = {};
+
 function cave_mouth_near(wx, wy) {
   for (var dy = -1; dy <= 1; dy++)
     for (var dx = -1; dx <= 1; dx++) {
@@ -829,6 +941,7 @@ function cave_mouth_near(wx, wy) {
     }
   return false;
 }
+
 function gen_uchunk(cx, cy) {
   var chunk = chunk_key(cx, cy);
   var tmp_c = {
@@ -872,6 +985,7 @@ function gen_uchunk(cx, cy) {
   cache_chunk_store(tmp_c, cache_chunk_pack(tmp_c));
   return tmp_c;
 }
+
 function uchunk_passages(tmp_c, cx, cy) {
   var depth = Math.max(1, WORLD.z || 1);
   for (var ly = 0; ly < CS; ly++)
@@ -884,6 +998,7 @@ function uchunk_passages(tmp_c, cx, cy) {
       else if (pass_down_pred(wx, wy, depth)) set_chunk_tile(tmp_c, wx, wy, "Z");
     }
 }
+
 function uchunk_pois(tmp_c) {
   WORLD.pois.forEach((tmp_p) => {
     if (tmp_p.k != "dungeon") return;
@@ -891,6 +1006,7 @@ function uchunk_pois(tmp_c) {
     carve_dungeon(tmp_c, tmp_p);
   });
 }
+
 function carve_dungeon(tmp_c, tmp_p) {
   with_rng(STATE.seed_text + "dg" + tmp_p.x + "_" + tmp_p.y, function () {
     var depth = Math.max(1, WORLD.z || 1);
@@ -925,6 +1041,7 @@ function carve_dungeon(tmp_c, tmp_p) {
     });
   });
 }
+
 function carve_ucave_room(tmp_c, cx0, cy0, rad) {
   var band = cave_band(Math.max(1, WORLD.z || 1));
   for (var dy = -rad; dy <= rad; dy++)
@@ -933,6 +1050,7 @@ function carve_ucave_room(tmp_c, cx0, cy0, rad) {
       set_chunk_tile(tmp_c, cx0 + dx, cy0 + dy, band.floor);
     }
 }
+
 function carve_ucorridor(tmp_c, x1, y1, x2, y2) {
   var band = cave_band(Math.max(1, WORLD.z || 1));
   var wx = x1,
@@ -947,6 +1065,7 @@ function carve_ucorridor(tmp_c, x1, y1, x2, y2) {
     if (cell_hash(wx, wy, 69) < 0.5) set_chunk_tile(tmp_c, wx + 1, wy, band.floor);
   }
 }
+
 function uchunk_pop(tmp_c) {
   var depth = Math.max(1, WORLD.z || 1);
   var band = cave_band(depth);
@@ -966,26 +1085,21 @@ function uchunk_pop(tmp_c) {
     cap--;
   }
 }
+
 function set_chunk_tile(tmp_c, wx, wy, ch) {
   var lx = wx - tmp_c.cx * CS,
     ly = wy - tmp_c.cy * CS;
   if (lx < 0 || ly < 0 || lx >= CS || ly >= CS) return;
   tmp_c.t = tmp_c.t.substring(0, ly * CS + lx) + ch + tmp_c.t.substring(ly * CS + lx + 1);
 }
+
 function carve_patch(tmp_c, cx, cy, tmp_r, ch) {
   for (var wy = cy - tmp_r; wy <= cy + tmp_r; wy++)
     for (var wx = cx - tmp_r; wx <= cx + tmp_r; wx++) {
       if (dist(cx, cy, wx, wy) <= tmp_r) set_chunk_tile(tmp_c, wx, wy, ch);
     }
 }
-var ROUGH_RAD_SEC = 8;
 
-var TOWN_R = 13;
-
-var DL_TOWN_STEP = 8;
-var DL_TOWN_CAP = 24;
-var DL_BIOME = { g: -1, f: 0, m: 1, h: 0, n: 1, s: 0, a: 1, o: 0, w: 0, r: 1, k: 1 };
-var DL_CACHE = {};
 function danger_town_sec(wx, wy) {
   var sx = Math.round((wx - 48) / TSEC),
     sy = Math.round((wy - 48) / TSEC);
@@ -1007,6 +1121,7 @@ function danger_town_sec(wx, wy) {
   DL_CACHE[key] = best;
   return best;
 }
+
 function danger_level(wx, wy, wz) {
   var depth = wz == null ? (WORLD ? WORLD.z || 0 : 0) : Math.max(0, wz || 0);
   var base = 2 + Math.floor(danger_town_sec(wx, wy) / DL_TOWN_STEP);
@@ -1025,32 +1140,3 @@ function danger_level(wx, wy, wz) {
   if (depth <= 0) dl *= region_theme_at(wx, wy).danger_mul;
   return clamp(Math.round(dl), 1, 19);
 }
-
-var MEGA_GUARDS = ["undead warlock", "undead mage", "knightmage", "undead mage", "knightmage", "undead warlock"];
-var DANGER_ZONE_TURN = -1;
-var DANGER_ZONES = [];
-var SEC_TERRAIN_CACHE = {};
-var REGION_NAME_A = [
-  "Vael", "Korr", "Ash", "Bryn", "Hal", "Mor", "Thal", "Dun",
-  "Eld", "Rav", "Ost", "Fen", "Gal", "Wyn", "Sar", "Umb",
-];
-var REGION_NAME_B = [
-  "moor", "wick", "reach", "fell", "mere", "gard", "holm", "vale",
-  "crest", "mark", "wood", "stead", "cliff", "run", "shade", "march",
-];
-var REGION_GRID = 1536;
-var REGION_CHANCE = 0.82;
-var REGION_WOBBLE = 320;
-var REGION_CACHE = {};
-var REGION_CACHE_N = 0;
-var REGION_TILE_CACHE = {};
-var REGION_BIAS_CHARS = "gfhsmnkar";
-var SEC_MASK_N = Math.ceil(TSEC / 3);
-var SEC_MASK = {};
-var MEGA_NAMES = [
-  "Ruins of the Silver Concord",
-  "The Sunken Arcanum",
-  "Spire of the Pale Kings",
-  "Vault of the First Flame",
-  "Halls of the Glyph Lords",
-];

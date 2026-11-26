@@ -5,10 +5,12 @@ var TOOL_NAMES = {
 };
 var BLD = null;
 var INTERACT_VERBS = ["sit", "open", "read", "admire"];
+
 function verb_interacts(verb) {
   if (!verb) return false;
   return INTERACT_VERBS.indexOf(verb) >= 0;
 }
+
 function work_site(wx, wy) {
   var tmp_o = obj_at(wx, wy);
   if (tmp_o) {
@@ -46,14 +48,17 @@ function work_site(wx, wy) {
     tile: tw,
   };
 }
+
 function work_site_visible(text) {
   if (!text) return false;
   if (!WORLD.all_seen && !seen_at(text.x, text.y)) return false;
   return true;
 }
+
 function work_tool_name(kind) {
   return TOOL_NAMES[kind] || "tool";
 }
+
 function work_swing_anim(hero_ent, wx, wy, tmp_s) {
   if (typeof document == "undefined") return;
   if (typeof ent_lunge_start != "function") return;
@@ -77,6 +82,7 @@ function work_swing_anim(hero_ent, wx, wy, tmp_s) {
     else setTimeout(fire, idx * swing_ms);
   });
 }
+
 function work_tile(wx, wy, use_verb, allow_bag) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return false;
   var hero_ent = hero();
@@ -172,6 +178,7 @@ function work_tile(wx, wy, use_verb, allow_bag) {
   end_turn();
   return true;
 }
+
 function work_sit() {
   var hero_ent = hero();
   var derived = calc_derived(hero_ent);
@@ -181,6 +188,7 @@ function work_sit() {
   end_turn();
   return true;
 }
+
 function chest_loot(wx, wy) {
   var loot_n = 2 + Math.floor(cell_hash(wx, wy, 47) * 3);
   var made = [];
@@ -198,6 +206,7 @@ function chest_loot(wx, wy) {
   }
   return made;
 }
+
 function chest_store(wx, wy) {
   var key = extra_obj_key(wx, wy);
   STATE.chest_store = STATE.chest_store || {};
@@ -209,6 +218,7 @@ function chest_store(wx, wy) {
   }
   return STATE.chest_store[key];
 }
+
 function chest_open(wx, wy) {
   var chest_key = extra_obj_key(wx, wy);
   var owner = typeof town_chest_owner_at == "function" ? town_chest_owner_at(chest_key) : null;
@@ -242,6 +252,7 @@ function chest_open(wx, wy) {
   end_turn();
   return true;
 }
+
 function work_break_tile(wx, wy, text) {
   var to = text.tile.to;
   if (to == "_wall") {
@@ -266,6 +277,7 @@ function work_break_tile(wx, wy, text) {
   if (text.ch == "P" && typeof rift_seal_credit == "function") rift_seal_credit(wx, wy);
   fov();
 }
+
 function obj_kill(wx, wy, kind) {
   var key = extra_obj_key(wx, wy);
   var was_kind = kind || null;
@@ -280,6 +292,7 @@ function obj_kill(wx, wy, kind) {
   if (typeof REN != "undefined") REN.tiles_dirty(wx, wy);
   fov();
 }
+
 function obj_shot_hit(wx, wy, dmg) {
   var tmp_o = obj_at(wx, wy);
   if (!tmp_o) return false;
@@ -313,6 +326,7 @@ function obj_shot_hit(wx, wy, dmg) {
   AUD.play2d("break", wx, wy);
   return true;
 }
+
 function tile_shot_hit(wx, wy, dmg) {
   var ch = tile_at(wx, wy);
   var tw = DATA.tile_work[ch];
@@ -345,6 +359,7 @@ function tile_shot_hit(wx, wy, dmg) {
   AUD.play2d("break", wx, wy);
   return true;
 }
+
 function build_check(wx, wy, tmp_b) {
   var hero_ent = hero();
   if (wx == hero_ent.pos.x && wy == hero_ent.pos.y) return "Pick a tile next to you, not under your own feet.";
@@ -364,6 +379,7 @@ function build_check(wx, wy, tmp_b) {
   }
   return null;
 }
+
 function build_place(wx, wy, id) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return false;
   var tmp_b = null;
@@ -395,6 +411,7 @@ function build_place(wx, wy, id) {
   end_turn();
   return true;
 }
+
 function build_rows(body, wx, wy) {
   var hero_ent = hero();
   var any = false;
@@ -425,6 +442,7 @@ function build_rows(body, wx, wy) {
   });
   if (any) body.appendChild(sec);
 }
+
 function build_begin(id) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return;
   var tmp_b = null;
@@ -451,6 +469,7 @@ function build_begin(id) {
   notify(tmp_b.name + ": tap a highlighted tile — far tiles auto-walk you there first.");
   refresh();
 }
+
 function build_cancel(msg) {
   if (!BLD) return;
   BLD = null;
@@ -458,6 +477,7 @@ function build_cancel(msg) {
   if (msg) notify(msg);
   refresh();
 }
+
 function build_spot_for(wx, wy) {
   var hero_ent = hero();
   var best = null;
@@ -476,6 +496,7 @@ function build_spot_for(wx, wy) {
     }
   return best;
 }
+
 function build_tap(wx, wy) {
   if (!BLD) return;
   var hero_ent = hero();
@@ -504,6 +525,7 @@ function build_tap(wx, wy) {
   notify("Walking to the build spot — " + BLD.def.name + " goes up when you arrive.");
   refresh();
 }
+
 function build_arrive(want_build) {
   if (!BLD || !want_build) return;
   var job = want_build;
@@ -518,6 +540,7 @@ function build_arrive(want_build) {
   }
   refresh();
 }
+
 function act_work() {
   var hero_ent = hero();
   for (var dy = -1; dy <= 1; dy++)

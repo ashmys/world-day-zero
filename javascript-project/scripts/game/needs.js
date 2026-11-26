@@ -9,17 +9,28 @@ var REGEN_MP_FEED = 0.4;
 var REGEN_MP_HYDR = 0.2;
 var REGEN_STAM_FEED = 0.12;
 var REGEN_STAM_HYDR = 0.05;
+var NEED_ACT_AT = 40;
+var NEED_SEEK_RAD = 12;
+var NEED_MERCH_RAD = 16;
+var NEED_TOWN_FLOOR = 20;
+var GRAZE_CHARS = "gfhn";
+var AGE_YEAR_TURNS = 2880;
+var ILL_ROLL_TURNS = 720;
+
 function need_dial() {
   if (!STATE || !STATE.dials || !STATE.dials.need) return 1;
   return STATE.dials.need;
 }
+
 function needs_starving(hero_ent) {
   return hero_ent.feed <= 10 || hero_ent.hydr <= 10;
 }
+
 function needs_pay(hero_ent, feed, hydr) {
   hero_ent.feed = Math.max(0, hero_ent.feed - feed);
   hero_ent.hydr = Math.max(0, hero_ent.hydr - hydr);
 }
+
 function needs_regen_tick() {
   var hero_ent = hero();
   var derived = calc_derived(hero_ent);
@@ -53,14 +64,17 @@ function needs_regen_tick() {
     needs_pay(hero_ent, REGEN_MP_FEED, REGEN_MP_HYDR);
   }
 }
+
 function is_food(it) {
   return it && (it.feed > 0 || it.hydr > 0) && !it.dmg && !it.esc;
 }
+
 function food_verb(it) {
   if (it.feed > 0 && it.hydr > 0) return "eat and drink";
   if (it.hydr > 0) return "drink";
   return "eat";
 }
+
 function needs_milestone(val, old_m) {
   var tmp_m = 100;
   if (val < 10) tmp_m = 10;
@@ -70,6 +84,7 @@ function needs_milestone(val, old_m) {
   if (tmp_m < old_m) return tmp_m;
   return old_m;
 }
+
 function needs_warn(hero_ent, key, lines) {
   var tmp_v = hero_ent[key];
   var wm = hero_ent["warn_" + key];
@@ -81,6 +96,7 @@ function needs_warn(hero_ent, key, lines) {
   }
   if (tmp_v >= 55 && wm != 100) hero_ent["warn_" + key] = 100;
 }
+
 function auto_eat_drink() {
   var hero_ent = hero();
   if (!SET.auto_eat) return;
@@ -117,6 +133,7 @@ function auto_eat_drink() {
     "good",
   );
 }
+
 function needs_hero_tick() {
   var hero_ent = hero();
   var dial = need_dial();
@@ -143,10 +160,12 @@ function needs_hero_tick() {
     add_hp(-1, "Thirst saps you: 1 damage.");
   }
 }
+
 function needs_ent_init(ent) {
   if (ent.feed == null) ent.feed = 55 + (hash("n" + ent.id) % 46);
   if (ent.hydr == null) ent.hydr = 55 + (hash("d" + ent.id) % 46);
 }
+
 function needs_ent_drip(ent, floor_hp) {
   var hurt = false;
   if (ent.feed <= 0 && STATE.turn % 24 == 0 && ent.hp > floor_hp) {
@@ -159,6 +178,7 @@ function needs_ent_drip(ent, floor_hp) {
   }
   return hurt;
 }
+
 function needs_ent_eat_inv(ent) {
   if (!ent.inv || !ent.inv.length) return false;
   var idx = ent.inv.findIndex((it) => is_food(it));
@@ -174,6 +194,7 @@ function needs_ent_eat_inv(ent) {
     log(ent.name + " eats " + ((it && it.name) || "rations") + " from their pack.");
   return true;
 }
+
 function needs_ent_seek_food(ent) {
   var here = WORLD.ground.find(
     (tmp_g) =>
@@ -210,30 +231,30 @@ function needs_ent_seek_food(ent) {
   step_toward(ent, best);
   return true;
 }
-var NEED_ACT_AT = 40;
-var NEED_SEEK_RAD = 12;
-var NEED_MERCH_RAD = 16;
-var NEED_TOWN_FLOOR = 20;
-var GRAZE_CHARS = "gfhn";
+
 function needs_ent_town_id(ent) {
   return !!(ent.tn && ent.fac == "town");
 }
+
 function needs_ent_floor(ent) {
   if (needs_ent_town_id(ent)) return NEED_TOWN_FLOOR;
   if (ent.wander) return 0;
   return 25;
 }
+
 function water_char_at(wx, wy) {
   if (!chunk_ready(wx, wy)) return "";
   var ch = tile_at(wx, wy);
   if (ch == "W" || ch == "o" || ch == "w" || ch == "v") return ch;
   return "";
 }
+
 function needs_ent_drink_gain(ch) {
   if (ch == "W") return 60;
   if (ch == "v") return 40;
   return 35;
 }
+
 function needs_ent_drink_here(ent) {
   var best = "",
     best_gain = 0;
@@ -253,6 +274,7 @@ function needs_ent_drink_here(ent) {
     log(ent.name + (best == "W" ? " drinks from the well." : " drinks from the open water."), "sys");
   return true;
 }
+
 function needs_ent_scan_tile(ent, chars, rad) {
   var best = null;
   for (var tmp_r = 1; tmp_r <= rad; tmp_r++) {
@@ -269,12 +291,14 @@ function needs_ent_scan_tile(ent, chars, rad) {
   }
   return best;
 }
+
 function needs_ent_seek_water(ent) {
   var spot = needs_ent_scan_tile(ent, "Wovw", NEED_SEEK_RAD);
   if (!spot) return false;
   step_toward(ent, spot);
   return true;
 }
+
 function needs_ent_graze(ent) {
   if (!chunk_ready(ent.x, ent.y)) return false;
   var here = tile_at(ent.x, ent.y);
@@ -290,6 +314,7 @@ function needs_ent_graze(ent) {
   step_toward(ent, spot);
   return true;
 }
+
 function needs_ent_hunt(mob_ent) {
   if (mob_ent.mark > 0) return false;
   var best = null,
@@ -318,13 +343,14 @@ function needs_ent_hunt(mob_ent) {
     log(mob_ent.name + " hunts " + best.name + " (" + best.hp + "/" + best.hp_max + " HP).", "sys");
   return true;
 }
+
 function needs_ent_food_merchant(ent) {
   var best = null,
     bd = 99999;
   WORLD.npcs.forEach((shop_ent) => {
     if (shop_ent === ent) return;
     if (shop_ent.hp != null && shop_ent.hp <= 0) return;
-    if (shop_ent.role != "merch" && shop_ent.job != "merchant") return;
+    if (shop_ent.role != "grocer") return;
     if (!shop_ent.stock || !shop_ent.stock.length) return;
     var has_food = false;
     shop_ent.stock.forEach((it) => {
@@ -338,6 +364,7 @@ function needs_ent_food_merchant(ent) {
   });
   return best;
 }
+
 function needs_ent_buy_food(ent) {
   if ((ent.gold || 0) < 3) return false;
   var shop_ent = needs_ent_food_merchant(ent);
@@ -372,6 +399,7 @@ function needs_ent_buy_food(ent) {
     log(ent.name + " buys " + itx(unit.name) + " from " + shop_ent.name + " for " + price + " gold.", "sys");
   return true;
 }
+
 function needs_ent_survive(ent, is_mob, is_town) {
   var hungry = ent.feed < NEED_ACT_AT;
   var thirsty = ent.hydr < NEED_ACT_AT;
@@ -396,6 +424,7 @@ function needs_ent_survive(ent, is_mob, is_town) {
   }
   return false;
 }
+
 function needs_entities_tick() {
   var hero_ent = hero();
   WORLD.mobs.forEach((mob_ent) => {
@@ -423,6 +452,7 @@ function needs_entities_tick() {
     ent_sleep_heal_tick(npc_ent);
   });
 }
+
 function ent_hostile_near(npc_ent, rad) {
   var hero_ent = hero();
   var found = false;
@@ -433,6 +463,7 @@ function ent_hostile_near(npc_ent, rad) {
   });
   return found;
 }
+
 function ent_sleep_heal_tick(npc_ent) {
   if (!npc_ent.anchor || npc_ent.adv || npc_ent.child) return false;
   if (npc_ent.fac != "town") return false;
@@ -449,6 +480,7 @@ function ent_sleep_heal_tick(npc_ent) {
     log(npc_ent.name + " rests at home to mend wounds.", "sys");
   return true;
 }
+
 function ent_chest_stow_tick(npc_ent) {
   if (!npc_ent.chest_key || !STATE.chest_store) return;
   var key_body = npc_ent.chest_key;
@@ -495,6 +527,7 @@ function ent_chest_stow_tick(npc_ent) {
   if (picked && VIS.get(npc_ent.x + "," + npc_ent.y))
     log(npc_ent.name + " gathers their dropped loot and locks it away.", "sys");
 }
+
 function aid_rel_bump(ent) {
   if (!ent || !ent.id) return;
   var last = ent.aid_t == null ? -9999 : ent.aid_t;
@@ -504,11 +537,11 @@ function aid_rel_bump(ent) {
   if (STATE.met[ent.id] || ent.name)
     log(ent.name + " fights beside you — bond grows (+1).", "good");
 }
+
 function npc_rel_of(id) {
   return STATE.npc_rel[id] || 0;
 }
-var AGE_YEAR_TURNS = 2880;
-var ILL_ROLL_TURNS = 720;
+
 function ent_age_init(ent) {
   if (ent.age != null) return;
   if (ent.child) {
@@ -517,10 +550,12 @@ function ent_age_init(ent) {
   }
   ent.age = 18 + (hash("ag" + ent.id) % 50);
 }
+
 function ent_lifespan_init(ent) {
   if (ent.lifespan != null) return;
   ent.lifespan = 70 + (hash("lf" + ent.id) % 31);
 }
+
 function age_death(ent, kind) {
   if (kind == "hero") {
     log("Your years catch up with you.", "bad", "player");
@@ -536,6 +571,7 @@ function age_death(ent, kind) {
   log(ent.name + " dies of old age.", "warn");
   mob_die(ent, "old age");
 }
+
 function age_ent_year(ent, kind) {
   ent_age_init(ent);
   ent_lifespan_init(ent);
@@ -550,6 +586,7 @@ function age_ent_year(ent, kind) {
   }
   if (ent.age >= ent.lifespan) age_death(ent, kind);
 }
+
 function needs_age_tick() {
   var hero_ent = hero();
   WORLD.mobs.forEach((mob_ent) => {
@@ -564,6 +601,7 @@ function needs_age_tick() {
   });
   age_ent_year(hero_ent, "hero");
 }
+
 function ill_chance_for(age_years) {
   var safe_age = 30;
   if (age_years != null) safe_age = age_years;
@@ -572,6 +610,7 @@ function ill_chance_for(age_years) {
   if (safe_age >= 50) return 0.008;
   return 0.002;
 }
+
 function ill_roll_ent(ent, is_hero) {
   if (ent.ill) return;
   if (ent.hp != null && ent.hp <= 0) return;
@@ -583,6 +622,7 @@ function ill_roll_ent(ent, is_hero) {
   if (is_hero) log("A fever takes hold. You feel ill for about " + sev + " turns. Rest, or pay a healer.", "bad");
   else if (VIS.get(ent.x + "," + ent.y)) log(ent.name + " looks ill.", "warn");
 }
+
 function needs_ill_roll_tick() {
   var hero_ent = hero();
   ill_roll_ent(hero_ent, true);
@@ -597,6 +637,7 @@ function needs_ill_roll_tick() {
     ill_roll_ent(npc_ent, false);
   });
 }
+
 function ill_drip_ent(ent, is_hero) {
   if (!ent.ill) return;
   ent_age_init(ent);
@@ -620,6 +661,7 @@ function ill_drip_ent(ent, is_hero) {
     else if (VIS.get(ent.x + "," + ent.y)) log(ent.name + " shakes off the illness.", "good");
   }
 }
+
 function needs_ill_drip_tick() {
   var hero_ent = hero();
   ill_drip_ent(hero_ent, true);
@@ -634,6 +676,7 @@ function needs_ill_drip_tick() {
     ill_drip_ent(npc_ent, false);
   });
 }
+
 function cure_ill(ent) {
   if (!ent || !ent.ill) return false;
   ent.ill = 0;

@@ -4,10 +4,6 @@ var SEC_PX = 64;
 var SEC_ROUGH_ALPHA = 0.85;
 var SEC_STRUCT = "bHVLWODEuFdcPRt";
 var LOD_PX = { 1: 64, 2: 32 };
-function lod_rad(lod) {
-  if (lod == 1) return 24;
-  return rough_rad_sec();
-}
 var LOD_CANVAS = {};
 var LOD_ORDER = [];
 var LOD_QUEUE = [];
@@ -18,23 +14,42 @@ var LOD_SORT_POS = null;
 var LOD_PUMPING = false;
 var PREVIEW_BUILT = 0;
 var MAP_COMP = null;
+var SEC_STRUCT_LAYER = {};
+var SEC_STRUCT_ORDER = [];
+var LOD_SAMPLE_OFF = { 2: [0], 4: [0, 2] };
+var FAR_TILE_RUN = "";
+var FAR_TILE_MAP = new Map();
+var SEC_TOWN_DATA = {};
+var SEC_TOWN_DATA_ORDER = [];
+var SEC_TOWN_DATA_RUN = "";
+var SEC_SYNC_ROUGH = { n: 3 };
+
+function lod_rad(lod) {
+  if (lod == 1) return 24;
+  return rough_rad_sec();
+}
+
 function lod_key(sx, sy, lod) {
   return STATE.seed_text + "|" + STATE.flavor_key + "|" + (WORLD.z || 0) + "|" + lod + "|" + sx + "," + sy;
 }
+
 function lod_center() {
   if (typeof MAP_TAB != "undefined" && MAP_TAB.cv && MAP_TAB.cv.isConnected && !REN.mapv.follow)
     return REN.mapv;
   if (STATE && STATE.hero && !REN.free) return STATE.hero.pos;
   return REN.cam;
 }
+
 function lod_dist(sx, sy, cx, cy) {
   var dx = sx * TSEC + TSEC / 2 - cx,
     dy = sy * TSEC + TSEC / 2 - cy;
   return Math.sqrt(dx * dx + dy * dy);
 }
+
 function lod_queued(sx, sy, lod) {
   return LOD_QUEUED.get(lod + "|" + sx + "," + sy) == 1;
 }
+
 function lod_request(sx, sy, lod) {
   var c0 = lod_center();
   var dx = sx * TSEC + TSEC / 2 - c0.x,
@@ -53,12 +68,14 @@ function lod_request(sx, sy, lod) {
   LOD_DIRTY = true;
   lod_pump_start();
 }
+
 function lod_pump_start() {
   if (LOD_PUMPING) return;
   if (typeof requestAnimationFrame != "function") return;
   LOD_PUMPING = true;
   requestAnimationFrame(lod_pump);
 }
+
 function lod_pump() {
   if (!LOD_QUEUE.length) {
     LOD_PUMPING = false;
@@ -70,28 +87,31 @@ function lod_pump() {
   }
   requestAnimationFrame(lod_pump);
 }
+
 function lod_canvas(sx, sy, lod) {
   var hit = LOD_CANVAS[lod_key(sx, sy, lod)];
   if (hit) return hit;
   lod_request(sx, sy, lod);
   return null;
 }
+
 function hex_rgb(col) {
   var pa = parseInt(col.slice(1), 16);
   return [(pa >> 16) & 255, (pa >> 8) & 255, pa & 255];
 }
-var SEC_STRUCT_LAYER = {};
-var SEC_STRUCT_ORDER = [];
+
 function struct_layer_trim(count) {
   while (count-- > 0 && SEC_STRUCT_ORDER.length) {
     var old_k = SEC_STRUCT_ORDER.shift();
     delete SEC_STRUCT_LAYER[old_k];
   }
 }
+
 function struct_layer_reset() {
   SEC_STRUCT_LAYER = {};
   SEC_STRUCT_ORDER = [];
 }
+
 function poi_struct_char(tmp_p, wx, wy) {
   if (tmp_p.k == "lair") {
     if (dist(tmp_p.x, tmp_p.y, wx, wy) <= 3) return "d";
@@ -132,12 +152,14 @@ function poi_struct_char(tmp_p, wx, wy) {
   }
   return null;
 }
+
 function struct_char_at(wx, wy) {
   var sx = sec_of(wx),
     sy = sec_of(wy);
   var cands = sec_struct_cands(sx, sy);
   return struct_char_cands(wx, wy, cands, sx, sy);
 }
+
 function sec_struct_cands(sx, sy) {
   var tmp_t = null;
   var find_t = WORLD.towns.find((tmp_r) => tmp_r.sx == sx && tmp_r.sy == sy);
@@ -158,6 +180,7 @@ function sec_struct_cands(sx, sy) {
   }
   return { t: tmp_t, pois: pois };
 }
+
 function struct_char_cands(wx, wy, cands, sx, sy) {
   if (cands.t) {
     var td = sector_town_data(sx, sy);
@@ -173,6 +196,7 @@ function struct_char_cands(wx, wy, cands, sx, sy) {
   }
   return null;
 }
+
 function struct_layer_canvas(sx, sy) {
   var key = (WORLD.z || 0) + "|" + STATE.seed_text + "|" + STATE.flavor_key + "|" + sx + "," + sy;
   var hit = SEC_STRUCT_LAYER[key];
@@ -205,12 +229,11 @@ function struct_layer_canvas(sx, sy) {
   SEC_STRUCT_ORDER.push(key);
   return cv;
 }
-var LOD_SAMPLE_OFF = { 2: [0], 4: [0, 2] };
-var FAR_TILE_RUN = "";
-var FAR_TILE_MAP = new Map();
+
 function far_tile_run_id() {
   return STATE.seed_text + "|" + STATE.flavor_key + "|" + (WORLD.z || 0);
 }
+
 function far_tile_char(wx, wy) {
   var run_id = far_tile_run_id();
   if (run_id != FAR_TILE_RUN) {
@@ -228,6 +251,7 @@ function far_tile_char(wx, wy) {
   FAR_TILE_MAP.set(key, ch);
   return ch;
 }
+
 function lod_tile_char(wx, wy) {
   var ch;
   if (WORLD.z >= 1) {
@@ -239,9 +263,11 @@ function lod_tile_char(wx, wy) {
   }
   return ch;
 }
+
 function tile_is_water(ch) {
   return ch == "o" || ch == "w" || ch == "v";
 }
+
 function lod_block_col(wx0, wy0, step) {
   var offs = LOD_SAMPLE_OFF[step] || [0];
   var tally = {};
@@ -263,6 +289,7 @@ function lod_block_col(wx0, wy0, step) {
   if (!tile_ent || !tile_ent.col) return null;
   return tile_ent.col;
 }
+
 function lod_build(sx, sy, lod) {
   var key = lod_key(sx, sy, lod);
   var hit = LOD_CANVAS[key];
@@ -303,12 +330,14 @@ function lod_build(sx, sy, lod) {
   LOD_BUILT++;
   return cv;
 }
+
 function lod_cache_trim(count) {
   while (count-- > 0 && LOD_ORDER.length) {
     var old_k = LOD_ORDER.shift();
     delete LOD_CANVAS[old_k];
   }
 }
+
 function sec_previews_reset() {
   SEC_PREVIEW = {};
   SEC_PREVIEW_ORDER = [];
@@ -319,12 +348,14 @@ function sec_previews_reset() {
   PREVIEW_BUILT = 0;
   if (typeof sec_comp_reset == "function") sec_comp_reset();
 }
+
 function sec_preview_trim(count) {
   while (count-- > 0 && SEC_PREVIEW_ORDER.length) {
     var old_k = SEC_PREVIEW_ORDER.shift();
     delete SEC_PREVIEW[old_k];
   }
 }
+
 function lod_process(budget_ms) {
   if (!LOD_QUEUE.length) return;
   var c0 = lod_center();
@@ -361,6 +392,7 @@ function lod_process(budget_ms) {
     if (performance.now() - t0 > budget_ms * 4) break;
   }
 }
+
 function lod_reset() {
   LOD_CANVAS = {};
   LOD_ORDER = [];
@@ -374,6 +406,7 @@ function lod_reset() {
   FAR_TILE_RUN = "";
   FAR_TILE_MAP.clear();
 }
+
 function sector_chunk_char(wx, wy) {
   var chunk = WORLD.chunks[chunk_key(chunk_of_x(wx), chunk_of_x(wy))];
   if (!chunk) return null;
@@ -384,6 +417,7 @@ function sector_chunk_char(wx, wy) {
   if (!WORLD.all_seen && !chunk.seen[idx]) return null;
   return chunk.t[idx];
 }
+
 function sector_pick_char(wx, wy) {
   var best = null,
     best_s = -2;
@@ -399,9 +433,7 @@ function sector_pick_char(wx, wy) {
     }
   return best;
 }
-var SEC_TOWN_DATA = {};
-var SEC_TOWN_DATA_ORDER = [];
-var SEC_TOWN_DATA_RUN = "";
+
 function sector_town_data(sx, sy) {
   var run_id = STATE.seed_text + "|" + STATE.flavor_key;
   if (run_id != SEC_TOWN_DATA_RUN) {
@@ -431,6 +463,7 @@ function sector_town_data(sx, sy) {
   SEC_TOWN_DATA_ORDER.push(key);
   return out;
 }
+
 function town_spot_wall(sl) {
   if (!sl.kind) return "H";
   if (sl.kind == "stall") return "L";
@@ -439,6 +472,7 @@ function town_spot_wall(sl) {
   if (sl.kind == "hall" || sl.kind == "inn" || sl.kind == "smith" || sl.kind == "shop" || sl.kind == "school" || sl.kind == "barracks") return "H";
   return "b";
 }
+
 function sector_town_char(td, wx, wy) {
   var dx = wx - td.x,
     dy = wy - td.y;
@@ -467,6 +501,7 @@ function sector_town_char(td, wx, wy) {
   }
   return "t";
 }
+
 function sector_rough_known(sx, sy) {
   if (!WORLD || WORLD.z >= 1) return false;
   if (WORLD.all_seen) return true;
@@ -475,23 +510,28 @@ function sector_rough_known(sx, sy) {
   if (!known) lod_request(sx, sy, 0);
   return known;
 }
+
 function sec_preview_key(sx, sy) {
   return STATE.seed_text + "|" + STATE.flavor_key + "|" + (WORLD.z || 0) + "|" + sx + "," + sy;
 }
+
 function sec_dirty_hit(sx, sy) {
   return !!(WORLD.sec_dirty && WORLD.sec_dirty[zkey(sx, sy)]);
 }
+
 function sec_preview_cached(sx, sy) {
   var key = sec_preview_key(sx, sy);
   var dirty = sec_dirty_hit(sx, sy);
   var hit = !dirty && SEC_PREVIEW[key];
   return hit ? hit.cv : null;
 }
+
 function sec_preview_stale_ok(sx, sy) {
   var key = sec_preview_key(sx, sy);
   var hit = SEC_PREVIEW[key];
   return hit ? hit.cv : null;
 }
+
 function sec_block_local(wx, wy, crefs, ccx0, ccy0, cnc) {
   var best = null,
     best_s = -2;
@@ -531,6 +571,7 @@ function sec_block_local(wx, wy, crefs, ccx0, ccy0, cnc) {
   if (tile_ent && tile_ent.col) return { ch: best_ch };
   return null;
 }
+
 function sector_preview(sx, sy) {
   var key = sec_preview_key(sx, sy);
   var dirty = sec_dirty_hit(sx, sy);
@@ -619,6 +660,7 @@ function sector_preview(sx, sy) {
   if (typeof MAP_COMP != "undefined" && MAP_COMP) sec_view_patch(MAP_COMP, sx, sy);
   return cv;
 }
+
 function sec_mask_canvas(sx, sy, mask, tmp_N) {
   var cv = document.createElement("canvas");
   cv.width = tmp_N;
@@ -643,7 +685,7 @@ function sec_mask_canvas(sx, sy, mask, tmp_N) {
   c2.putImageData(img, 0, 0);
   return cv;
 }
-var SEC_SYNC_ROUGH = { n: 3 };
+
 function sector_seen_blit(ctx, sx, sy, px, py, ts, budget) {
   var cached = sec_preview_cached(sx, sy);
   if (cached) {
@@ -670,15 +712,18 @@ function sector_seen_blit(ctx, sx, sy, px, py, ts, budget) {
   budget.n--;
   sector_blit(ctx, sector_preview(sx, sy), px, py, ts);
 }
+
 function sec_ts_px(ts) {
   return Math.max(1, Math.round(ts));
 }
+
 function sector_blit(ctx, cv, px, py, ts) {
   ctx.imageSmoothingEnabled = tex_smooth(ts != cv.width);
   var ts_i = sec_ts_px(ts);
   ctx.drawImage(cv, Math.round(px), Math.round(py), ts_i + 1, ts_i + 1);
   ctx.imageSmoothingEnabled = tex_smooth(true);
 }
+
 function ren_region_labels(ctx, zoom, vw, vh, label_px, font_px, seen_regs, avoid, cam_x, cam_y) {
   if (cam_x == null) cam_x = REN.cam.x;
   if (cam_y == null) cam_y = REN.cam.y;
@@ -729,13 +774,16 @@ function ren_region_labels(ctx, zoom, vw, vh, label_px, font_px, seen_regs, avoi
       ctx.fillRect(px - label_px / 2, py + bump + 5, label_px, 1);
     }
 }
+
 function region_id_at(sx, sy) {
   return region_id_sec(sx, sy);
 }
+
 function border_cell_seen(sx, sy, from_comp) {
   if (from_comp) return sec_flag_of(sx, sy) == SEC_FLAG_SEEN;
   return sector_seen(sx, sy);
 }
+
 function ren_region_borders(ctx, x0, x1, y0, y1, ts, px_of, py_of, from_comp) {
   if (ts < 10) return;
   ctx.strokeStyle = "rgba(122,167,255,0.42)";
@@ -784,6 +832,50 @@ function ren_region_borders(ctx, x0, x1, y0, y1, ts, px_of, py_of, from_comp) {
   }
   ctx.stroke();
 }
+
+function ren_map_pick_marker(ctx, sc, size_w, size_h, tmp_v) {
+  if (typeof UI == "undefined" || !UI.qmap_pick || !STATE || !STATE.hero) return;
+  var pk = UI.qmap_pick;
+  var hero_ent = STATE.hero;
+  var px = (pk.x + 0.5 - tmp_v.x) * sc + size_w / 2,
+    py = (pk.y + 0.5 - tmp_v.y) * sc + size_h / 2;
+  var hx = (hero_ent.pos.x + 0.5 - tmp_v.x) * sc + size_w / 2,
+    hy = (hero_ent.pos.y + 0.5 - tmp_v.y) * sc + size_h / 2;
+  var off_map = px < -40 || py < -40 || px > size_w + 40 || py > size_h + 40;
+  if (off_map) {
+    px = clamp(px, 14, size_w - 14);
+    py = clamp(py, 14, size_h - 14);
+  }
+  ctx.save();
+  ctx.strokeStyle = "#ffd76b";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(hx, hy);
+  ctx.lineTo(px, py);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(px, py, 9, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffd76b";
+  ctx.fill();
+  var dist_val = Math.round(dist(hero_ent.pos.x, hero_ent.pos.y, pk.x, pk.y));
+  ctx.font = "11px " + UI_FONT;
+  var txt = (pk.label || "objective") + " · " + dist_val + " m";
+  var tw = ctx.measureText(txt).width;
+  var tx = clamp(px - tw / 2, 4, size_w - tw - 8);
+  var ty = clamp(py - 16, 12, size_h - 6);
+  ctx.fillStyle = "rgba(7,9,14,0.78)";
+  ctx.fillRect(tx - 3, ty - 11, tw + 6, 14);
+  ctx.fillStyle = "#ffd76b";
+  ctx.textAlign = "left";
+  ctx.fillText(txt, tx, ty);
+  ctx.restore();
+}
+
 REN.draw_map_sectors = function (ctx, size_w, size_h, sc) {
   var hero_ent = STATE.hero;
   var tmp_v = REN.mapv;
@@ -830,45 +922,3 @@ REN.draw_map = function (cv) {
   REN.map_dpr = dpr;
   REN.draw_map_sectors(ctx, size_w, size_h, REN.mapv.sc);
 };
-function ren_map_pick_marker(ctx, sc, size_w, size_h, tmp_v) {
-  if (typeof UI == "undefined" || !UI.qmap_pick || !STATE || !STATE.hero) return;
-  var pk = UI.qmap_pick;
-  var hero_ent = STATE.hero;
-  var px = (pk.x + 0.5 - tmp_v.x) * sc + size_w / 2,
-    py = (pk.y + 0.5 - tmp_v.y) * sc + size_h / 2;
-  var hx = (hero_ent.pos.x + 0.5 - tmp_v.x) * sc + size_w / 2,
-    hy = (hero_ent.pos.y + 0.5 - tmp_v.y) * sc + size_h / 2;
-  var off_map = px < -40 || py < -40 || px > size_w + 40 || py > size_h + 40;
-  if (off_map) {
-    px = clamp(px, 14, size_w - 14);
-    py = clamp(py, 14, size_h - 14);
-  }
-  ctx.save();
-  ctx.strokeStyle = "#ffd76b";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([5, 4]);
-  ctx.beginPath();
-  ctx.moveTo(hx, hy);
-  ctx.lineTo(px, py);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.beginPath();
-  ctx.arc(px, py, 9, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(px, py, 2.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#ffd76b";
-  ctx.fill();
-  var dist_val = Math.round(dist(hero_ent.pos.x, hero_ent.pos.y, pk.x, pk.y));
-  ctx.font = "11px " + UI_FONT;
-  var txt = (pk.label || "objective") + " · " + dist_val + " m";
-  var tw = ctx.measureText(txt).width;
-  var tx = clamp(px - tw / 2, 4, size_w - tw - 8);
-  var ty = clamp(py - 16, 12, size_h - 6);
-  ctx.fillStyle = "rgba(7,9,14,0.78)";
-  ctx.fillRect(tx - 3, ty - 11, tw + 6, 14);
-  ctx.fillStyle = "#ffd76b";
-  ctx.textAlign = "left";
-  ctx.fillText(txt, tx, ty);
-  ctx.restore();
-}

@@ -12,6 +12,13 @@ var WEAPON_KINDS = [
   "hammer",
   "axe",
 ];
+var APPLY_RULES = [
+  { key: "dmg", stat: "atk", kind: "weapon", verb: "edges" },
+  { key: "hp", stat: "def", kind: "armor", verb: "padding" },
+  { key: "mp", stat: "int", kind: "trinket", verb: "attunement" },
+  { key: "luk_up", stat: "luk", kind: "any", verb: "charm" },
+];
+
 function weapon_item_kind(it) {
   if (!it) return "fist";
   if (it.torch) return "torch";
@@ -22,11 +29,13 @@ function weapon_item_kind(it) {
   if (it.kind == "weapon") return "sword";
   return "fist";
 }
+
 function weapon_kind_of(hero_ent) {
   var it = hero_ent && hero_ent.gear && hero_ent.gear.hand_r;
   if (!it) it = hero_ent && hero_ent.gear && hero_ent.gear.hand_l;
   return weapon_item_kind(it);
 }
+
 function use_item(idx) {
   if (!STATE || STATE.phase != "play") return;
   var hero_ent = hero(),
@@ -168,6 +177,7 @@ function use_item(idx) {
   end_turn();
   refresh();
 }
+
 function use_raw(idx, it) {
   var hero_ent = hero();
   if (cook_spot_near(hero_ent.pos.x, hero_ent.pos.y)) {
@@ -202,6 +212,7 @@ function use_raw(idx, it) {
   end_turn();
   refresh();
 }
+
 function equip_item(hero_ent, it, slot, silent) {
   if (!it || it.kind == "ammo" || it.kind == "coin" || it.kind == "mat") return;
   if (it.kind == "use" && !it.atk) return;
@@ -229,6 +240,7 @@ function equip_item(hero_ent, it, slot, silent) {
     log("Item equipped: " + itx(it.name) + " -> " + slot_label_long(target) + ".", "good");
   refresh();
 }
+
 function drop_item(idx, n) {
   var hero_ent = hero(),
     it = hero_ent.bag[idx];
@@ -246,6 +258,7 @@ function drop_item(idx, n) {
   log("Item dropped: " + itx(dropped.name) + (take > 1 ? " x" + take : "") + ".");
   refresh();
 }
+
 function drop_gold(npc_ent) {
   var hero_ent = hero();
   npc_ent = clamp(Math.round(npc_ent || 0), 0, hero_ent.gold);
@@ -258,6 +271,7 @@ function drop_gold(npc_ent) {
   log("Player dropped " + numx(npc_ent) + " gold on the ground.");
   refresh();
 }
+
 function throw_gold(npc_ent, wx, wy) {
   var hero_ent = hero();
   npc_ent = clamp(Math.round(npc_ent || 0), 0, hero_ent.gold);
@@ -294,17 +308,13 @@ function throw_gold(npc_ent, wx, wy) {
   end_turn();
   refresh();
 }
-var APPLY_RULES = [
-  { key: "dmg", stat: "atk", kind: "weapon", verb: "edges" },
-  { key: "hp", stat: "def", kind: "armor", verb: "padding" },
-  { key: "mp", stat: "int", kind: "trinket", verb: "attunement" },
-  { key: "luk_up", stat: "luk", kind: "any", verb: "charm" },
-];
+
 function apply_rule(src) {
   for (var idx = 0; idx < APPLY_RULES.length; idx++)
     if (src[APPLY_RULES[idx].key]) return APPLY_RULES[idx];
   return null;
 }
+
 function apply_item(src_idx, dst_it) {
   var hero_ent = hero(),
     src = hero_ent.bag[src_idx];
@@ -353,6 +363,7 @@ function apply_item(src_idx, dst_it) {
   refresh();
   return true;
 }
+
 function throw_at(idx, wx, wy) {
   var hero_ent = hero(),
     it = hero_ent.bag[idx];
@@ -389,6 +400,7 @@ function throw_at(idx, wx, wy) {
   end_turn();
   refresh();
 }
+
 function unequip(slot) {
   var hero_ent = hero(),
     it = hero_ent.gear[slot];
@@ -398,11 +410,13 @@ function unequip(slot) {
   log("Item unequipped: " + it.name + ".");
   refresh();
 }
+
 function gear_use_verb(it) {
   if (!it) return null;
   if (it.torch) return hero().torch_on ? "Douse" : "Light";
   return null;
 }
+
 function use_gear(slot) {
   var hero_ent = hero(),
     it = hero_ent.gear[slot];
@@ -419,6 +433,7 @@ function use_gear(slot) {
     refresh();
   }
 }
+
 function drop_gear(slot) {
   var hero_ent = hero(),
     it = hero_ent.gear[slot];
@@ -428,6 +443,7 @@ function drop_gear(slot) {
   log("Item dropped: " + itx(it.name) + ".");
   refresh();
 }
+
 function trade_buy(npc, it) {
   var hero_ent = hero();
   if (!it) return false;
@@ -466,6 +482,7 @@ function trade_buy(npc, it) {
   refresh();
   return true;
 }
+
 function trade_sell(npc, idx) {
   var hero_ent = hero(),
     it = hero_ent.bag[idx];
@@ -499,6 +516,7 @@ function trade_sell(npc, idx) {
   refresh();
   return true;
 }
+
 function trade_stackable(tmp_a, tmp_b) {
   if (!tmp_a || !tmp_b) return false;
   if (tmp_a.name != tmp_b.name) return false;
@@ -510,6 +528,7 @@ function trade_stackable(tmp_a, tmp_b) {
   if (!!tmp_a.tool != !!tmp_b.tool) return false;
   return true;
 }
+
 function npc_stock_stack(npc_ent) {
   if (!npc_ent || !npc_ent.stock || npc_ent.stock.length < 2) return;
   var out = [];
@@ -527,6 +546,7 @@ function npc_stock_stack(npc_ent) {
   });
   npc_ent.stock = out;
 }
+
 function npc_inv_stack(npc_ent) {
   if (!npc_ent || !npc_ent.inv || npc_ent.inv.length < 2) return;
   var out = [];
@@ -543,6 +563,7 @@ function npc_inv_stack(npc_ent) {
   });
   npc_ent.inv = out;
 }
+
 function trade_buy_many(npc, it, count) {
   var bought = 0;
   var want = clamp(Math.round(count || 0), 0, 999);
@@ -562,11 +583,13 @@ function trade_buy_many(npc, it, count) {
   }
   return bought;
 }
+
 function buy_item(npc, idx) {
   var it = npc.stock && npc.stock[idx];
   if (!it) return;
   if (trade_buy(npc, it)) npc.stock.splice(idx, 1);
 }
+
 function sell_item(npc, idx) {
   trade_sell(npc, idx);
 }

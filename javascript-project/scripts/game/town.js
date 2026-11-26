@@ -5,13 +5,17 @@ var TOWN_TIERS = [
   { key: "grand", label: "Grand City", mul: 2.05, gate: 3, guards: 22, folks: 16, jitter: 6 },
 ];
 var TOWN_SPEC_ROLES = [
-  ["elder", "merch", "heal", "smith"],
-  ["elder", "merch", "heal", "priest", "smith", "librarian"],
-  ["merch", "heal", "priest", "smith", "librarian", "teacher", "king", "queen", "maid"],
-  ["merch", "heal", "priest", "smith", "librarian", "teacher", "captain", "king", "queen", "maid"],
+  ["elder", "merch", "grocer", "heal", "smith"],
+  ["elder", "merch", "grocer", "heal", "priest", "smith", "librarian"],
+  ["merch", "grocer", "heal", "priest", "smith", "librarian", "teacher", "king", "queen", "maid"],
+  ["merch", "grocer", "heal", "priest", "smith", "librarian", "teacher", "captain", "king", "queen", "maid"],
 ];
 var TOWN_DIST_GROUND = ["F", "R", "t", "t"];
 var TOWN_DIST_WIN = [0.5, 0.4, 0.22, 0.08];
+var TOWN_SHAPE_CACHE = {};
+var TOWN_SPOTS_CACHE = {};
+var TOWN_BUILD_CACHE = {};
+
 function town_tier(sx, sy) {
   if (sx == 0 && sy == 0) return 1 + Math.floor(thash(sx, sy, 95, 9) * 2.4);
   var tmp_r = thash(sx, sy, 95, 0);
@@ -20,26 +24,29 @@ function town_tier(sx, sy) {
   if (tmp_r < 0.94) return 2;
   return 3;
 }
+
 function town_tier_info(sx, sy) {
   return TOWN_TIERS[town_tier(sx, sy)];
 }
-var TOWN_SHAPE_CACHE = {};
-var TOWN_SPOTS_CACHE = {};
+
 function town_cache_trim() {
   var sk = Object.keys(TOWN_SHAPE_CACHE);
   while (sk.length > 96) delete TOWN_SHAPE_CACHE[sk.shift()];
   var pk = Object.keys(TOWN_SPOTS_CACHE);
   while (pk.length > 96) delete TOWN_SPOTS_CACHE[pk.shift()];
 }
+
 function town_caches_reset() {
   TOWN_SHAPE_CACHE = {};
   TOWN_SPOTS_CACHE = {};
   TOWN_BUILD_CACHE = {};
 }
+
 function town_size_mul(sx, sy) {
   var nv = v_noise(sx * TSEC + 64, sy * TSEC + 64, 96, 191);
   return 0.82 + 0.5 * nv;
 }
+
 function town_radii(sx, sy) {
   var base = town_tier_info(sx, sy).mul * town_size_mul(sx, sy);
   if (base < 0.6) base = 0.6;
@@ -54,6 +61,7 @@ function town_radii(sx, sy) {
   }
   return out;
 }
+
 function town_radius_at(rads, dx, dy) {
   if (dx == 0 && dy == 0) return TOWN_R * rads[0];
   var ang = Math.atan2(dy, dx);
@@ -64,6 +72,7 @@ function town_radius_at(rads, dx, dy) {
   var tmp_s = 0.5 - 0.5 * Math.cos(Math.PI * ft);
   return TOWN_R * (rads[i0] + (rads[i1] - rads[i0]) * tmp_s);
 }
+
 function town_exits(sx, sy) {
   var order = [0, 1, 2, 3, 4, 5, 6, 7];
   for (var tmp_s = 7; tmp_s > 0; tmp_s--) {
@@ -89,12 +98,13 @@ function town_exits(sx, sy) {
     return [Math.round(Math.cos(ang)), Math.round(Math.sin(ang))];
   });
 }
+
 function town_district_rings(tier) {
   if (tier == 0) return [1.01];
   if (tier == 1) return [0.62, 1.01];
   return [0.3, 0.56, 0.78, 1.01];
 }
-var TOWN_BUILD_CACHE = {};
+
 function town_build_cached(sx, sy, scale, margin) {
   var bkey = (STATE ? STATE.seed_text + "|" : "") + sx + "," + sy + "|" + scale + "|" + (margin || 2);
   var hit = TOWN_BUILD_CACHE[bkey];
@@ -105,6 +115,7 @@ function town_build_cached(sx, sy, scale, margin) {
   TOWN_BUILD_CACHE[bkey] = sh;
   return sh;
 }
+
 function town_shape_build(sx, sy, scale, margin) {
   var rads = town_radii(sx, sy);
   if (scale != 1) for (var ri = 0; ri < rads.length; ri++) rads[ri] = rads[ri] * scale;
@@ -390,6 +401,7 @@ function town_shape_build(sx, sy, scale, margin) {
   sh.spots = spots;
   return sh;
 }
+
 function town_shape_ok(sh) {
   var want = 5 + sh.tier * 4 + Math.floor(thash(sh.sx, sh.sy, 42, 9) * 4);
   var houses = 0;
@@ -404,6 +416,7 @@ function town_shape_ok(sh) {
   });
   return houses >= want && !missing;
 }
+
 function town_shape(sx, sy) {
   var key = (STATE ? STATE.seed_text + "|" : "") + sx + "," + sy;
   var hit = TOWN_SHAPE_CACHE[key];
@@ -423,6 +436,7 @@ function town_shape(sx, sy) {
   town_cache_trim();
   return sh;
 }
+
 function town_special_list(sx, sy) {
   var tier = town_tier(sx, sy);
   var out = [];
@@ -478,6 +492,7 @@ function town_special_list(sx, sy) {
   }
   return out;
 }
+
 function town_spot_try(sh, out, px, py, bx, by, hw, hh, plaza_r, allow_near) {
   var rdx = bx - px,
     rdy = by - py;
@@ -502,6 +517,7 @@ function town_spot_try(sh, out, px, py, bx, by, hw, hh, plaza_r, allow_near) {
   }
   return { x: bx, y: by };
 }
+
 function town_place_special(sh, out, px, py, sp, idx) {
   var rmax = sh.r_max;
   for (var att = 0; att < 30; att++) {
@@ -536,6 +552,7 @@ function town_place_special(sh, out, px, py, sp, idx) {
   }
   return null;
 }
+
 function town_house_size(sx, sy, tier, dist, fill) {
   var hw = 2 + Math.floor(thash(sx, sy, 47, fill) * 2);
   var hh = 2 + (dist == 1 || dist == 0 ? Math.floor(thash(sx, sy, 46, fill) * 1.4) : 0);
@@ -545,9 +562,11 @@ function town_house_size(sx, sy, tier, dist, fill) {
   if (hh > 3) hh = 3;
   return { hw: hw, hh: hh };
 }
+
 function town_building_spots(sx, sy, px, py) {
   return town_shape(sx, sy).spots;
 }
+
 function town_lane_spots(sh) {
   var lane = [];
   sh.road_lines.forEach((line) => {
@@ -560,6 +579,7 @@ function town_lane_spots(sh) {
   });
   return lane;
 }
+
 function town_spot_hit(sl_list, px, py, rx, ry) {
   for (var idx = 0; idx < sl_list.length; idx++) {
     var sl = sl_list[idx];
@@ -567,6 +587,7 @@ function town_spot_hit(sl_list, px, py, rx, ry) {
   }
   return false;
 }
+
 function town_cell_open(spots, px, py, cx, cy, r_max) {
   if (Math.sqrt(cx * cx + cy * cy) > r_max * 1.06 + 2) return false;
   for (var oy = -1; oy <= 1; oy++)
@@ -575,6 +596,7 @@ function town_cell_open(spots, px, py, cx, cy, r_max) {
     }
   return true;
 }
+
 function town_spur_bfs(sh, spots, px, py, sx, sy) {
   var seen = {};
   var parent = {};
@@ -618,6 +640,7 @@ function town_spur_bfs(sh, spots, px, py, sx, sy) {
   path.unshift({ x: sx, y: sy });
   return path;
 }
+
 function town_spur_stamp(sh, spots, px, py, house_mode) {
   spots.forEach((sl) => {
     if (sl.kind == "stall") return;
@@ -673,6 +696,7 @@ function town_spur_stamp(sh, spots, px, py, house_mode) {
     });
   });
 }
+
 function town_plan_specials(sh, px, py) {
   var sx = sh.sx,
     sy = sh.sy;
@@ -687,6 +711,7 @@ function town_plan_specials(sh, px, py) {
   });
   return out;
 }
+
 function town_plan_houses(sh, out, px, py) {
   var sx = sh.sx,
     sy = sh.sy;
@@ -756,6 +781,7 @@ function town_plan_houses(sh, out, px, py) {
     }
   }
 }
+
 function town_pick_door(sx, sy, sh, hn, spot, px, py) {
   var hw = spot.hw,
     hh = spot.hh,
@@ -802,9 +828,11 @@ function town_pick_door(sx, sy, sh, hn, spot, px, py) {
   best.wall = 1;
   return best;
 }
+
 function town_orchard_dir(sx, sy) {
   return thash(sx, sy, 111, 4) * Math.PI * 2;
 }
+
 function orchard_tree_at(wx, wy) {
   if (!WORLD || !WORLD.towns || !WORLD.towns.length) return false;
   for (var idx = 0; idx < WORLD.towns.length; idx++) {
@@ -821,6 +849,7 @@ function orchard_tree_at(wx, wy) {
   }
   return false;
 }
+
 function town_fields_plan(sh) {
   var out = [];
   var exits = sh.exits;
@@ -838,6 +867,7 @@ function town_fields_plan(sh) {
   }
   return out;
 }
+
 function town_field_cell(sh, fi, i2, j2) {
   var plan = town_fields_plan(sh);
   var tmp_f = plan[fi];
@@ -855,6 +885,7 @@ function town_field_cell(sh, fi, i2, j2) {
   if (tmp_f.crop < 0.55) return "F";
   return "t";
 }
+
 function town_graveyard_plan(sh) {
   if (sh.tier < 1) return null;
   var ang = thash(sh.sx, sh.sy, 81, 5) * Math.PI * 2;
@@ -866,6 +897,7 @@ function town_graveyard_plan(sh) {
     h: 3,
   };
 }
+
 function town_pond_plan(sh) {
   if (sh.tier < 1) return null;
   var ang = thash(sh.sx, sh.sy, 85, 6) * Math.PI * 2;
@@ -878,6 +910,7 @@ function town_pond_plan(sh) {
     for (var i2 = 0; i2 < w2; i2++) cells[cx2 + i2 + "," + (cy2 + j2)] = 1;
   return { cx: cx2, cy: cy2, w: w2, h: 2, cells: cells };
 }
+
 function wall_window(wall_id, off, half, door_wall, sx, sy, hn, win_p) {
   if (wall_id == door_wall) {
     if (half >= 2 && (off == 2 || off == -2)) return true;
@@ -891,6 +924,7 @@ function wall_window(wall_id, off, half, door_wall, sx, sy, hn, win_p) {
   if (half >= 3) return off == half - 1 || off == -(half - 1);
   return off == 1 || off == -1;
 }
+
 function house_window_tile(sx, sy, hn, hw, hh, fx, fy, door_wall, win_p) {
   var at_corner_x = Math.abs(fx) == hw;
   var at_corner_y = Math.abs(fy) == hh;
@@ -913,9 +947,11 @@ function house_window_tile(sx, sy, hn, hw, hh, fx, fy, door_wall, win_p) {
   if (n2 >= 0 && wall_window(n2, o2, hh, door_wall, sx, sy, hn, win_p)) return true;
   return false;
 }
+
 function town_district_wall(min_d) {
   return "b";
 }
+
 function stamp_town(tmp_c, sx, sy, reg) {
   var tmp_p = town_pos(sx, sy);
   var px = tmp_p.x,
@@ -1003,6 +1039,7 @@ function stamp_town(tmp_c, sx, sy, reg) {
       add_npc(town_npc_make(reg, slot));
     });
 }
+
 function town_local_ch(tmp_c, wx, wy) {
   var lx = wx - tmp_c.cx * CS,
     ly = wy - tmp_c.cy * CS;

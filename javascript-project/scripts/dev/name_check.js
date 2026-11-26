@@ -1,5 +1,10 @@
 const fs = require("fs");
 const path = require("path");
+const root = path.join(__dirname, "..", "..", "scripts");
+const test_root = path.join(__dirname, "..", "..", "tests");
+let bad = 0;
+let indent_bad = 0;
+
 function list_js(dir, out) {
   fs.readdirSync(dir).forEach((f) => {
     const p = path.join(dir, f);
@@ -9,10 +14,7 @@ function list_js(dir, out) {
   });
   return out;
 }
-const root = path.join(__dirname, "..", "..", "scripts");
-const test_root = path.join(__dirname, "..", "..", "tests");
-let bad = 0;
-let indent_bad = 0;
+
 function check_indent(f, src) {
   const lines = src.split("\n");
   lines.forEach((line, idx) => {
@@ -28,6 +30,7 @@ function check_indent(f, src) {
     }
   });
 }
+
 list_js(root, []).filter((f) => f.indexOf("name_check") < 0 && f.indexOf("rename_globals") < 0).forEach((f) => {
   const src = fs.readFileSync(f, "utf8");
   check_indent(f, src);

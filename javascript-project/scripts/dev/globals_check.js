@@ -4,6 +4,7 @@ var root = path.join(__dirname, "..", "..");
 var dirs = ["core", "data", "game", "ui"];
 var bad = 0;
 var files = 0;
+
 dirs.forEach((dir) => {
   fs.readdirSync(path.join(root, "scripts", dir)).forEach((file) => {
     if (file.slice(-3) != ".js") return;

@@ -24,6 +24,7 @@ var DEV_CMDS = [
   { cmd: "slay", fn: dev_cmd_slay },
   { cmd: "calm", fn: dev_cmd_calm },
 ];
+
 function dev_parse(str) {
   var text = String(str || "").trim();
   if (text.indexOf("/") != 0) return null;
@@ -31,14 +32,17 @@ function dev_parse(str) {
   if (!words.length) return null;
   return { cmd: words.shift().toLowerCase(), rest: words };
 }
+
 function dev_reply(text) {
   log_talk("Dev", text);
 }
+
 function dev_num(args, idx, def) {
   var tmp_v = parseFloat(args[idx]);
   if (isNaN(tmp_v)) return def;
   return tmp_v;
 }
+
 function dev_split_count(args) {
   var last = parseFloat(args[args.length - 1]);
   if (args.length > 1 && !isNaN(last))
@@ -48,6 +52,7 @@ function dev_split_count(args) {
     };
   return { name: args.join(" "), n: 1 };
 }
+
 function npc_near_player(tmp_r) {
   var hero_ent = hero();
   var best = null,
@@ -63,6 +68,7 @@ function npc_near_player(tmp_r) {
   });
   return best;
 }
+
 function player_say(text) {
   var hero_ent = hero();
   log_talk(hero_ent.name, text);
@@ -73,6 +79,7 @@ function player_say(text) {
   log_talk(tmp_n.name, line);
   if (typeof fx_say == "function") fx_say(tmp_n.x, tmp_n.y, line);
 }
+
 function dev_use_item(def) {
   var it = {
     id: uid(),
@@ -94,6 +101,7 @@ function dev_use_item(def) {
   item_mass(it);
   return it;
 }
+
 function dev_find_item(name) {
   var low = name.toLowerCase();
   var text = POOLS.items.uses.find((wx) => wx.n.toLowerCase().indexOf(low) >= 0);
@@ -106,6 +114,7 @@ function dev_find_item(name) {
   }
   return null;
 }
+
 function dev_find_species(name) {
   var low = name.toLowerCase();
   var flavs = POOLS.mobs.species;
@@ -116,6 +125,7 @@ function dev_find_species(name) {
   }
   return null;
 }
+
 function dev_passable_spot(wx, wy) {
   if (passable(wx, wy)) return { x: wx, y: wy };
   for (var tmp_r = 1; tmp_r <= 4; tmp_r++) {
@@ -127,6 +137,7 @@ function dev_passable_spot(wx, wy) {
   }
   return { x: wx, y: wy };
 }
+
 function dev_teleport(wx, wy) {
   var hero_ent = hero();
   var spot = dev_passable_spot(Math.round(wx), Math.round(wy));
@@ -135,17 +146,20 @@ function dev_teleport(wx, wy) {
   fov();
   refresh();
 }
+
 function dev_cmd_help(args) {
   dev_reply("Commands: " + DEV_CMDS.map((tmp_c) => "/" + tmp_c.cmd).join(" "));
   dev_reply(
     "Examples: /god  /heal  /tp 120 -44  /tp town  /give ration 5  /spawn wolf 3  /buff shield  /debuff poison  /stat str 30  /gold 500  /xp 400  /time 21:30  /day 4  /slay  /calm",
   );
 }
+
 function dev_cmd_god(args) {
   STATE.god = !STATE.god;
   if (STATE.god) dev_reply("Immortality ON. HP never drops below 1.");
   else dev_reply("Immortality OFF. Death works again.");
 }
+
 function dev_cmd_heal(args) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -155,6 +169,7 @@ function dev_cmd_heal(args) {
   hero_ent.poison = null;
   dev_reply("Fully healed: HP " + derived.hp_max + ", MP " + derived.mp_max + ", stamina restored, poison cleared.");
 }
+
 function dev_cmd_tp(args) {
   if (args[0] == "town") {
     var tmp_t = nearest_town();
@@ -175,6 +190,7 @@ function dev_cmd_tp(args) {
   dev_teleport(wx, wy);
   dev_reply("Teleported to " + Math.round(wx) + "," + Math.round(wy) + ".");
 }
+
 function dev_cmd_give(args) {
   if (!args.length) {
     dev_reply("Usage: /give name [count] — tries use items first, then weapon/armor/trinket/pack.");
@@ -194,6 +210,7 @@ function dev_cmd_give(args) {
   }
   dev_reply("Gave " + total + "x " + tmp_p.name + ".");
 }
+
 function dev_cmd_spawn(args) {
   if (!args.length) {
     dev_reply("Usage: /spawn name [count] — name is a mob species or part of one.");
@@ -209,6 +226,7 @@ function dev_cmd_spawn(args) {
   }
   dev_reply("Spawned " + total + "x " + (found || tmp_p.name) + " at danger " + danger + ".");
 }
+
 function dev_cmd_buff(args) {
   var text = (args[0] || "").toLowerCase();
   if (!DEV_BUFFS[text]) {
@@ -220,6 +238,7 @@ function dev_cmd_buff(args) {
   hero().buff[text] = tmp_b;
   dev_reply("Buff " + text + " applied for " + tmp_b.t + " turns.");
 }
+
 function dev_cmd_debuff(args) {
   var text = (args[0] || "").toLowerCase();
   if (text != "poison") {
@@ -230,6 +249,7 @@ function dev_cmd_debuff(args) {
   hero().poison = { d: 3 + Math.round(hero().lvl / 3), t: tmp_t };
   dev_reply("Poison applied: " + hero().poison.d + " damage per turn for " + tmp_t + " turns.");
 }
+
 function dev_cmd_stat(args) {
   var text = (args[0] || "").toLowerCase();
   var tmp_v = dev_num(args, 1, NaN);
@@ -254,16 +274,19 @@ function dev_cmd_stat(args) {
     dev_reply("Unknown stat key: " + text + ".");
   }
 }
+
 function dev_cmd_gold(args) {
   var tmp_n = Math.round(dev_num(args, 0, 100));
   hero().gold = Math.max(0, hero().gold + tmp_n);
   dev_reply("Gold " + (tmp_n >= 0 ? "+" : "") + tmp_n + " — total " + hero().gold + ".");
 }
+
 function dev_cmd_xp(args) {
   var tmp_n = Math.round(dev_num(args, 0, 100));
   gain_xp(Math.max(0, tmp_n));
   dev_reply("Granted " + Math.max(0, tmp_n) + " xp.");
 }
+
 function dev_cmd_time(args) {
   var parts = String(args[0] || "").split(":");
   var hh = parseFloat(parts[0]),
@@ -275,10 +298,12 @@ function dev_cmd_time(args) {
   STATE.time.clock = clamp(Math.round(hh * 60 + (isNaN(mm) ? 0 : mm)), 0, 1439);
   dev_reply("Clock set to " + save_clock_text(STATE.time.clock) + ".");
 }
+
 function dev_cmd_day(args) {
   STATE.day = Math.max(1, Math.round(dev_num(args, 0, STATE.day)));
   dev_reply("Day set to " + STATE.day + ".");
 }
+
 function dev_cmd_slay(args) {
   var hero_ent = hero();
   var targets = [];
@@ -291,6 +316,7 @@ function dev_cmd_slay(args) {
   });
   dev_reply("Slayed " + targets.length + " hostiles in 8 tile range.");
 }
+
 function dev_cmd_calm(args) {
   var hero_ent = hero();
   var count = 0;
@@ -302,6 +328,7 @@ function dev_cmd_calm(args) {
   });
   dev_reply("Calmed " + count + " hostiles in 12 tile range for 30 turns.");
 }
+
 function dev_command(str) {
   var tmp_p = dev_parse(str);
   if (!tmp_p) return false;

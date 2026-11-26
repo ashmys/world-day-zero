@@ -27,6 +27,7 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
+
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });

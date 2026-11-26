@@ -1,3 +1,17 @@
+function mob_icon(npc_ent) {
+  for (var idx = 0; idx < DATA.mob_icons.length; idx++) {
+    if (DATA.mob_icons[idx][0].test(npc_ent)) return DATA.mob_icons[idx][1];
+  }
+  return "fang";
+}
+
+function mob_fac(npc_ent) {
+  for (var idx = 0; idx < DATA.mob_fac_rules.length; idx++) {
+    if (DATA.mob_fac_rules[idx][0].test(npc_ent)) return DATA.mob_fac_rules[idx][1];
+  }
+  return "beast";
+}
+
 DATA.mobs = {
   species: {
     fan: [
@@ -103,12 +117,6 @@ DATA.mob_icons = [
   [/dragon/, "dragon"],
   [/hoarder/, "coinpile"],
 ];
-function mob_icon(npc_ent) {
-  for (var idx = 0; idx < DATA.mob_icons.length; idx++) {
-    if (DATA.mob_icons[idx][0].test(npc_ent)) return DATA.mob_icons[idx][1];
-  }
-  return "fang";
-}
 DATA.mob_fac_rules = [
   [/undead |knightmage/, "undead"],
   [/legion|legionnaire|hoplite/, "legion"],
@@ -160,9 +168,3 @@ DATA.mob_desc_rules = [
   [/warden/, "An arcane warden — a construct left by the megastructure's builders. It still holds the gate."],
   [/hoarder/, "A hoarder — a fat brute that sleeps on what it stole. Its pile is your quest."],
 ];
-function mob_fac(npc_ent) {
-  for (var idx = 0; idx < DATA.mob_fac_rules.length; idx++) {
-    if (DATA.mob_fac_rules[idx][0].test(npc_ent)) return DATA.mob_fac_rules[idx][1];
-  }
-  return "beast";
-}

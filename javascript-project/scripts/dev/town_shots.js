@@ -14,6 +14,7 @@ const server = http.createServer((req, res) => {
     res.end(d);
   });
 });
+
 async function town_shots(page, seed, tag) {
   await page.evaluate((sd) => {
     mods_load();
@@ -71,6 +72,7 @@ async function town_shots(page, seed, tag) {
     await page.waitForTimeout(600);
   }
 }
+
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });

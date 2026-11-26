@@ -1,8 +1,10 @@
+var GAIN_RAR_COL = ["#d9dde4", "#d9dde4", "#8fe0a8", "#7aa7ff", "#c9a3ff"];
+var BACKUP_SLOTS = ["hand_b1", "hand_b2"];
+
 function bag_last() {
   return hero().bag[hero().bag.length - 1];
 }
 
-var GAIN_RAR_COL = ["#d9dde4", "#d9dde4", "#8fe0a8", "#7aa7ff", "#c9a3ff"];
 function fx_gain_item(it) {
   if (typeof fx_gain != "function") return;
   var hero_ent = hero();
@@ -10,6 +12,7 @@ function fx_gain_item(it) {
   var col = GAIN_RAR_COL[it && it.rar ? it.rar : 1] || "#d9dde4";
   fx_gain(hero_ent.pos.x, hero_ent.pos.y, item_icon(it), col);
 }
+
 function add_item(it) {
   var hero_ent = hero();
   var tmp_m = item_mass(it);
@@ -97,6 +100,7 @@ function pickup() {
   }
   return ground_take_any(tmp_g, 2);
 }
+
 function ground_take_any(tmp_g, limit_mul) {
   if (tmp_g.kind == "chest") {
     if (!add_item(tmp_g.it)) return false;
@@ -117,6 +121,7 @@ function ground_take_any(tmp_g, limit_mul) {
   else if (tmp_w > caps.w) log("Player is overloaded: " + fmt_kg(tmp_w) + " of " + fmt_kg(caps.w) + " — movement slows.", "warn");
   return true;
 }
+
 function pickup_at(wx, wy) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return false;
   var hero_ent = hero();
@@ -148,11 +153,13 @@ function search_limit_hit(wx, wy) {
   var key = extra_obj_key(wx, wy);
   return !!(STATE.searched && STATE.searched[key]);
 }
+
 function search_mark(wx, wy) {
   if (!wx && !wy) return;
   STATE.searched = STATE.searched || {};
   STATE.searched[extra_obj_key(wx, wy)] = 1;
 }
+
 function search_surge(wx, wy, kind) {
   var chance_p = 0.3;
   if (kind == "lair") chance_p = 0.45;
@@ -164,6 +171,7 @@ function search_surge(wx, wy, kind) {
   }
   log("Something was guarding this place — it noticed you.", "bad");
 }
+
 function do_find(wx, wy, kind) {
   if (search_limit_hit(wx, wy)) {
     log("You already turned this place over — nothing left to find here.", "sys");
@@ -199,27 +207,31 @@ function do_find(wx, wy, kind) {
   ach_count();
 }
 
-var BACKUP_SLOTS = ["hand_b1", "hand_b2"];
 function backup_slot_label(slot) {
   if (slot == "hand_b1") return "Side carry (left)";
   return "Side carry (right)";
 }
+
 function slot_label_long(slot) {
   if (BACKUP_SLOTS.indexOf(slot) >= 0) return backup_slot_label(slot);
   return slot_label(slot);
 }
+
 function backup_fits(it) {
   return !!it && item_slot(it) == "hand";
 }
+
 function gear_slot_fits(it, slot) {
   if (BACKUP_SLOTS.indexOf(slot) >= 0) return backup_fits(it);
   return slot_fits(it, slot);
 }
+
 function gear_clamp_vitals(hero_ent) {
   var derived = calc_derived(hero_ent);
   if (hero_ent.hp > derived.hp_max) set_hp(derived.hp_max);
   if (hero_ent.mp > derived.mp_max) hero_ent.mp = derived.mp_max;
 }
+
 function gear_move_slot(from_slot, to_slot) {
   var hero_ent = hero();
   var it = hero_ent.gear[from_slot];
@@ -237,6 +249,7 @@ function gear_move_slot(from_slot, to_slot) {
   refresh();
   return true;
 }
+
 function backup_free_slot(hero_ent) {
   var open = null;
   BACKUP_SLOTS.forEach((slot) => {
@@ -244,6 +257,7 @@ function backup_free_slot(hero_ent) {
   });
   return open;
 }
+
 function stow_backup(hero_ent, it, slot) {
   if (!it || !backup_fits(it)) {
     notify("Only hand weapons can be carried as backup.");
@@ -267,6 +281,7 @@ function stow_backup(hero_ent, it, slot) {
   refresh();
   return true;
 }
+
 function swap_hand_backup(hand_slot, backup_slot) {
   var hero_ent = hero();
   var b_it = hero_ent.gear[backup_slot];
@@ -283,6 +298,7 @@ function swap_hand_backup(hand_slot, backup_slot) {
   refresh();
   return true;
 }
+
 function npc_craft(npc_ent) {
   if (!npc_ent || !npc_ent.stock || !STATE) return 0;
   var made = 0;

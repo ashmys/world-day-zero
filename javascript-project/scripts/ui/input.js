@@ -11,6 +11,28 @@ var IN = {
   pinch_my: 0,
   hold_ms: 560,
 };
+var PAD_HOLD = { timer: null };
+
+function pad_stop() {
+  if (PAD_HOLD.timer) {
+    clearInterval(PAD_HOLD.timer);
+    PAD_HOLD.timer = null;
+  }
+}
+
+function pad_hold(dx, dy) {
+  pad_stop();
+  stop_walk();
+  player_act("move", dx, dy);
+  PAD_HOLD.timer = setInterval(function () {
+    if (!STATE || STATE.phase != "play") {
+      pad_stop();
+      return;
+    }
+    player_act("move", dx, dy);
+  }, Math.max(22, turn_ms_swim()));
+}
+
 IN.init = function () {
   var cv = elid("map");
   cv.addEventListener("pointerdown", IN.down);
@@ -599,8 +621,12 @@ IN.down = function (ev) {
       y: REN.cam.y + (IN.pinch_my - REN.vh / 2) / REN.zoom,
     };
   }
-  if (MAP.walk) MAP.keep = { tx: MAP.walk.tx, ty: MAP.walk.ty };
-  stop_walk();
+  IN.walk_gest = false;
+  if (MAP.walk) {
+    MAP.keep = { tx: MAP.walk.tx, ty: MAP.walk.ty };
+    if (IN.order.length == 1) IN.walk_gest = true;
+    else stop_walk();
+  }
 };
 IN.hold_clear = function () {
   if (IN.hold_timer) {
@@ -735,12 +761,17 @@ IN.up = function (ev) {
     IN.pinch = false;
     if (was_pinch) REN.zoom_snap(true);
     if (can_tap) {
+      if (IN.walk_gest) {
+        IN.walk_gest = false;
+        stop_walk();
+      }
       if (REN.sec_alpha() > 0.5) sector_tap_screen(tmp_p.sx, tmp_p.sy);
       else {
         var tmp_w = REN.to_world(tmp_p.sx, tmp_p.sy);
         tap_action(tmp_w.x, tmp_w.y);
       }
     }
+    IN.walk_gest = false;
   }
 };
 IN.wheel = function (ev) {
@@ -799,25 +830,6 @@ IN.build_pad = function () {
   }
   if (SET.ctl == "stick") IN.build_stick(tmp_p);
 };
-var PAD_HOLD = { timer: null };
-function pad_stop() {
-  if (PAD_HOLD.timer) {
-    clearInterval(PAD_HOLD.timer);
-    PAD_HOLD.timer = null;
-  }
-}
-function pad_hold(dx, dy) {
-  pad_stop();
-  stop_walk();
-  player_act("move", dx, dy);
-  PAD_HOLD.timer = setInterval(function () {
-    if (!STATE || STATE.phase != "play") {
-      pad_stop();
-      return;
-    }
-    player_act("move", dx, dy);
-  }, Math.max(22, turn_ms_swim()));
-}
 IN.build_dpad = function (tmp_p) {
   var dp = elv("div");
   dp.id = "dpad";

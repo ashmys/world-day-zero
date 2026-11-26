@@ -12,6 +12,8 @@ var SETTINGS_TABS = [
   ["ctl", "Controls"],
   ["oth", "Other"],
 ];
+var SF = null;
+
 function menu_modal() {
   if (!STATE) {
     render_menu();
@@ -56,6 +58,7 @@ function menu_modal() {
   elid("mask").appendChild(card);
   menu_body_fill(body);
 }
+
 function menu_body_stretch(body, on) {
   var disp = "";
   if (on) disp = "flex";
@@ -65,6 +68,7 @@ function menu_body_stretch(body, on) {
   body.style.flexDirection = "column";
   body.style.overflowY = ovf;
 }
+
 function menu_body_fill(body) {
   scroll_keep(body, () => {
     menu_body_stretch(body, UI.menu_tab == "set" || UI.menu_tab == "others");
@@ -81,6 +85,7 @@ function menu_body_fill(body) {
     }
   });
 }
+
 function menu_refresh() {
   var body = elid("mask").querySelector(".menubody");
   if (!body) return;
@@ -93,6 +98,7 @@ function menu_refresh() {
     });
   menu_body_fill(body);
 }
+
 function help_body() {
   var elm = elv("div");
   [
@@ -119,6 +125,7 @@ function help_body() {
   ].forEach((tmp_t) => elm.appendChild(elv("div", "li", tmp_t)));
   return elm;
 }
+
 function achs_body() {
   var elm = elv("div");
   var pk = perk_list();
@@ -151,6 +158,7 @@ function achs_body() {
     elm.appendChild(elv("div", "mini", "Unlocked origins: " + un.join(", ")));
   return elm;
 }
+
 function settings_modal() {
   UI.set_tab = UI.set_tab || "ui";
   UI.open_mask(false);
@@ -165,30 +173,20 @@ function settings_modal() {
   elid("mask").appendChild(card);
   settings_board_fill(slot);
 }
+
 function settings_tab_list() {
   var out = SETTINGS_TABS.slice();
   if (SET.dev_mode) out.push(["adv", "Advanced"]);
   return out;
 }
+
 function settings_tabs_sync() {
   var cfg = VTABS.def("settings");
   if (!cfg) return;
   cfg.tabs = settings_tab_list().map((tmp_t) => [tmp_t[0], null, tmp_t[1]]);
   if (UI.set_tab == "adv" && !SET.dev_mode) UI.set_tab = "ui";
 }
-VTABS.add("settings", {
-  key: "set_tab",
-  tabs: settings_tab_list().map((tmp_t) => [tmp_t[0], null, tmp_t[1]]),
-  render: function (tab_id, body) {
-    if (tab_id == "ui") settings_tab_ui(body);
-    if (tab_id == "vis") settings_tab_vis(body);
-    if (tab_id == "gfx") settings_tab_gfx(body);
-    if (tab_id == "aud") settings_tab_audio(body);
-    if (tab_id == "ctl") settings_tab_ctl(body);
-    if (tab_id == "oth") settings_tab_oth(body);
-    if (tab_id == "adv") settings_tab_adv(body);
-  },
-});
+
 function settings_board_fill(slot) {
   UI.set_tab = UI.set_tab || "ui";
   scroll_keep(slot, () => {
@@ -198,6 +196,7 @@ function settings_board_fill(slot) {
     slot.appendChild(cols);
   });
 }
+
 function settings_refresh() {
   var slot = elid("mask").querySelector(".settingslot");
   if (!slot) {
@@ -206,6 +205,7 @@ function settings_refresh() {
   }
   settings_board_fill(slot);
 }
+
 function settings_tab_ui(tmp_b) {
   tmp_b.appendChild(
     opt_row(
@@ -278,6 +278,29 @@ function settings_tab_ui(tmp_b) {
       "UI size scales the top bar, log strip, action bar, zoom buttons and d-pad. Panels and the world canvas keep their own scale.",
     ),
   );
+  var frow = elv("div", "frow");
+  frow.appendChild(elv("label", null, "Font size: " + Math.round((SET.font_size || 1) * 100) + "%"));
+  var fr = elv("input");
+  fr.type = "range";
+  fr.min = "0.8";
+  fr.max = "1.6";
+  fr.step = "0.05";
+  fr.value = String(SET.font_size || 1);
+  fr.oninput = () => {
+    SET.font_size = +fr.value;
+    frow.querySelector("label").textContent = "Font size: " + Math.round(SET.font_size * 100) + "%";
+    if (typeof font_size_sync == "function") font_size_sync();
+    set_save();
+  };
+  frow.appendChild(fr);
+  tmp_b.appendChild(frow);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Font size scales every text in panels, bars and menus (80-160%). The world canvas is unaffected.",
+    ),
+  );
   var lkb = elv(
     "button",
     SET.lowbar_keep ? "sel" : null,
@@ -316,11 +339,12 @@ function settings_tab_ui(tmp_b) {
     elv(
       "div",
       "mini",
-      "Toggle the buttons shown in the bottom action bar, reorder them with < and >, and give every run its own bar: while a run is active the layout is saved into that run, and you can keep it as the default for new runs.",
+      "Toggle a shortcut to put it on the bar — it jumps to the top. Drag a row to reorder. Every run can keep its own bar: while a run is active the layout is saved into that run, and you can keep it as the default for new runs.",
     ),
   );
   tmp_b.appendChild(shortcuts_body());
 }
+
 function settings_tab_vis(tmp_b) {
   tmp_b.appendChild(
     opt_row(
@@ -402,6 +426,7 @@ function settings_tab_vis(tmp_b) {
     ),
   );
 }
+
 function settings_tab_gfx(tmp_b) {
   tmp_b.appendChild(
     opt_row(
@@ -453,6 +478,27 @@ function settings_tab_gfx(tmp_b) {
       "div",
       "mini",
       "10x throttle cuts CPU and GPU work about tenfold: background streaming and lighting rebuild at ~6-10 fps, the light layer redraws every 330 ms and the world renders at 1x resolution. Interaction stays full speed; turn the throttle off for maximum smoothness.",
+    ),
+  );
+  var dfps_btn = elv(
+    "button",
+    SET.dyn_fps ? "sel" : null,
+    "Dynamic FPS saver: " + (SET.dyn_fps ? "On" : "Off"),
+  );
+  dfps_btn.onclick = () => {
+    SET.dyn_fps = !SET.dyn_fps;
+    set_save();
+    if (typeof fps_kick == "function") fps_kick();
+    settings_refresh();
+    notify(SET.dyn_fps ? "Dynamic FPS saver on: rendering drops to ~1 fps while hidden or unfocused." : "Dynamic FPS saver off.");
+    return true;
+  };
+  tmp_b.appendChild(dfps_btn);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Dynamic FPS saver drops rendering to about one frame per second while the tab is hidden or the window loses focus, to spare the battery. It is off by default because returning from a quick app switch can feel laggy while it is on.",
     ),
   );
   var mem_row = range_row(
@@ -657,6 +703,7 @@ function settings_tab_gfx(tmp_b) {
     ),
   );
 }
+
 function range_row(label, key, lo, hi, step, on_apply, fmt) {
   var row = elv("div", "frow");
   var val = clamp(Math.round(+SET[key] || lo), lo, hi);
@@ -680,6 +727,7 @@ function range_row(label, key, lo, hi, step, on_apply, fmt) {
   row.appendChild(inp);
   return row;
 }
+
 function stream_num_row(label, key, lo, hi, step) {
   var row = elv("div", "frow");
   var val = SET[key];
@@ -699,6 +747,7 @@ function stream_num_row(label, key, lo, hi, step) {
   row.appendChild(plus);
   return row;
 }
+
 function settings_tab_ctl(tmp_b) {
   tmp_b.appendChild(
     opt_row(
@@ -728,6 +777,7 @@ function settings_tab_ctl(tmp_b) {
     ),
   );
 }
+
 function settings_tab_audio(tmp_b) {
   var snd_btn = elv("button", SET.snd === 0 ? null : "sel", "Sound effects: " + (SET.snd === 0 ? "Off" : "On"));
   snd_btn.onclick = () => {
@@ -895,6 +945,20 @@ function settings_tab_oth(tmp_b) {
   tmp_b.appendChild(krow);
   tmp_b.appendChild(elv("div", "mini", "Game version: v" + GAME_VERSION + ". " + VERSION_NOTE + "."));
 }
+
+VTABS.add("settings", {
+  key: "set_tab",
+  tabs: settings_tab_list().map((tmp_t) => [tmp_t[0], null, tmp_t[1]]),
+  render: function (tab_id, body) {
+    if (tab_id == "ui") settings_tab_ui(body);
+    if (tab_id == "vis") settings_tab_vis(body);
+    if (tab_id == "gfx") settings_tab_gfx(body);
+    if (tab_id == "aud") settings_tab_audio(body);
+    if (tab_id == "ctl") settings_tab_ctl(body);
+    if (tab_id == "oth") settings_tab_oth(body);
+    if (tab_id == "adv") settings_tab_adv(body);
+  },
+});
 UI.heal = function (npc) {
   modal("Healer", npc.name + " can mend you for " + npc.price + " gold.", [
     {
@@ -1141,4 +1205,3 @@ var SF_PAL = [
   ["d", "lair ground", "d"],
   ["$", "chest with loot", "$"],
 ];
-var SF = null;

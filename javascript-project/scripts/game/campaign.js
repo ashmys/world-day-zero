@@ -1,16 +1,38 @@
+var FAC_BOND = [
+  ["town", "wanderer"],
+  ["town", "drifter"],
+  ["wanderer", "drifter"],
+];
+var CAMP_KINDS = ["explore", "talk", "fetch", "descend"];
+var CAMP_TALK_R = 42;
+var CAMP_ROLE_LABELS = {
+  elder: "elder",
+  king: "king",
+  queen: "queen",
+  captain: "captain",
+  priest: "priest",
+  librarian: "librarian",
+  teacher: "teacher",
+  heal: "healer",
+  merch: "merchant",
+};
+
 function rel_key(tmp_a, tmp_b) {
   if (tmp_a <= tmp_b) return tmp_a + "|" + tmp_b;
   return tmp_b + "|" + tmp_a;
 }
+
 function stance(tmp_a, tmp_b) {
   if (tmp_a == tmp_b) return 1;
   var tmp_v = STATE.rel[rel_key(tmp_a, tmp_b)];
   if (tmp_v == null) return 0;
   return tmp_v;
 }
+
 function set_stance(tmp_a, tmp_b, val) {
   STATE.rel[rel_key(tmp_a, tmp_b)] = clamp(val, -1, 1);
 }
+
 function fac_aggro(fac) {
   if (!STATE || !STATE.fac_aggro || !fac || fac == "beast") return 0;
   var tmp_t = STATE.fac_aggro[fac];
@@ -18,20 +40,18 @@ function fac_aggro(fac) {
   if (STATE.turn - tmp_t > 400) return 0;
   return 1;
 }
+
 function fac_aggro_set(fac) {
   if (!STATE || !STATE.fac_aggro || !fac || fac == "beast" || fac == "player") return;
   if (stance(fac, "player") < 0) return;
   STATE.fac_aggro[fac] = STATE.turn;
   rel_known_set(fac, "player");
 }
+
 function stance_desc(val) {
   return DATA.stance_names[String(val)] || "neutral";
 }
-var FAC_BOND = [
-  ["town", "wanderer"],
-  ["town", "drifter"],
-  ["wanderer", "drifter"],
-];
+
 function fac_bonded(tmp_a, tmp_b) {
   for (var idx = 0; idx < FAC_BOND.length; idx++) {
     var pr = FAC_BOND[idx];
@@ -39,6 +59,7 @@ function fac_bonded(tmp_a, tmp_b) {
   }
   return false;
 }
+
 function init_relations() {
   STATE.rel = {};
   STATE.rel_known = {};
@@ -58,9 +79,11 @@ function init_relations() {
     rel_known_set(pr[0], pr[1]);
   });
 }
+
 function rel_known_set(tmp_a, tmp_b) {
   STATE.rel_known[rel_key(tmp_a, tmp_b)] = 1;
 }
+
 function rel_reveal(fac) {
   var facs = Object.keys(DATA.factions).concat(["player"]);
   facs.forEach((f2) => {
@@ -68,15 +91,18 @@ function rel_reveal(fac) {
     rel_known_set(fac, f2);
   });
 }
+
 function met_record(npc_ent) {
   if (!npc_ent) return;
   if (!STATE.met[npc_ent.id]) STATE.met[npc_ent.id] = { name: npc_ent.name, fac: npc_ent.fac, role: npc_ent.role };
   if (STATE.spot) delete STATE.spot[npc_ent.id];
   rel_reveal(npc_ent.fac);
 }
+
 function fac_label(tmp_f) {
   return DATA.fac_names[tmp_f] || tmp_f;
 }
+
 function drift_relations() {
   var facs = Object.keys(DATA.factions)
     .concat(["player"])
@@ -144,6 +170,7 @@ function rift_poi_near(wx, wy, tmp_r) {
   });
   return best;
 }
+
 function rift_seal_tiles(poi) {
   if (!poi) return;
   poi.sealed = 1;
@@ -159,6 +186,7 @@ function rift_seal_tiles(poi) {
   if (typeof fog_touch == "function") fog_touch();
   if (typeof obj_at_cache_bump == "function") obj_at_cache_bump();
 }
+
 function rift_seal_credit(wx, wy) {
   var poi = rift_poi_near(wx, wy, 3);
   if (!poi) return;
@@ -169,6 +197,7 @@ function rift_seal_credit(wx, wy) {
   log("The rift collapses into fused stone. Sealed for good.", "good");
   if (poi.act == STATE.act && goal_for().t == "seal" && !STATE.flags["done" + STATE.act]) goal_done();
 }
+
 function seal_rift(how) {
   var hero_ent = hero();
   if (how == "gold" && hero_ent.gold >= 20) {
@@ -187,6 +216,7 @@ function seal_rift(how) {
   fame(1);
   goal_done();
 }
+
 function enter_rift() {
   STATE.floors++;
   ACH.counters.floors = STATE.floors;
@@ -205,6 +235,7 @@ function open_resolution() {
   log("Threat defeated. Final resolution choice open.", "sys");
   if (typeof UI !== "undefined" && UI.resolution) UI.resolution();
 }
+
 function finish_run(res) {
   STATE.phase = "done";
   STATE.res = res;
@@ -227,6 +258,7 @@ function finish_run(res) {
   refresh();
   return true;
 }
+
 function gen_end(res) {
   var hero_ent = hero();
   var title =
@@ -296,6 +328,7 @@ function goal_done() {
   }
   ach_count();
 }
+
 function twist_fire() {
   var tmp_t = STATE.twist_queue.shift();
   if (!tmp_t) return;
@@ -309,6 +342,7 @@ function twist_fire() {
     log("Twist effect: the shape of the lands around your goal surfaces in your mind.", "sys");
   }
 }
+
 function open_dilemma() {
   var ev = pick(POOLS.dilemma);
   if (typeof UI !== "undefined" && UI.dilemma) {
@@ -317,6 +351,7 @@ function open_dilemma() {
   }
   apply_dilemma(ev, 0);
 }
+
 function apply_dilemma(ev, idx) {
   var tmp_o = ev.opts[idx];
   if (!tmp_o) return;
@@ -369,8 +404,7 @@ function apply_dilemma(ev, idx) {
   ach_count();
   refresh();
 }
-var CAMP_KINDS = ["explore", "talk", "fetch", "descend"];
-var CAMP_TALK_R = 42;
+
 function lair_spawn_spot(lair, min_d) {
   for (var idx = 0; idx < 24; idx++) {
     var ang = cell_hash(lair.x + idx * 3, lair.y - idx * 5, 701 + idx) * Math.PI * 2;
@@ -383,6 +417,7 @@ function lair_spawn_spot(lair, min_d) {
   }
   return null;
 }
+
 function lair_boss_tick() {
   if (!STATE || STATE.phase != "play" || STATE.dying) return;
   if (WORLD.z >= 1) return;
@@ -423,20 +458,11 @@ function lair_boss_tick() {
     add_mob(gm);
   }
 }
-var CAMP_ROLE_LABELS = {
-  elder: "elder",
-  king: "king",
-  queen: "queen",
-  captain: "captain",
-  priest: "priest",
-  librarian: "librarian",
-  teacher: "teacher",
-  heal: "healer",
-  merch: "merchant",
-};
+
 function camp_stage_total() {
   return clamp(STATE.size + 3, 6, 9);
 }
+
 function camp_stage_ensure() {
   if (STATE.camp_stages && STATE.camp_stages.list && STATE.camp_stages.list.length) return STATE.camp_stages;
   if (!WORLD || !WORLD.pois || !STATE.act_goals || !STATE.act_goals.length) return null;
@@ -454,6 +480,7 @@ function camp_stage_ensure() {
   camp_idx_sync();
   return STATE.camp_stages;
 }
+
 function camp_stage_anchor(act_n) {
   var lair = lair_for(act_n);
   if (lair) return { x: lair.x, y: lair.y, name: lair.name };
@@ -465,6 +492,7 @@ function camp_stage_anchor(act_n) {
   if (poi) return { x: poi.x, y: poi.y, name: poi.name };
   return { x: act_n * 60 + 20, y: -act_n * 40, name: "the far wilds" };
 }
+
 function camp_stage_spot(bx, by, salt) {
   var out = { x: bx, y: by };
   for (var idx = 0; idx < 14; idx++) {
@@ -480,6 +508,7 @@ function camp_stage_spot(bx, by, salt) {
   }
   return out;
 }
+
 function camp_poi_near(kind, wx, wy, skip_act) {
   var best = null;
   var bd = 1e9;
@@ -494,6 +523,7 @@ function camp_poi_near(kind, wx, wy, skip_act) {
   });
   return best;
 }
+
 function camp_town_near(wx, wy) {
   var best = null;
   var bd = 1e9;
@@ -506,6 +536,7 @@ function camp_town_near(wx, wy) {
   });
   return best;
 }
+
 function camp_stage_role(town) {
   var tier = town && town.sx != null ? town_tier(town.sx, town.sy) : 0;
   var role = "elder";
@@ -516,9 +547,11 @@ function camp_stage_role(town) {
   }
   return { role: role, role_alt: role_alt, label: CAMP_ROLE_LABELS[role] || "elder" };
 }
+
 function camp_token_def(tid) {
   return (DATA.quest_tokens || []).find((tmp_t) => tmp_t.tid == tid) || null;
 }
+
 function camp_stage_def(act_n, pi) {
   var anchor = camp_stage_anchor(act_n);
   var kind_i = (hash(STATE.seed_text + "stagekind" + act_n) + pi) % CAMP_KINDS.length;
@@ -569,9 +602,11 @@ function camp_stage_def(act_n, pi) {
   }
   return st;
 }
+
 function camp_stage_act_def(act_n) {
   return { id: "a" + act_n + "g", act: act_n, kind: "act", done: 0, name: "Act " + act_n + " goal", x: null, y: null };
 }
+
 function camp_idx_sync() {
   var cs = STATE.camp_stages;
   if (!cs || !cs.list) return;
@@ -579,20 +614,24 @@ function camp_idx_sync() {
   while (idx < cs.list.length && cs.list[idx].done) idx++;
   cs.idx = idx;
 }
+
 function camp_stage_cur() {
   if (!STATE || !WORLD) return null;
   var cs = camp_stage_ensure();
   if (!cs) return null;
   return cs.list[cs.idx] || null;
 }
+
 function camp_stage_title(st) {
   if (st.kind == "act") return "Act " + st.act + " goal";
   return st.name;
 }
+
 function camp_stage_text(st) {
   if (st.kind == "act") return goal_text(st.act);
   return st.txt || "";
 }
+
 function camp_stage_target(st) {
   if (!st) return null;
   var wx = st.x;
@@ -606,6 +645,7 @@ function camp_stage_target(st) {
   if (!isFinite(wx) || !isFinite(wy)) return null;
   return { x: wx, y: wy };
 }
+
 function camp_stage_complete(st) {
   if (st.done) return;
   st.done = 1;
@@ -623,6 +663,7 @@ function camp_stage_complete(st) {
   ach_count();
   refresh();
 }
+
 function camp_stage_tick() {
   if (!STATE || STATE.phase != "play") return;
   var st = camp_stage_cur();
@@ -652,15 +693,18 @@ function camp_stage_tick() {
     camp_stage_complete(st);
   }
 }
+
 function camp_token_in_bag(tid) {
   var hero_ent = hero();
   if (!hero_ent || !hero_ent.bag) return false;
   return hero_ent.bag.some((it) => it && it.qst == tid);
 }
+
 function camp_token_ground(tid) {
   if (!WORLD || !WORLD.ground) return false;
   return WORLD.ground.some((tmp_g) => tmp_g && tmp_g.it && tmp_g.it.qst == tid);
 }
+
 function camp_token_item(tdef) {
   return {
     id: uid(),
@@ -676,6 +720,7 @@ function camp_token_item(tdef) {
     qst: tdef.tid,
   };
 }
+
 function camp_token_place(st) {
   if (WORLD.z) return;
   var pos = camp_stage_target(st);
@@ -687,11 +732,13 @@ function camp_token_place(st) {
   st.y = pos.y;
   ground_cache_bump(pos.x, pos.y);
 }
+
 function camp_token_consume(tid) {
   var hero_ent = hero();
   var idx = hero_ent.bag.findIndex((it) => it && it.qst == tid);
   if (idx >= 0) hero_ent.bag.splice(idx, 1);
 }
+
 function campaign_stage_talk(npc_ent) {
   if (!STATE || STATE.phase != "play" || !npc_ent) return;
   var cs = camp_stage_ensure();
@@ -706,6 +753,7 @@ function campaign_stage_talk(npc_ent) {
   if (!role_ok) return;
   camp_stage_complete(st);
 }
+
 function camp_goal_hook(act_n) {
   if (!STATE.camp_stages) {
     if (!camp_stage_ensure()) return;

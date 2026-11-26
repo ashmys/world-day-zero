@@ -2,7 +2,6 @@ const { chromium } = require("playwright");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-
 const ROOT = path.join(__dirname, "..", "..");
 const OUT = "/tmp/render";
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png" };
@@ -15,12 +14,20 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
-
 const fails = [];
+const SCEN = [
+  ["near", 26],
+  ["far", 6],
+  ["sector", 1.35],
+  ["maxzoom", 0.125],
+  ["midzoom", 0.3],
+];
+
 function check(label, ok, detail) {
   console.log((ok ? "[ok]   " : "[FAIL] ") + label + "  " + detail);
   if (!ok) fails.push(label + " " + detail);
 }
+
 async function boot_run(page) {
   await page.goto("http://127.0.0.1:8955/index.html");
   await page.waitForTimeout(1400);
@@ -39,6 +46,7 @@ async function boot_run(page) {
   });
   await page.waitForTimeout(700);
 }
+
 async function drain(page) {
   await page.evaluate(() => {
     REN.draw();
@@ -51,6 +59,7 @@ async function drain(page) {
     REN.draw();
   });
 }
+
 async function set_zoom(page, zoom) {
   await page.evaluate((zoom_v) => {
     REN.zoom = zoom_v;
@@ -58,6 +67,7 @@ async function set_zoom(page, zoom) {
   }, zoom);
   await drain(page);
 }
+
 async function measure_draw(page, zoom, frames) {
   return page.evaluate(([zoom_v, frames_n]) => {
     REN.zoom = zoom_v;
@@ -75,6 +85,7 @@ async function measure_draw(page, zoom, frames) {
     return { draw_avg: d_avg / frames_n, draw_p95: d_p95 };
   }, [zoom, frames]);
 }
+
 async function measure_turns(page, count) {
   return page.evaluate((turns_n) => {
     var turns = [];
@@ -89,6 +100,7 @@ async function measure_turns(page, count) {
     return { turn_avg: t_avg / turns_n, turn_p95: t_p95 };
   }, count);
 }
+
 async function measure_pan(page, zoom, frames) {
   return page.evaluate(([zoom_v, frames_n]) => {
     REN.zoom = zoom_v;
@@ -110,6 +122,7 @@ async function measure_pan(page, zoom, frames) {
     return { draw_avg: d_avg / frames_n, draw_p95: d_p95 };
   }, [zoom, frames]);
 }
+
 async function measure_under(page, zoom, frames) {
   return page.evaluate(([zoom_v, frames_n]) => {
     swap_world_layer(1);
@@ -141,6 +154,7 @@ async function measure_under(page, zoom, frames) {
     return { draw_avg: d_avg / frames_n, draw_p95: d_p95 };
   }, [zoom, frames]);
 }
+
 async function cache_counts(page) {
   return page.evaluate(() => ({
     tile_cv: Object.keys(REN.tile_cv).length,
@@ -155,9 +169,11 @@ async function cache_counts(page) {
     rough_known: Object.keys(ROUGH_KNOWN_CACHE).length,
   }));
 }
+
 async function dom_count(page) {
   return page.evaluate(() => document.querySelectorAll("*").length);
 }
+
 async function heap_metrics(page) {
   const client = await page.context().newCDPSession(page);
   await client.send("Performance.enable");
@@ -169,17 +185,10 @@ async function heap_metrics(page) {
   });
   return pick;
 }
+
 function rep(tag, out) {
   console.log(tag + ": draw " + out.draw_avg.toFixed(2) + "ms p95 " + out.draw_p95.toFixed(2) + (out.turn_avg != null ? "  turn " + out.turn_avg.toFixed(2) + "ms p95 " + out.turn_p95.toFixed(2) : ""));
 }
-
-const SCEN = [
-  ["near", 26],
-  ["far", 6],
-  ["sector", 1.35],
-  ["maxzoom", 0.125],
-  ["midzoom", 0.3],
-];
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

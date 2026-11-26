@@ -61,52 +61,6 @@ var SKILL_ICON = {
   trample: ["cow", "#b7a289"],
   wardtale: ["lantern", "#ffd76b"],
 };
-function skill_icon(id) {
-  var hit = SKILL_ICON[id];
-  if (hit) return hit;
-  return ["arts", "#9a6bd8"];
-}
-function skill_shortcut_id(id) {
-  return "sk_" + id;
-}
-function skill_bar_num(id) {
-  var ids = shortcut_bar_list();
-  var idx = ids.indexOf(skill_shortcut_id(id));
-  if (idx < 0 || idx > 8) return 0;
-  return idx + 1;
-}
-function tree_learn(id) {
-  if (!STATE || STATE.phase != "play") return;
-  var hero_ent = hero();
-  var node = tree_node(id);
-  if (!node) return;
-  hero_ent.tree = hero_ent.tree || {};
-  var cur = hero_ent.tree[id] || 0;
-  if (cur >= (node.max || 1)) {
-    notify("Already mastered.");
-    return;
-  }
-  if ((hero_ent.skill_pts || 0) <= 0) {
-    notify("No skill points left. Level up to earn more.");
-    return;
-  }
-  if (node.req) {
-    for (var idx = 0; idx < node.req.length; idx++) {
-      if (!hero_ent.tree[node.req[idx]]) {
-        var rq = tree_node(node.req[idx]);
-        notify("Requires " + (rq ? rq.name : node.req[idx]) + " first.");
-        return;
-      }
-    }
-  }
-  hero_ent.skill_pts--;
-  hero_ent.tree[id] = cur + 1;
-  log("Skill learned: " + node.name + " (rank " + hero_ent.tree[id] + ").", "good");
-  var derived = calc_derived(hero_ent);
-  if (hero_ent.hp > derived.hp_max) set_hp(derived.hp_max);
-  if (hero_ent.mp > derived.mp_max) hero_ent.mp = derived.mp_max;
-  refresh();
-}
 var SKILL_SHAPES = {
   strike: { shape: "single", reach: 1 },
   soulpalm: { shape: "single", reach: 1 },
@@ -179,27 +133,6 @@ var NEG_FX = {
   winded: { stam_mul: 0.7 },
   cursed: { crit: -10 },
 };
-function passive_fx_for(hero_ent) {
-  var out = { hp: 0, mp: 0, crit: 0, dodge: 0, def: 0, atk: 0, hp_mul: 1, mp_mul: 1, atk_mul: 1, stam_mul: 1 };
-  var ids = [];
-  var tmp_j = DATA.jobs && hero_ent.job ? DATA.jobs[hero_ent.job] : null;
-  if (tmp_j && tmp_j.skill) ids.push(tmp_j.skill.id);
-  (hero_ent.extra_passives || []).forEach((pid) => ids.push(pid));
-  ids.forEach((pid) => {
-    var tmp_f = PASSIVE_FX[pid];
-    if (!tmp_f) return;
-    for (var key in tmp_f) out[key] += tmp_f[key];
-  });
-  (hero_ent.neg_skills || []).forEach((nid) => {
-    var tmp_n = NEG_FX[nid];
-    if (!tmp_n) return;
-    for (var key2 in tmp_n) {
-      if (key2.indexOf("_mul") >= 0) out[key2] *= tmp_n[key2];
-      else out[key2] += tmp_n[key2];
-    }
-  });
-  return out;
-}
 var TREE_ARTS = {
   edge1: {
     name: "Keen Strike",
@@ -307,6 +240,84 @@ var TREE_ARTS = {
     txt: "Raise a fresh corpse nearby as a skeleton ally.",
   },
 };
+var AUTO_HEAL_IDS = ["mend", "healart", "salve", "sanctify", "calm", "camp1"];
+var AUTO_GUARD_IDS = ["wall1", "guard", "drill", "decree", "ward", "wall2", "wardtale"];
+var AUTO_ATTACK_R1 = ["hammerblow", "edge2", "edge1", "pounce", "rampage", "strike", "sickle", "plunder", "trample", "shieldbash", "soulpalm", "smite", "insight", "drain", "venom"];
+var AUTO_ATTACK_ADJ = ["sweep", "whirl", "howl"];
+var AUTO_ATTACK_FAR = ["fireball", "iceball", "bolt", "flamewave", "firebreath", "coinshot"];
+
+function skill_icon(id) {
+  var hit = SKILL_ICON[id];
+  if (hit) return hit;
+  return ["arts", "#9a6bd8"];
+}
+
+function skill_shortcut_id(id) {
+  return "sk_" + id;
+}
+
+function skill_bar_num(id) {
+  var ids = shortcut_bar_list();
+  var idx = ids.indexOf(skill_shortcut_id(id));
+  if (idx < 0 || idx > 8) return 0;
+  return idx + 1;
+}
+
+function tree_learn(id) {
+  if (!STATE || STATE.phase != "play") return;
+  var hero_ent = hero();
+  var node = tree_node(id);
+  if (!node) return;
+  hero_ent.tree = hero_ent.tree || {};
+  var cur = hero_ent.tree[id] || 0;
+  if (cur >= (node.max || 1)) {
+    notify("Already mastered.");
+    return;
+  }
+  if ((hero_ent.skill_pts || 0) <= 0) {
+    notify("No skill points left. Level up to earn more.");
+    return;
+  }
+  if (node.req) {
+    for (var idx = 0; idx < node.req.length; idx++) {
+      if (!hero_ent.tree[node.req[idx]]) {
+        var rq = tree_node(node.req[idx]);
+        notify("Requires " + (rq ? rq.name : node.req[idx]) + " first.");
+        return;
+      }
+    }
+  }
+  hero_ent.skill_pts--;
+  hero_ent.tree[id] = cur + 1;
+  log("Skill learned: " + node.name + " (rank " + hero_ent.tree[id] + ").", "good");
+  var derived = calc_derived(hero_ent);
+  if (hero_ent.hp > derived.hp_max) set_hp(derived.hp_max);
+  if (hero_ent.mp > derived.mp_max) hero_ent.mp = derived.mp_max;
+  refresh();
+}
+
+function passive_fx_for(hero_ent) {
+  var out = { hp: 0, mp: 0, crit: 0, dodge: 0, def: 0, atk: 0, hp_mul: 1, mp_mul: 1, atk_mul: 1, stam_mul: 1 };
+  var ids = [];
+  var tmp_j = DATA.jobs && hero_ent.job ? DATA.jobs[hero_ent.job] : null;
+  if (tmp_j && tmp_j.skill) ids.push(tmp_j.skill.id);
+  (hero_ent.extra_passives || []).forEach((pid) => ids.push(pid));
+  ids.forEach((pid) => {
+    var tmp_f = PASSIVE_FX[pid];
+    if (!tmp_f) return;
+    for (var key in tmp_f) out[key] += tmp_f[key];
+  });
+  (hero_ent.neg_skills || []).forEach((nid) => {
+    var tmp_n = NEG_FX[nid];
+    if (!tmp_n) return;
+    for (var key2 in tmp_n) {
+      if (key2.indexOf("_mul") >= 0) out[key2] *= tmp_n[key2];
+      else out[key2] += tmp_n[key2];
+    }
+  });
+  return out;
+}
+
 function tree_art_ok(hero_ent, id) {
   var tmp_a = TREE_ARTS[id];
   if (!tmp_a) return true;
@@ -315,6 +326,7 @@ function tree_art_ok(hero_ent, id) {
   if (tmp_a.hp && hero_ent.hp <= tmp_a.hp) return false;
   return true;
 }
+
 function skill_def(id) {
   var all = [];
   POOLS.classes.forEach((cc) => cc.skills.forEach((sk) => all.push(sk)));
@@ -324,11 +336,13 @@ function skill_def(id) {
   if (tmp_a) return { id: id, name: tmp_a.name, mp: tmp_a.mp, txt: tmp_a.txt, art: 1 };
   return null;
 }
+
 function skill_shape(id) {
   var tmp_s = SKILL_SHAPES[id];
   if (tmp_s) return tmp_s;
   return { shape: "single", reach: 1 };
 }
+
 function art_missing(hero_ent, id) {
   var tmp_a = TREE_ARTS[id];
   if (!tmp_a) return "MP";
@@ -337,6 +351,7 @@ function art_missing(hero_ent, id) {
   if (tmp_a.hp && hero_ent.hp <= tmp_a.hp) return "HP";
   return "MP";
 }
+
 function use_skill(id, pick) {
   if (!STATE || STATE.phase != "play") return;
   var hero_ent = hero();
@@ -379,6 +394,7 @@ function use_skill(id, pick) {
   }
   tgt_begin(id);
 }
+
 function tgt_begin(id) {
   var sk = skill_def(id);
   if (!sk) return;
@@ -401,12 +417,14 @@ function tgt_begin(id) {
   notify(sk.name + ": pick a highlighted tile — Esc or Cancel aborts.");
   refresh();
 }
+
 function tgt_cancel() {
   TGT = null;
   tgt_chip_hide();
   notify("Targeting cancelled.");
   refresh();
 }
+
 function ranged_spot_block(wx, wy) {
   if (door_closed_at(wx, wy)) return true;
   var tmp_o = obj_at(wx, wy);
@@ -418,6 +436,7 @@ function ranged_spot_block(wx, wy) {
   if (tile_ent && tile_ent.pass == 0 && !tile_ent.swim) return true;
   return false;
 }
+
 function tgt_tiles(id, wx, wy) {
   var hero_ent = hero();
   var sp = skill_shape(id);
@@ -454,6 +473,7 @@ function tgt_tiles(id, wx, wy) {
   }
   return null;
 }
+
 function tgt_valid_tiles(id) {
   var hero_ent = hero();
   var sp = skill_shape(id);
@@ -474,6 +494,7 @@ function tgt_valid_tiles(id) {
     }
   return out;
 }
+
 function tgt_hot_tiles(id) {
   var hero_ent = hero();
   var sp = skill_shape(id);
@@ -483,6 +504,7 @@ function tgt_hot_tiles(id) {
   });
   return out;
 }
+
 function tgt_chip_show(id) {
   if (typeof document === "undefined") return;
   var old = document.getElementById("tgtchip");
@@ -497,11 +519,13 @@ function tgt_chip_show(id) {
   var elm = document.getElementById("game");
   if (elm) elm.appendChild(bar);
 }
+
 function tgt_chip_hide() {
   if (typeof document === "undefined") return;
   var old = document.getElementById("tgtchip");
   if (old) old.remove();
 }
+
 function reveal_rays(tmp_r) {
   var hero_ent = hero();
   var nr = 32;
@@ -514,6 +538,7 @@ function reveal_rays(tmp_r) {
       );
   }
 }
+
 function art_hit(target, dmg, txt) {
   target.hp -= dmg;
   log(txt + " " + target.name + " takes " + dmg + " damage.", "good");
@@ -521,6 +546,7 @@ function art_hit(target, dmg, txt) {
   if (npc_at(target.x, target.y) === target) npc_player_aggro(target);
   ent_slain(target, "player");
 }
+
 function obj_or_tile_art_hit(wx, wy, dmg) {
   var block = shot_first_block(hero().pos.x, hero().pos.y, wx, wy);
   if (block && (block.x != wx || block.y != wy)) {
@@ -537,6 +563,7 @@ function obj_or_tile_art_hit(wx, wy, dmg) {
   }
   tile_shot_hit(wx, wy, dmg);
 }
+
 function cast_tree_art(id, tiles, target) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -701,6 +728,7 @@ function cast_tree_art(id, tiles, target) {
   }
   return tmp_a;
 }
+
 function necro_raise() {
   var hero_ent = hero();
   var spot = null;
@@ -725,6 +753,7 @@ function necro_raise() {
   add_mob(skel);
   return skel;
 }
+
 function necro_free_tile(cx, cy) {
   var cand = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2]];
   for (var idx = 0; idx < cand.length; idx++) {
@@ -734,6 +763,7 @@ function necro_free_tile(cx, cy) {
   }
   return null;
 }
+
 function allies_tick() {
   var hero_ent = hero();
   WORLD.mobs.forEach((ally) => {
@@ -763,6 +793,7 @@ function allies_tick() {
   });
   WORLD.mobs = WORLD.mobs.filter((tmp_m) => tmp_m.hp > 0 || tmp_m.ally != 1);
 }
+
 function cast_skill(id, tiles) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -1077,16 +1108,13 @@ function cast_skill(id, tiles) {
   if (typeof UI !== "undefined" && UI.panel_open) close_modal();
   refresh();
 }
-var AUTO_HEAL_IDS = ["mend", "healart", "salve", "sanctify", "calm", "camp1"];
-var AUTO_GUARD_IDS = ["wall1", "guard", "drill", "decree", "ward", "wall2", "wardtale"];
-var AUTO_ATTACK_R1 = ["hammerblow", "edge2", "edge1", "pounce", "rampage", "strike", "sickle", "plunder", "trample", "shieldbash", "soulpalm", "smite", "insight", "drain", "venom"];
-var AUTO_ATTACK_ADJ = ["sweep", "whirl", "howl"];
-var AUTO_ATTACK_FAR = ["fireball", "iceball", "bolt", "flamewave", "firebreath", "coinshot"];
+
 function skill_auto_known(hero_ent, id) {
   if (hero_ent.skill_ids.indexOf(id) >= 0) return true;
   if (typeof TREE_ARTS != "undefined" && TREE_ARTS[id]) return tree_rank(hero_ent, id) > 0;
   return false;
 }
+
 function skill_auto_ready(hero_ent, id) {
   var sk = skill_def(id);
   if (!sk) return false;
@@ -1095,11 +1123,13 @@ function skill_auto_ready(hero_ent, id) {
   if (hero_ent.mp < (sk.mp || 0)) return false;
   return true;
 }
+
 function skill_auto_cast(id, tiles) {
   log("Auto-skill: " + (skill_def(id) ? skill_def(id).name : id) + ".", "sys");
   cast_skill(id, tiles);
   return true;
 }
+
 function skill_auto_tick() {
   if (!SET.act_auto || !STATE || STATE.phase != "play" || STATE.dying) return false;
   if (STATE.sleep) return false;

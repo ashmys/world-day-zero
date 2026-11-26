@@ -35,6 +35,7 @@ function build_menu() {
   });
   modal("Build", body, [{ t: "Close", pri: 1 }]);
 }
+
 function bld_chip_show(def) {
   if (typeof document == "undefined") return;
   bld_chip_hide();
@@ -47,11 +48,13 @@ function bld_chip_show(def) {
   var elm = document.getElementById("game");
   if (elm) elm.appendChild(bar);
 }
+
 function bld_chip_hide() {
   if (typeof document == "undefined") return;
   var old = document.getElementById("bldchip");
   if (old) old.remove();
 }
+
 function ins_row(body, label, val) {
   var elm = elv("div", "kv");
   elm.appendChild(elv("span", null, label));
@@ -59,6 +62,7 @@ function ins_row(body, label, val) {
   body.appendChild(elm);
   return elm;
 }
+
 function ins_btns(body, defs) {
   var row = elv("div", "row");
   defs.forEach((tmp_d) => {
@@ -71,6 +75,7 @@ function ins_btns(body, defs) {
   });
   body.appendChild(row);
 }
+
 function ins_portrait(body, icon, col, name, sub, pic_el) {
   var head = elv("div", "inshead");
   var pic = elv("div", "inspic");
@@ -84,6 +89,7 @@ function ins_portrait(body, icon, col, name, sub, pic_el) {
   body.appendChild(head);
   return head;
 }
+
 function ins_tile_pic(wx, wy, ch) {
   var cv = elv("canvas");
   cv.width = 48;
@@ -99,12 +105,14 @@ function ins_tile_pic(wx, wy, ch) {
   c2.restore();
   return cv;
 }
+
 function ent_job_line(ent) {
   var job = job_of(ent);
   var jd = DATA.jobs[job];
   if (!jd) return "none";
   return jd.name + " (" + jd.skill.name + ")";
 }
+
 function ins_stats_toggle(body, fill_rows) {
   var box = elv("div", "instats");
   box.style.display = "none";
@@ -122,6 +130,7 @@ function ins_stats_toggle(body, fill_rows) {
   body.appendChild(box);
   return box;
 }
+
 function inspect_tile(wx, wy) {
   if (!STATE || STATE.phase != "play") return;
   var hero_ent = STATE.hero;
@@ -407,7 +416,19 @@ function inspect_tile(wx, wy) {
     ins_row(ob, "Condition", Math.max(0, ws.hp - ws.dmg) + "/" + ws.hp);
     var wacts = [];
     if (dist_val <= 1) {
-      if (ws.tool == null) {
+      var lock_owner =
+        ws.kind == "obj" && ws.o.k == "chest" && typeof town_chest_owner_at == "function"
+          ? town_chest_owner_at(extra_obj_key(wx, wy))
+          : null;
+      if (ws.tool == null && lock_owner) {
+        wacts.push({
+          t: "Locked",
+          fn: () => {
+            log(lock_owner.name + " keeps this chest locked — the key hangs at their belt.", "warn");
+            refresh();
+          },
+        });
+      } else if (ws.tool == null) {
         var verb_txt = ws.verb || "use";
         wacts.push({
           t: verb_txt.charAt(0).toUpperCase() + verb_txt.slice(1) + " " + ws.name,

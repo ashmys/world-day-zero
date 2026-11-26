@@ -1,5 +1,6 @@
 var seed_n = 1,
   seed_text = "start";
+
 function hash(text) {
   var tmp_h = 2166136261 >>> 0;
   for (var idx = 0; idx < text.length; idx++) {
@@ -8,10 +9,12 @@ function hash(text) {
   }
   return tmp_h >>> 0;
 }
+
 function set_seed(tmp_t) {
   seed_text = String(tmp_t);
   seed_n = hash(seed_text) || 1;
 }
+
 function rnd() {
   seed_n |= 0;
   seed_n = (seed_n + 1831565813) | 0;
@@ -19,15 +22,19 @@ function rnd() {
   tmp_t = (tmp_t + Math.imul(tmp_t ^ (tmp_t >>> 7), 61 | tmp_t)) ^ tmp_t;
   return ((tmp_t ^ (tmp_t >>> 14)) >>> 0) / 4294967296;
 }
+
 function pick(tmp_a) {
   return tmp_a[Math.floor(rnd() * tmp_a.length)];
 }
+
 function roll(tmp_a, tmp_b) {
   return tmp_a + Math.floor(rnd() * (tmp_b - tmp_a + 1));
 }
+
 function chance(tmp_p) {
   return rnd() < tmp_p;
 }
+
 function shuffle(tmp_a) {
   for (var idx = tmp_a.length - 1; idx > 0; idx--) {
     var roll_val = Math.floor(rnd() * (idx + 1));
@@ -37,13 +44,16 @@ function shuffle(tmp_a) {
   }
   return tmp_a;
 }
+
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
+
 function cap(val, tmp_a) {
   if (val > tmp_a) return tmp_a;
   return val;
 }
+
 function rand_seed_text() {
   var words = [
     "jade",

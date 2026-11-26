@@ -77,7 +77,7 @@ function town_npc_tick() {
     if (npc_ent.fac != "town") return;
     if (npc_ent.adv || npc_ent.role == "raider") return;
     if (dist(npc_ent.x, npc_ent.y, hero_ent.pos.x, hero_ent.pos.y) > (TOWN_R || 24) + 12) return;
-    if (npc_ent.role == "merch" || npc_ent.job == "merchant") food_market_restock(npc_ent);
+    if (npc_ent.role == "grocer" || npc_ent.job == "grocer") food_market_restock(npc_ent);
     if (npc_ent.chest_key) {
       ent_chest_stow_tick(npc_ent);
       return;
@@ -112,19 +112,29 @@ function town_resident_house(npc_ent) {
   }
   return hit;
 }
+
 function town_chest_spot(npc_ent) {
   var house = town_resident_house(npc_ent);
   var in_spots = [];
+  var u_spots = [];
   if (house && chunk_ready(npc_ent.x, npc_ent.y)) {
     for (var fy = -house.hh; fy <= house.hh; fy++)
       for (var fx = -house.hw; fx <= house.hw; fx++) {
         var hx = house.x + fx,
           hy = house.y + fy;
-        if (!passable(hx, hy) || obj_at(hx, hy)) continue;
+        if (!passable(hx, hy)) continue;
         if (ground_at(hx, hy) || mob_at(hx, hy) || npc_at(hx, hy)) continue;
         if (tile_at(hx, hy) == "D") continue;
+        var spot_obj = obj_at(hx, hy);
+        if (spot_obj) {
+          if (spot_obj.k != "chest" || tile_at(hx, hy) != "u") continue;
+          if (STATE.town_chests && STATE.town_chests[extra_obj_key(hx, hy)]) continue;
+          u_spots.push({ x: hx, y: hy });
+          continue;
+        }
         in_spots.push({ x: hx, y: hy });
       }
+    if (u_spots.length) return u_spots[hash("tc" + npc_ent.id) % u_spots.length];
     if (in_spots.length) return in_spots[hash("tc" + npc_ent.id) % in_spots.length];
   }
   var ox = npc_ent.anchor ? npc_ent.anchor.x : npc_ent.x;
@@ -143,6 +153,7 @@ function town_chest_spot(npc_ent) {
   if (!spots.length) return null;
   return spots[hash("tc" + npc_ent.id) % spots.length];
 }
+
 function town_chest_fill(npc_ent, key) {
   var loot = [];
   var act_v = npc_ent.act || 1;
@@ -158,6 +169,7 @@ function town_chest_fill(npc_ent, key) {
   }
   STATE.chest_store[key] = loot;
 }
+
 function town_chest_place(npc_ent) {
   if (!STATE || !npc_ent || npc_ent.fac != "town" || npc_ent.child) return;
   if (npc_ent.adv || npc_ent.role == "raider") return;
@@ -188,6 +200,7 @@ function town_chest_place(npc_ent) {
   if (typeof REN != "undefined" && REN && REN.tiles_dirty) REN.tiles_dirty(spot.x, spot.y);
   if (typeof sec_dirty_mark == "function") sec_dirty_mark(spot.x, spot.y);
 }
+
 function town_chest_owner_at(key) {
   if (!STATE || !STATE.town_chests || !STATE.town_chests[key]) return null;
   var rec = STATE.town_chests[key];
@@ -221,6 +234,7 @@ function town_free_beds(reg) {
     }
   return out;
 }
+
 function town_arrival_tick(reg) {
   if (reg.beds == null) reg.beds = town_beds(reg);
   var prefix = reg.sx + "_" + reg.sy + "_";

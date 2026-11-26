@@ -48,12 +48,19 @@ var KIND_DESC = {
   coin: "Coins. They count as items and have weight like everything else.",
   mat: "A raw building material. Open the inspect panel on a nearby tile to build with it.",
 };
+var TOOL_DESC = {
+  chop: "A chopping tool. Carry it to fell trees and break wooden doors, walls, beds and furniture.",
+  mine: "A mining tool. Carry it to break stone walls, wells, rocks and mountain shale.",
+  dig: "A digging tool. Carry it to cut grass, dig paths and turn earth.",
+};
+
 function desc_tile(ch) {
   var tile_ent = DATA.tile_idx[ch];
   if (!tile_ent) return "Unknown ground.";
   if (TILE_DESC[ch]) return TILE_DESC[ch];
   return "A " + tile_ent.name + " tile.";
 }
+
 function desc_item(it) {
   if (!it) return "";
   if (it.text) return it.text;
@@ -67,11 +74,7 @@ function desc_item(it) {
   if (it.name == "stone block") return "Dressed stone. Build hollow walls with it, or mend what the wild breaks.";
   return tmp_s;
 }
-var TOOL_DESC = {
-  chop: "A chopping tool. Carry it to fell trees and break wooden doors, walls, beds and furniture.",
-  mine: "A mining tool. Carry it to break stone walls, wells, rocks and mountain shale.",
-  dig: "A digging tool. Carry it to cut grass, dig paths and turn earth.",
-};
+
 function desc_mob_kind(name) {
   var nm = String(name || "").toLowerCase();
   for (var idx = 0; idx < DATA.mob_desc_rules.length; idx++) {
@@ -79,10 +82,12 @@ function desc_mob_kind(name) {
   }
   return null;
 }
+
 function desc_fac(fac) {
   if (DATA.fac_desc && DATA.fac_desc[fac]) return DATA.fac_desc[fac];
   return "A faction of the world. Talk to its folk, trade, or fight — they will judge you either way.";
 }
+
 function desc_mob(mob_ent) {
   if (!mob_ent) return "";
   var base = desc_mob_kind(mob_ent.name);
@@ -101,6 +106,7 @@ function desc_mob(mob_ent) {
   base += " " + ent_bio_line(mob_ent);
   return base;
 }
+
 function ent_bio_line(ent) {
   var job = null;
   if (typeof job_of == "function") job = job_of(ent);
@@ -111,12 +117,14 @@ function ent_bio_line(ent) {
   }
   return line;
 }
+
 function desc_npc(npc_ent) {
   if (!npc_ent) return "";
   var role = DATA.fac_names[npc_ent.fac] || "folk";
   var tmp_s = "A " + (npc_ent.sex || "folk") + " of the " + role + ".";
   if (npc_ent.role == "elder") tmp_s = "The town elder — keeper of names, favors and the ledger of who owes whom. Wanders the heart of town.";
-  if (npc_ent.role == "merch") tmp_s = "The town food merchant. Restocks rations and drink every day — townsfolk buy their meals here. Tap to trade.";
+  if (npc_ent.role == "merch") tmp_s = "The town general merchant. Sells tools, packs, arrows and whatever gear the roads bring in. Tap to trade.";
+  if (npc_ent.role == "grocer") tmp_s = "The town food merchant. Restocks rations and drink every day — townsfolk buy their meals here. Tap to trade.";
   if (npc_ent.role == "heal") tmp_s = "A healer. For gold they mend wounds and let you rest.";
   if (npc_ent.role == "guard") tmp_s = "A town guard. Watches the gates and answers trouble with steel.";
   if (npc_ent.role == "traveler") tmp_s = "A wanderer on the roads, armed and wary. Townfolk like them.";

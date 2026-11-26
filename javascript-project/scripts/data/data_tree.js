@@ -1,3 +1,23 @@
+function body_def(id) {
+  return DATA.bodies.find((tmp_b) => tmp_b.id == id) || DATA.bodies[1];
+}
+
+function tree_node(id) {
+  for (var idx = 0; idx < DATA.tree.cats.length; idx++) {
+    var tmp_n = DATA.tree.cats[idx].nodes.find((wx) => wx.id == id);
+    if (tmp_n) return tmp_n;
+  }
+  return null;
+}
+
+function start_skill_def(id) {
+  return DATA.start_skills.find((tmp_s) => tmp_s.id == id) || null;
+}
+
+function start_skill_budget() {
+  return 3;
+}
+
 DATA.bodies = [
   {
     id: "slight",
@@ -30,9 +50,6 @@ DATA.bodies = [
     txt: "Broad frame with thick limbs. Hauls more, packs more.",
   },
 ];
-function body_def(id) {
-  return DATA.bodies.find((tmp_b) => tmp_b.id == id) || DATA.bodies[1];
-}
 DATA.tree = {
   basic: [
     ["Attack", "Swing at an adjacent foe or strike along a clear line."],
@@ -233,13 +250,6 @@ DATA.tree = {
     },
   ],
 };
-function tree_node(id) {
-  for (var idx = 0; idx < DATA.tree.cats.length; idx++) {
-    var tmp_n = DATA.tree.cats[idx].nodes.find((wx) => wx.id == id);
-    if (tmp_n) return tmp_n;
-  }
-  return null;
-}
 DATA.start_skills = [
   { id: "strike", kind: "active", cost: 3, name: "Power Strike", txt: "Heavy blow, x1.8 dmg." },
   { id: "soulpalm", kind: "active", cost: 3, name: "Soul Palm", txt: "Soul strike, ignores defense." },
@@ -277,9 +287,3 @@ DATA.start_skills = [
   { id: "winded", kind: "negative", cost: -1, name: "Winded", txt: "Max stamina -30%. Grants 1 skill point." },
   { id: "cursed", kind: "negative", cost: -2, name: "Cursed", txt: "Crit -10%. Grants 2 skill points." },
 ];
-function start_skill_def(id) {
-  return DATA.start_skills.find((tmp_s) => tmp_s.id == id) || null;
-}
-function start_skill_budget() {
-  return 3;
-}

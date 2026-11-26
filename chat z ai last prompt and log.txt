@@ -1,0 +1,450 @@
+read AGENTS.md
+
+group and prioritize tasks without leaving task detail.
+
+improve ui layout, especially on low res device like phone.
+
+ui is too cramped and not divided neatly. 
+text in a card should be scrollable container, so as to not make text overflow on small screen.	
+back and next button on choose mod should be floating too.
+when choosing character should be selecting new character card by defualt so player can just click next, do not make selecting charcter creation card go to the its page, should use back or next button.
+fix step on character creation is not right. its should be under the title and changing to next step and not in cylinder shape ui.
+
+change  sex in game naming to Gender.
+male option is on left.
+
+ui like floaitng back and next buttons should not in a box, so as to not make all ui is its own isolated island even if in design they are separated and based on parent and child relationship and anchor.
+
+on ui character gender, age, body type and potrait can be in 2 column to make it more compact.
+inluding race and origin selection,	
+
+fix bug, where icons is not displayed on low res or small window.
+fix bug in class selections and text description is not separated.
+
+atributes panel should be similiar like in main panel player stats.
+selectings skills should be similiar like in main panel player skills too 
+and is review page should.
+
+fix bug where camera not centered on player when first play.
+
+
+make game color more contrast. so its easier to see, do graycolor or black and white color filter screenshoot to test on ui and gameplay.
+also make entity outline either black or red or green, since white outline make it blend in on the tiles.
+make tiles more dark to make it more contrast to entities or objects. have a setting to adjust the dark or contrast slider.
+cave entrance and inside in the cave should not have black rectangle covering it. make it like other tiles, but can go to other layer.
+cave going down use downstair icon instead.
+
+fix bug where caves chunk persist when respawn on surface layer.
+
+change versioning to 0.1.1, since these project is very early, have alot of bugs, not much fun, and not ready for global players.
+
+skills should give only 1 skills, and have clear text wheter its an active or passive skills.
+skills section or category should be able to be collapsed or expanded.
+
+remove use, pickup, throw, and talk on learn tree panel.
+
+currency items like gold should have drop button too on items row.
+
+region names on zoom out or sector view should be in center of its regions, instead of gradually move based on player explored chunks. 
+I've read AGENTS.md. Now let me read the architecture docs and create my notes file as required by the bug-fix procedure.
+
+The docs are clear. Let me look at the rest of the docs and the overall structure, then set up my notes file per the bug-fix procedure.
+
+Now let me create AGENT_NOTES.md as required, then read the key UI files.
+
+Now let me look at the CSS files to understand the styling.
+
+Now let me examine the main game panels and renderer files.
+
+Now the renderer. Let me check camera centering, entity outlines, and tile textures.
+
+Playwright is available for visual checks. Let me run the baseline test suite first.
+
+Let me check what the tests pin around the areas I'm going to change.
+
+I have a full picture now. Let me record findings in AGENT_NOTES.md and set up the plan.
+
+Baseline green (631 tests). Here is the grouped, prioritized plan — full detail preserved:
+
+P0 — Bugs
+
+Cave chunks persisting on surface after respawn (swap_world_layer early-return never invalidates the renderer's baked chunk canvases; restore_checkpoint/unpack_world swap chunk contents under the same keys)
+Camera not centered on first play (will reproduce headless, then fix)
+Icons missing on low-res/small window (reproduce at phone viewport, then fix)
+Class grid and description not separated
+P1 — Character flow UI (phone-first)
+5. Mode + character chooser: floating Back/Next, not inside a box; "New character" selected by default; cards only select (Back/Next navigates)
+6. Create screen: steps bar under the title, flat (no pill/cylinder), clickable; content as scrollable body so nothing overflows small screens
+7. Identity step compact 2-column (Gender | Age, Body | Portrait), "Sex" → "Gender", Male on the left; Race/Origin 2-column grids
+
+P1 — Panel parity
+8. Attributes step styled like the in-game Stats panel; Starting-skills step and Review like the in-game Skills panel; collapsible skill categories
+
+P2 — Gameplay/skills
+9. Each class grants exactly 1 active skill with clear Active/Passive labels
+10. Remove Use/Pickup/Throw/Talk from the skills sheet list; Drop button on the Gold row
+
+P2 — Visual contrast
+11. Tile darkness slider in Settings; darker tiles, lighter cave floors/walls (no black rectangle), passage-down uses stair icon; entity outline black/red/green (no white); grayscale screenshot verification
+
+P2 — Sector view
+12. Region names pinned to region centers, not drifting with explored chunks
+
+P3 — Release
+13. Version 0.1.1, changelog, README/AGENTS.md sync, reg suite + retirement of reg_v149, full test pass
+
+The probe shows camera and icons work headless at boot. Let me test the real click-through flow with screenshots to find the discrepancy.
+
+Both repro probes came back clean in headless Chromium, so the phone-only bugs need defensive fixes at the exact flow points. My analysis:
+
+Icons on low-res/small window: boot's 6s failsafe can drop the boot screen before all SVGs finish; the first chunk bakes then paint WITHOUT icons and are never re-baked (icon arrival only calls REN.draw(), which re-blits stale canvases). Fix: invalidate baked chunk canvases when the icon set completes.
+Camera on first play: no code path re-centers on entering the game screen — it relies on draw-time follow which can race resize/focus. Fix: force a recenter in UI.enter.
+Cave chunks persisting on respawn: confirmed statically — unpack_world replaces WORLD.chunks under identical keys while swap_world_layer early-returns without invalidating REN.tile_cv, so stale cave canvases render over the surface.
+Let me implement these three fixes now.
+
+Now the camera recenter on entering the game, and the cave-persist fix:
+
+P0 fixes are in. Now the big UI rework of ui_create.js — steps bar, floating unboxed nav, scrollable body:
+
+Now the Identity step — 2-column compact layout, Gender naming, Male on the left:
+
+Now the class step with separated description and clear Active/Passive labels:
+
+Now the attributes step, styled like the in-game stats panel:
+
+The collapse_box helper calls panel() which only works in-game. Let me add a create-screen-scoped version:
+
+Now the starting-skills step — panel-like rows with collapsible categories:
+
+Now the review step with panel-style attributes and skills:
+
+Now the mode and character chooser screens — floating unboxed nav, select-only cards:
+
+Now the character chooser — select-only cards with "New character" default:
+
+Now the CSS — flat steps under title, unboxed floating nav, scrollable body, 2-col grids:
+
+Now make the mode-screen buttons floating and unboxed:
+
+UI rework done. Now the skills data — trim each class to 1 active skill:
+
+Now the contrast work. First the tile colors and icons in data_world.js:
+
+Now the tile_dark setting — core.js default + migration:
+
+Now apply the shade in the renderer (render_tex.js) and the bake fill (render.js):
+
+Now the settings slider for tile darkness, and the neutral ring color:
+
+Now region labels centered on their regions (render_sec.js):
+
+Now version bump, changelog, and docs sync:
+
+Now the new regression suite for this version:
+
+The runner stubs REN.tiles_dirty after load — my test needs to observe the call via an override instead:
+
+All green (661). Now the bot simulation suite since behavior changed:
+
+Bot suite green. Now visual verification of the new UI at phone size:
+
+Good progress. Now fixing the issues found: gender card overlap, review row wrapping, phone title size:
+
+Now the contrast verification tool with grayscale filtering (as the user requested):
+
+Now the changelog and docs sync:
+
+Let me verify the hero is truly camera-centered in this probe:
+
+Hero is exactly screen-centered. Now the full verification pass and the deliverable build:
+
+Final code-standard check (no comments, no ternaries) on the files I touched:
+
+I introduced ternaries — hard rule 2 violation. Fixing all of them in the code I wrote:
+
+All done — every item from your report is implemented, grouped and shipped as v0.1.1. Full test run: 804 passed / 0 failed (661 default + 143 bot), naming/style/API gates clean.
+
+P0 bug fixes
+
+Respawn on the surface no longer shows stale cave terrain — unpack_world now invalidates baked chunk canvases, sector composite and LOD
+Camera force-recenters on the hero every time the game screen is entered
+Icons can no longer stay missing on slow/small devices — art completion re-bakes all world canvases
+Class grid and its description are now separated ("Class kit" card)
+P1 creation flow (phone-first)
+
+Journey + character pickers: floating Back/Next with no box, cards select-only, "New character" preselected so Next just works
+Steps bar sits under the title as flat chips (no pill row), clickable for visited steps; step body is a scrollable container so nothing overflows
+Identity compact 2-column (Gender with Male on the left · Age, Body · Portrait), Race/Origin 2-column, "Sex" → "Gender" everywhere
+P1 panel parity — Attributes step, Starting Skills and Review now use the same card rows as the in-game Stats/Skills panels, with collapsible categories
+
+P2 gameplay & visuals
+
+Every class grants exactly 1 active skill, labeled ACTIVE/PASSIVE; Use/Pickup/Throw/Talk removed from the skills sheet; Gold row has a Drop button
+"Tile darkness" dial (0–60%, default 20) darkens tiles in all views; cave entrance/interior no longer black rectangles; passage-down uses the stair icon; neutral entity outline is now black (hostile red / friendly green)
+Region labels pinned to region centers in sector view
+Grayscale + normal screenshots generated to verify contrast
+P3 release — version 0.1.1, changelog written (last-3 policy applied), README/AGENTS.md synced, reg_v149 retired into reg_legacy, new 39-check reg suite
+
+Deliverables: unknown-world_v0.1.1_debug.zip, plus verification shots gameplay contrast, grayscale test, cave entrance, cave interior, mode picker, identity step, review step, skills panel.
+
+Next steps you may want: play a run on your phone and tune the Tile darkness slider to taste; if the trimmed class skills (Whirl, Mana Ward, Shadow Step…) should return, they can come back as learnable tree nodes or loot-granted skills.
+
+Generated files
+9
+File
+unknown-world_v0.1.1_debug
+· zip
+Image
+screenshot_skills_panel
+· png
+Image
+screenshot_review
+· png
+Image
+screenshot_mode_picker
+· png
+Image
+screenshot_gameplay_grayscale
+· png
+Image
+screenshot_gameplay_contrast
+· png
+Image
+screenshot_create_identity
+· png
+Image
+screenshot_cave_inside
+· png
+Image
+screenshot_cave_entrance
+· png
+Entities should either have white, red, or green outline instead.
+
+Fix skills icon on character creation isnt the same as in main skills panel.
+Also it should be in 3 colums like in main panels.
+
+Also fix problems, on learn tree for learning skills in main panel, categories still cant be collapsed.
+
+Fix on charcter creation it shoul almost utilize fullscreen instead of tiny scrolling panel, when on mobile landscape.
+
+Fix bug, there is still no icons for race and origin selections.
+
+Fix on picking mode, there is still huge black bar for bqcl or next button on low side.
+
+Tree, stone, or solid object icons should not be hollow.
+
+Where is cave opening? I cant see. Why is it not contrast to tiles it on?
+
+Rather than make tiles darker.
+How about a solution to mske it just 1 pixel color at center in tiles, so naturally around it is dark. Except walls, door, object, items, or entity draw make it has no pixel. Like in caves of qud.
+
+Overhoul ui style to use non cylinder or round square, it shoul now use modern square with black and transparent background, and dark blue accent by default. Button accent color is on outline, on panels there is corner accent.
+
+Option, by default main menu shows game simulation running 1 second per turn following a random selected entities until it dies and switch to other entities. Make this lightwegith since its main menu, and have an option to turn it off in settings.
+
+Main menu consist of title on left up, horizontal buttons on left below title.
+
+Game version on right corner, and on top of it has discord button to go to discord invite link : https://discord.gg/NKBkgNWGG
+
+When developing, Game version update should be minor, for example 0.1.1 to 0.1.2. Ill tell you later when to bump major or main version, otherwise do default. Show full message
+I've re-read AGENTS.md, docs/architecture.md, and the previous iteration's AGENT_NOTES.md — v0.1.1 (27 items) is done and green. Now the new report arrives with another batch. Let me organize it, then implement.
+
+Now I'll record the new task groups in AGENT_NOTES.md, then locate the code regions.
+
+Now let me locate the render-contrast code regions.
+
+Let me look at the user's uploaded screenshots to see the exact problems they're reporting.
+
+Screenshots confirm the issues. Now let me check the current source state — first the character creation code and data.
+
+Now the character creation file — central to several tasks.
+
+Now the main panel skills + tree code.
+
+Now let me read the remaining pieces before editing: reg_v150 (to retire), reg_legacy (fold target), and the pick-mode CSS area.
+
+Recon complete. Let me record findings in AGENT_NOTES.md, then start implementing.
+
+Baseline green. Now implementing Group A — version + settings first.
+
+Now the core speck rendering in render_tex.js.
+
+Now the bake fill loop in render.js.
+
+Group B — character creation. First check MODES and mode_unlocked.
+
+Now add icons to races and origins.
+
+Group C — collapsible categories in the main panel learn tree + skills tab.
+
+Group F — the new main menu. First check render_menu references.
+
+Now remove the old render_menu from ui.js and stop the sim on game enter.
+
+Group D/E — CSS overhaul. First check for pseudo-element conflicts and the mobile menu media queries.
+
+Now the CSS. Rewriting the menu block in main.css:
+
+Naming clean. Now the test suites — first update reg_v011.
+
+All green. Now the bot suite + gates + API map regeneration.
+
+Now browser-level verification. Let me check the existing dev probe harness.
+
+I'll write a v0.1.2 browser probe to verify everything end-to-end.
+
+BASE is never declared before the first run — the menu sim hit a ReferenceError. Declaring it in core.js:
+
+Probe issues are probe-side (step gating, no templates, run_begin vs start_run). Fixing the probe:
+
+Found a real bug: collapse_box treats an untoggled key as closed, so the first click on an open section re-opens it instead of closing. Fixing:
+
+All probe checks pass. Now visual inspection of the screenshots:
+
+The story modal blocks the view. Let me reuse the existing contrast probe for clean world + cave shots.
+
+Entities show white/red/green outlines and the Qud-style ground reads well. Now a focused cave-mouth rendering check:
+
+Cave mouths now pop with bright arch icons. Checking the cave interior:
+
+Cave interior reads beautifully — walls distinct, passages visible, no black rectangles. Now the release paperwork: changelog, README, AGENTS.md.
+
+Final verification round — all gates and both suite tiers:
+
+All green. Now build the release zip and copy verification screenshots:
+
+Everything is verified and shipped. Final state: 689 default + 170 bot checks green, all naming/style/API gates clean, and the new browser probe passes end-to-end at phone-landscape size.
+
+
+Thought Process
+All reported items are implemented as v0.1.2 (minor bump, per your new versioning policy) and fully verified — 689 default + 170 bot test checks green, plus a new phone-landscape browser probe.
+
+World rendering — Ground tiles now paint a near-black bed with a 1-pixel color speck at center, Caves-of-Qud style (the Tile darkness dial is gone); walls, doors, water, objects, items and entities draw full so they pop. Cave mouths render a bright sand-toned arch — impossible to miss now. Rock/mountain icons are filled silhouettes. Entity outlines are white (neutral), red (hostile), green (friendly).
+
+UI — Everything is square now: black/transparent surfaces, dark blue accent (#3f6fb5) on button outlines, corner brackets on panels and cards. Menu title top-left, horizontal buttons below it, version bottom-right with a Discord button above it opening your invite. A lightweight 1-turn-per-second simulation runs behind the menu (camera follows a random creature, switches when it dies; toggle in Settings > Graphics). Journey/character screens and the whole wizard fill the screen on mobile landscape — no more black bar, cards preselect Easy / New character, Back/Next stay unboxed. Race & Origin cards have icons, starting-skill rows use the main panel's icon map in 3 columns, and the Learn tree + Skills sheet categories collapse (including the first-click bug that made them feel dead).
+
+Key files: unknown-world_v0.1.2_debug.zip, plus verification shots menu sim, cave mouth, cave interior, world speck style, race/origin icons, skills step, journey picker.
+
+Next steps: play the zip on your phone and tell me what still feels off — the grayscale screenshot pair workflow is in place for any contrast follow-up, and I'll keep bumping the minor version each iteration until you call for a major.
+
+Generated files
+8
+File
+unknown-world_v0.1.2_debug
+· zip
+Image
+screenshot_v012_world
+· png
+Image
+screenshot_v012_skills_step
+· png
+Image
+screenshot_v012_race_origin_icons
+· png
+Image
+screenshot_v012_picker
+· png
+Image
+screenshot_v012_menu
+· png
+Image
+screenshot_v012_cave_mouth
+· png
+Image
+screenshot_v012_cave_inside
+· png
+May bad, main menu buttons should be verticals, and there is no description below game title. 
+Previous sessions already shipped v0.1.1 and v0.1.2 (all report items done, tests green). This message is a small correction to the v0.1.2 main menu: buttons must stack vertically (they are currently horizontal), and the description line under the title must go. Per AGENTS.md I'll locate the exact symbols, fix, then run checks. Let me look at the current menu implementation.
+
+The current render_menu has a horizontal .stack and a .sub description line under the title — both need changing. Let me check the menu CSS.
+
+Now I have the full picture. Let me check what tests/probes reference the menu layout so I keep them in sync, plus the .menuwide class and remaining menu rules in the 560px block.
+
+Clear picture now. This is a new dev iteration → minor bump to v0.1.3 per the versioning policy. Touch points: ui_menu.js (remove .sub), main.css + ui.css (vertical stack, drop .sub rules), the dev probe (expects row), reg suites, changelogs, README/AGENTS version lines. Let me check the changelog/reg inventory and version constants.
+
+reg_v012 asserts version 0.1.2 (must move to the new suite), and per the changelog-policy rule the v1.5x suites are now beyond the last-3 window once v0.1.3 lands. Let me read both v1.5x suites to fold their still-true guards.
+
+The legacy suite pattern is clear. Now let me check every remaining .menu-related CSS rule across all stylesheets so the vertical-stack change is complete, and look at the v0.1.2 changelog to model the new one.
+
+All touch points identified. Let me check the remaining details: who else uses the stack class, the runner SUITES order, how the probe runs, and how the release zip was built.
+
+All reconnaissance done. Now I'll implement v0.1.3. First, notes (per the bug-fix procedure), then the code changes.
+
+Notes saved. Now the menu JS — remove the tagline:
+
+Now the CSS — vertical stack in main.css and drop the .sub rules:
+
+Now the landscape media block in ui.css:
+
+Version bump:
+
+Now the reg suites. First, drop the stale version assertion from reg_v012.js:
+
+Now create reg_v013.js. Let me check the conventions at the top of reg_v012.js:
+
+Now melt reg_v151.js and reg_v152.js into reg_legacy.js (last-3 policy), with a player_act restore added since the melted block now runs earlier in the suite order:
+
+Also can we drop the caves lf qud 1 pixel in tiles, it seems not good. 
+
+Thought Process
+Understood — the user wants the Qud-style 1-pixel speck dropped entirely, so tiles paint their full color again. This folds into the in-progress v0.1.3 iteration. Let me note it and locate all speck code.
+
+Let me see the rest of tile_tex (the painters the speck tiles will fall through to) and the A handling:
+
+The overlay branches (s/h/n/a/m/r/X/d/p/P/u) only draw details on top of the bake's flat fill — so removing the speck branch restores the pre-speck routing exactly. Now the three script edits:
+
+Now update the reg suites — first the stale speck checks in reg_v012.js:
+
+Now extend reg_v013.js with the speck-drop guards:
+
+Now the probes — check for speck/layout expectations in both v0.1.2 probes:
+
+Only menu_v012_check.js needs probe changes. Rename it and update expectations:
+
+Check the remaining suites for anything referencing version or menu state that breaks:
+
+Clean. Now update the runner manifest:
+
+Now run the verification chain:
+
+706 green. Now the bot simulation suite:
+
+Both suites green. Now the browser probe for visual verification:
+
+All probe checks pass — vertical stack confirmed, tagline gone, tiles full color (dark ratio 0). Let me visually confirm with the probe screenshots:
+
+Menu looks right: vertical buttons, no tagline, version + Discord bottom-right, full-color world behind. The second (truncated) run wiped later screenshots — re-run once to regenerate, then check the world view:
+
+The intro modal covers the center, but the probe already verified the canvas pixels (dark ratio 0 = bright tiles). Let me re-run the cave-mouth probe to regenerate its screenshots with the new rendering — it also exercises the cave descent:
+
+Full-color tiles are back — tan ground with texture, brick walls, wooden town floors, and the bright white cave-mouth arches clearly visible. Check the cave interior:
+
+Cave interior reads well too — solid brown floors, distinct walls, torch icons, fog falloff. Now finish the release: changelog, README/AGENTS sync, zip.
+
+Now build the release zip the same way previous iterations did:
+
+Regenerate the API map (several globals were removed) and final-verify no leftovers:
+
+Only intentional negative assertions remain. Finalize the notes:
+
+The edit swallowed the v0.1.2 findings header — restore it:
+
+All checks are green and the build is shipped. Final verification against your three corrections:
+
+v0.1.3 is done — the menu buttons now stack vertically under the title (no tagline, just the save-status line), and the Qud 1-pixel speck is fully removed: every tile paints its real color again (grass green, sand tan, solid cave floors), while walls, doors, water, the bright cave-mouth arch, entity outlines and the lightened cave palette all stay. Verified by 706 + 170 tests, a headless-browser probe (vertical stack, v0.1.3 bottom-right, Discord button, dark-ratio 0), and screenshots.
+
+Deliverables: unknown-world_v0.1.3_debug.zip, menu screenshot, world screenshot.
+
+Next: unzip and open index.html, or tell me what to tune next — for example menu column width or tile palette tweaks.
+
+Generated files
+3
+Image
+world_v013
+· png
+File
+unknown-world_v0.1.3_debug
+· zip
+Image
+menu_v013
+· png

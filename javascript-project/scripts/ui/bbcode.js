@@ -11,6 +11,7 @@ var BB_STYLES = {
   b: "bb-b",
   glint: "bb-glint",
 };
+
 function bb_parse(text) {
   var out = [],
     buf = "",
@@ -64,6 +65,7 @@ function bb_parse(text) {
   }
   return out;
 }
+
 function bb_plain(text) {
   var out = "";
   bb_parse(text).forEach((seg) => {
@@ -71,6 +73,7 @@ function bb_plain(text) {
   });
   return out;
 }
+
 function bb_fill(root, text) {
   if (typeof document == "undefined") return root;
   var cur = null;
@@ -91,6 +94,7 @@ function bb_fill(root, text) {
   });
   return root;
 }
+
 function bb_span(text) {
   if (typeof document == "undefined") return null;
   var root = document.createElement("span");
@@ -118,24 +122,31 @@ function bb_span(text) {
   }
   return root;
 }
+
 function tag_wrap(tag, text) {
   return "[" + tag + "]" + text + "[/]";
 }
+
 function itx(name) {
   return tag_wrap("item", name);
 }
+
 function entx(name) {
   return tag_wrap("ent", name);
 }
+
 function regx(name) {
   return tag_wrap("reg", name);
 }
+
 function objx(name) {
   return tag_wrap("obj", name);
 }
+
 function effx(text) {
   return tag_wrap("eff", text);
 }
+
 function numx(text) {
   return tag_wrap("b", text);
 }

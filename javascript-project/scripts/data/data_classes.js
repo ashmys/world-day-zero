@@ -1,3 +1,14 @@
+function class_def(id) {
+  return DATA.classes.find((tmp_c) => tmp_c.id == id) || null;
+}
+
+function age_band(age) {
+  var val = parseInt(age, 10);
+  if (!(val >= 18 && val <= 90)) val = 28;
+  var found = DATA.age_bands.find((tmp_b) => val >= tmp_b.min && val <= tmp_b.max);
+  return found || DATA.age_bands[1];
+}
+
 DATA.classes = [
   {
     id: "sword",
@@ -290,9 +301,6 @@ DATA.classes = [
     skills: [{ id: "wardtale", name: "Warding Tale", mp: 3, txt: "An old story wards you: heal 8, shield 6 for 3 turns" }],
   },
 ];
-function class_def(id) {
-  return DATA.classes.find((tmp_c) => tmp_c.id == id) || null;
-}
 DATA.jobs = {};
 DATA.classes.forEach((tmp_c) => {
   DATA.jobs[tmp_c.id] = { name: tmp_c.name, icon: tmp_c.icon, stats: tmp_c.stats || {}, skill: tmp_c.passive };
@@ -305,12 +313,6 @@ DATA.age_bands = [
   { min: 46, max: 60, name: "Seasoned", mods: { int: 1 }, txt: "Years of reading, riding and remembering." },
   { min: 61, max: 90, name: "Elder", mods: { int: 2, luk: 1, vit: -1 }, txt: "Old wisdom, old bones. Fewer years ahead." },
 ];
-function age_band(age) {
-  var val = parseInt(age, 10);
-  if (!(val >= 18 && val <= 90)) val = 28;
-  var found = DATA.age_bands.find((tmp_b) => val >= tmp_b.min && val <= tmp_b.max);
-  return found || DATA.age_bands[1];
-}
 DATA.origins = [
   {
     id: "reborn",
@@ -374,6 +376,7 @@ DATA.origins = [
 DATA.role_jobs = {
   elder: ["elder"],
   merch: ["merchant"],
+  grocer: ["merchant"],
   heal: ["healer"],
   guard: ["guard"],
   hunter: ["hunter"],

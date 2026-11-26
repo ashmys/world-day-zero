@@ -14,6 +14,7 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
+
 (async () => {
   await new Promise((res) => server.listen(8967, res));
   const browser = await chromium.launch();

@@ -9,6 +9,21 @@ var T = {
   by_cat: {},
   order: [],
 };
+var SOPTS = {
+  mode: "normal",
+  size: 3,
+  permadeath: false,
+  endless: false,
+  npcs_on: true,
+  origin: "reborn",
+  cls: "sword",
+  race: "human",
+  seed: "sys-seed-1",
+  dials: { mob: 1, loot: 1, danger: 1 },
+  flavor: { fan: 2, grim: 2, sys: 2 },
+  spawn: "town",
+};
+
 function suite(cat, label) {
   T.cat = cat;
   T.slabel = label;
@@ -20,9 +35,11 @@ function suite(cat, label) {
   }
   if (!T.by_cat[cat].suites[label]) T.by_cat[cat].suites[label] = { pass: 0, fail: 0 };
 }
+
 function section(n) {
   T.cur = n;
 }
+
 function tag() {
   var bits = [];
   if (T.cat) bits.push(T.cat);
@@ -31,6 +48,7 @@ function tag() {
   if (T.cur) bits.push(T.cur);
   return "[" + (bits.join(" / ") || "uncategorized") + "]";
 }
+
 function _bump(good) {
   var c = T.by_cat[T.cat];
   if (!c) {
@@ -49,10 +67,12 @@ function _bump(good) {
     s.fail++;
   }
 }
+
 function fail(msg) {
   _bump(false);
   T.fails.push(tag() + " — " + msg);
 }
+
 function ok(v, msg) {
   if (v === undefined) {
     fail(msg + " (got undefined — false positive guard)");
@@ -61,6 +81,7 @@ function ok(v, msg) {
   if (v) _bump(true);
   else fail(msg);
 }
+
 function eq(a, b, msg) {
   if (a === undefined || b === undefined) {
     fail((msg || "eq") + " (undefined side: got " + String(a) + ", want " + String(b) + ")");
@@ -71,6 +92,7 @@ function eq(a, b, msg) {
   if (ja === jb) _bump(true);
   else fail((msg || "eq") + " (got " + ja + ", want " + jb + ")");
 }
+
 function near(a, b, d, msg) {
   if (typeof a != "number" || !isFinite(a)) {
     fail((msg || "near") + " (non-finite got " + String(a) + ")");
@@ -79,6 +101,7 @@ function near(a, b, d, msg) {
   if (Math.abs(a - b) <= d) _bump(true);
   else fail((msg || "near") + " (got " + a + ", want " + b + "±" + d + ")");
 }
+
 function gt(a, b, msg) {
   if (typeof a != "number" || !isFinite(a)) {
     fail((msg || "gt") + " (non-finite got " + String(a) + ")");
@@ -87,6 +110,7 @@ function gt(a, b, msg) {
   if (a > b) _bump(true);
   else fail((msg || "gt") + " (got " + a + ", want >" + b + ")");
 }
+
 function lt(a, b, msg) {
   if (typeof a != "number" || !isFinite(a)) {
     fail((msg || "lt") + " (non-finite got " + String(a) + ")");
@@ -95,6 +119,7 @@ function lt(a, b, msg) {
   if (a < b) _bump(true);
   else fail((msg || "lt") + " (got " + a + ", want <" + b + ")");
 }
+
 function has(list, val, msg) {
   if (!list || !list.length) {
     fail(msg + " (empty list)");
@@ -103,6 +128,7 @@ function has(list, val, msg) {
   if (list.indexOf(val) >= 0) _bump(true);
   else fail(msg + " (missing " + JSON.stringify(val) + " in " + JSON.stringify(list.slice(0, 8)) + ")");
 }
+
 function chk(msg, fn) {
   try {
     fn();
@@ -111,20 +137,7 @@ function chk(msg, fn) {
     fail(msg + " threw: " + err.message);
   }
 }
-var SOPTS = {
-  mode: "normal",
-  size: 3,
-  permadeath: false,
-  endless: false,
-  npcs_on: true,
-  origin: "reborn",
-  cls: "sword",
-  race: "human",
-  seed: "sys-seed-1",
-  dials: { mob: 1, loot: 1, danger: 1 },
-  flavor: { fan: 2, grim: 2, sys: 2 },
-  spawn: "town",
-};
+
 function sys_world(seed, pd) {
   var o = clone(SOPTS);
   o.seed = seed || "sys-seed-1";
@@ -140,6 +153,7 @@ function sys_world(seed, pd) {
   start_run(o);
   T.seed = seed || "sys-seed-1";
 }
+
 function go_wild() {
   var spot = find_wild(STATE.hero.pos.x + 40, STATE.hero.pos.y + 40, 77);
   STATE.hero.pos = { x: spot.x, y: spot.y };
@@ -147,11 +161,13 @@ function go_wild() {
   fov();
   return STATE.hero.pos;
 }
+
 function world_footprint() {
   var ex = Object.keys(STATE.extra_objs || {}).length;
   var dead = Object.keys(STATE.obj_dead || {}).length;
   return WORLD.mobs.length * 1e9 + WORLD.npcs.length * 1e6 + WORLD.ground.length * 1e3 + ex * 500 + dead;
 }
+
 function tile_delta(spot, radius) {
   var out = 0;
   for (var dy = -radius; dy <= radius; dy++)
@@ -161,6 +177,7 @@ function tile_delta(spot, radius) {
     }
   return out;
 }
+
 function report() {
   var out = [];
   out.push("=== Unknown World tests — by category ===");

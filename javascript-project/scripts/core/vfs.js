@@ -5,11 +5,18 @@ var VFS = {
   ready: false,
   chain: Promise.resolve(),
 };
+
 function vfs_idb() {
   if (VFS._db) return Promise.resolve(VFS._db);
   if (typeof indexedDB == "undefined" || !indexedDB) return Promise.resolve(null);
   return new Promise((res) => {
-    var rq = indexedDB.open("uw_vfs", 1);
+    var rq;
+    try {
+      rq = indexedDB.open("uw_vfs", 1);
+    } catch (tmp_err) {
+      res(null);
+      return;
+    }
     rq.onupgradeneeded = () => {
       var db = rq.result;
       if (!db.objectStoreNames.contains("files")) db.createObjectStore("files");
@@ -23,6 +30,7 @@ function vfs_idb() {
     rq.onblocked = () => res(null);
   });
 }
+
 function vfs_idb_op(store, op, key, val) {
   return vfs_idb().then((db) => {
     if (!db) return null;
@@ -39,19 +47,23 @@ function vfs_idb_op(store, op, key, val) {
     });
   });
 }
+
 function vfs_supported() {
   return typeof window != "undefined" && typeof window.showDirectoryPicker == "function";
 }
+
 function vfs_split(path) {
   var idx = path.lastIndexOf("/");
   if (idx < 0) return { dir: "", name: path };
   return { dir: path.slice(0, idx), name: path.slice(idx + 1) };
 }
+
 function vfs_sub(dir) {
   if (!dir) return Promise.resolve(VFS.root);
   var parts = dir.split("/");
   return parts.reduce((tmp_p, name) => tmp_p.then((tmp_d) => (tmp_d ? tmp_d.getDirectoryHandle(name, { create: true }) : null)), Promise.resolve(VFS.root)).catch(() => null);
 }
+
 function vfs_fs_write(path, text) {
   var sp = vfs_split(path);
   return vfs_sub(sp.dir).then((tmp_d) => {
@@ -59,6 +71,7 @@ function vfs_fs_write(path, text) {
     return tmp_d.getFileHandle(sp.name, { create: true }).then((fh) => fh.createWritable().then((tmp_w) => tmp_w.write(text).then(() => tmp_w.close())));
   });
 }
+
 function vfs_fs_read(path) {
   var sp = vfs_split(path);
   return vfs_sub(sp.dir).then((tmp_d) => {
@@ -69,6 +82,7 @@ function vfs_fs_read(path) {
       .catch(() => null);
   });
 }
+
 function vfs_fs_del(path) {
   var sp = vfs_split(path);
   return vfs_sub(sp.dir).then((tmp_d) => {
@@ -76,6 +90,7 @@ function vfs_fs_del(path) {
     return tmp_d.removeEntry(sp.name).catch(() => null);
   });
 }
+
 function vfs_fs_list(dir) {
   return vfs_sub(dir).then((tmp_d) => {
     if (!tmp_d) return [];
@@ -90,16 +105,20 @@ function vfs_fs_list(dir) {
     return step().catch(() => out);
   });
 }
+
 function vfs_enqueue(fn) {
   VFS.chain = VFS.chain.then(fn).catch(() => null);
   return VFS.chain;
 }
+
 function vfs_ls_idb_put(key, text) {
   return vfs_idb_op("files", "put", key, text);
 }
+
 function vfs_ls_idb_get(key) {
   return vfs_idb_op("files", "get", key).then((val) => (val == null ? null : val));
 }
+
 function vfs_write(path, data) {
   var text = "";
   try {
@@ -121,6 +140,7 @@ function vfs_write(path, data) {
     return Promise.resolve(null);
   });
 }
+
 function vfs_read(path) {
   return vfs_enqueue(() => {
     if (VFS.mode == "fs") return vfs_fs_read(path);
@@ -141,6 +161,7 @@ function vfs_read(path) {
     }
   });
 }
+
 function vfs_del(path) {
   return vfs_enqueue(() => {
     if (VFS.mode == "fs") return vfs_fs_del(path);
@@ -155,6 +176,7 @@ function vfs_del(path) {
     return Promise.all(dels);
   });
 }
+
 function vfs_rmdir(dir) {
   if (VFS.mode != "fs" || !dir) return Promise.resolve(null);
   return vfs_enqueue(() =>
@@ -169,6 +191,7 @@ function vfs_rmdir(dir) {
       .catch(() => null),
   );
 }
+
 function vfs_list(dir) {
   return vfs_enqueue(() => {
     if (VFS.mode == "fs") return vfs_fs_list(dir);
@@ -200,6 +223,7 @@ function vfs_list(dir) {
     });
   });
 }
+
 function vfs_pick_root() {
   if (!vfs_supported()) return Promise.resolve(false);
   return window
@@ -207,6 +231,7 @@ function vfs_pick_root() {
     .then((hero_ent) => vfs_use_root(hero_ent, true))
     .catch(() => false);
 }
+
 function vfs_use_root(handle, save) {
   VFS.root = handle;
   VFS.mode = "fs";
@@ -216,6 +241,7 @@ function vfs_use_root(handle, save) {
     return null;
   });
 }
+
 function vfs_unlink() {
   VFS.root = null;
   VFS.mode = "ls";
@@ -229,6 +255,7 @@ function vfs_unlink() {
     }
   });
 }
+
 function vfs_init() {
   return vfs_idb_op("handles", "get", "root").then((hero_ent) => {
     if (!hero_ent || !hero_ent.queryPermission) return "ls";
@@ -246,6 +273,7 @@ function vfs_init() {
     return mob_ent;
   });
 }
+
 function vfs_retry_init() {
   if (!vfs_supported() || VFS.mode == "fs") return Promise.resolve(false);
   return vfs_idb_op("handles", "get", "root")
@@ -266,6 +294,7 @@ function vfs_retry_init() {
       return ok;
     });
 }
+
 function vfs_status() {
   return { mode: VFS.mode, label: VFS.label, supported: vfs_supported() };
 }

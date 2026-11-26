@@ -1,3 +1,5 @@
+var TEX_WALL_FAM = "bVHLO";
+
 function tex_shade(col, tmp_f) {
   var pa = parseInt(col.slice(1), 16);
   var clamped = Math.round(clamp(((pa >> 16) & 255) * tmp_f, 0, 255)),
@@ -5,6 +7,7 @@ function tex_shade(col, tmp_f) {
     clamped_3 = Math.round(clamp((pa & 255) * tmp_f, 0, 255));
   return "#" + ((1 << 24) + (clamped << 16) + (clamped_2 << 8) + clamped_3).toString(16).slice(1);
 }
+
 function tex_speckle(c2, px, py, ts, col, npc_ent, salt, size_mul) {
   var sm = size_mul || 0.14;
   for (var idx = 0; idx < npc_ent; idx++) {
@@ -20,6 +23,7 @@ function tex_speckle(c2, px, py, ts, col, npc_ent, salt, size_mul) {
     );
   }
 }
+
 function tex_waves(c2, px, py, ts, col, rows) {
   c2.strokeStyle = col;
   c2.lineWidth = Math.max(1, Math.round(ts * 0.07));
@@ -33,6 +37,7 @@ function tex_waves(c2, px, py, ts, col, rows) {
     c2.stroke();
   }
 }
+
 function tex_bricks(c2, px, py, ts, base, rows) {
   var mh = ts / rows;
   c2.strokeStyle = tex_shade(base, 0.8);
@@ -53,6 +58,7 @@ function tex_bricks(c2, px, py, ts, base, rows) {
     c2.stroke();
   }
 }
+
 function tile_char_at(wx, wy) {
   if (typeof WORLD == "undefined" || !WORLD.chunks) return "";
   var cx = chunk_of_x(wx),
@@ -64,7 +70,7 @@ function tile_char_at(wx, wy) {
   if (lx < 0 || ly < 0 || lx >= CS || ly >= CS) return "";
   return chunk.t[ly * CS + lx] || "";
 }
-var TEX_WALL_FAM = "bVHLO";
+
 function tex_open_mask(wx, wy, ch) {
   var count = 0;
   if (TEX_WALL_FAM.indexOf(tile_char_at(wx, wy - 1)) < 0) count |= 1;
@@ -73,6 +79,7 @@ function tex_open_mask(wx, wy, ch) {
   if (TEX_WALL_FAM.indexOf(tile_char_at(wx - 1, wy)) < 0) count |= 8;
   return count;
 }
+
 function tex_wall_top(c2, px, py, ts, base, open) {
   c2.fillStyle = base;
   c2.fillRect(px, py, ts, ts);
@@ -105,6 +112,7 @@ function tex_wall_top(c2, px, py, ts, base, open) {
     c2.fillRect(px + ts - bev, py + ts - bev, bev, bev);
   }
 }
+
 function tex_window_top(c2, px, py, ts, base, open) {
   tex_wall_top(c2, px, py, ts, base, open);
   var wv = Math.max(2, Math.round(ts * 0.34));
@@ -117,6 +125,7 @@ function tex_window_top(c2, px, py, ts, base, open) {
   c2.fillStyle = "rgba(255,255,255,0.3)";
   c2.fillRect(fx, fy, wv, Math.max(1, Math.round(wv * 0.3)));
 }
+
 function tex_low_wall(c2, px, py, ts, base, open) {
   c2.fillStyle = tex_shade(base, 0.9);
   c2.fillRect(px, py, ts, ts);
@@ -174,6 +183,7 @@ function tex_low_wall(c2, px, py, ts, base, open) {
     }
   }
 }
+
 function tex_rocky(c2, px, py, ts, base, npc_ent, salt) {
   c2.fillStyle = base;
   c2.fillRect(px, py, ts, ts);
@@ -192,6 +202,7 @@ function tex_rocky(c2, px, py, ts, base, npc_ent, salt) {
     c2.fill();
   }
 }
+
 function tex_hollow_wall(c2, px, py, ts, base, open) {
   c2.fillStyle = tex_shade(base, 0.82);
   c2.fillRect(px, py, ts, ts);
@@ -221,6 +232,7 @@ function tex_hollow_wall(c2, px, py, ts, base, open) {
     c2.fillRect(px, py + ts - bev, ts, bev);
   }
 }
+
 function tex_door_closed(c2, px, py, ts, base) {
   c2.fillStyle = tex_shade(base, 1.12);
   c2.fillRect(px, py, ts, ts);
@@ -239,6 +251,7 @@ function tex_door_closed(c2, px, py, ts, base) {
   c2.fillStyle = "#ffd76b";
   c2.fillRect(px + Math.round(ts * 0.78), py + Math.round(ts * 0.46), Math.max(1, ts * 0.12), Math.max(1, ts * 0.12));
 }
+
 function tex_well(c2, px, py, ts) {
   c2.fillStyle = "#5a5a62";
   c2.fillRect(px, py, ts, ts);
@@ -260,6 +273,7 @@ function tex_well(c2, px, py, ts) {
     c2.stroke();
   }
 }
+
 function tile_tex(c2, ch, wx, wy, px, py, ts, tmp_t) {
   var base = tmp_t.col || "#333";
   if (ch == "b" || ch == "H") {
@@ -336,8 +350,8 @@ function tile_tex(c2, ch, wx, wy, px, py, ts, tmp_t) {
     return;
   }
   if (ch == "g") {
-    tex_speckle(c2, px, py, ts, tex_shade(base, 1.35), 3, 750, 0.1);
-    tex_speckle(c2, px, py, ts, tex_shade(base, 0.78), 2, 790, 0.1);
+    tex_speckle(c2, px, py, ts, tex_shade(base, 1.16), 2, 750, 0.07);
+    tex_speckle(c2, px, py, ts, tex_shade(base, 0.88), 1, 790, 0.06);
     return;
   }
   if (ch == "f") {

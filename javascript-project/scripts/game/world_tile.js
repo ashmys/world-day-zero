@@ -1,3 +1,6 @@
+var OBJ_AT_EPOCH = 0;
+var OBJ_AT_CACHE = { state: null, epoch: -1, map: {} };
+
 function local_towns(tmp_c) {
   var out = [],
     s0 = Math.floor((tmp_c.cx * CS) / TSEC) - 1,
@@ -36,6 +39,7 @@ function passable(wx, wy) {
   if (DATA.tile_idx[ch].pass != 1) return false;
   return !obj_blocks_at(wx, wy);
 }
+
 function obj_blocks_at(wx, wy) {
   var tmp_o = obj_at(wx, wy);
   if (!tmp_o) return false;
@@ -123,9 +127,11 @@ function extra_obj_get(wx, wy) {
   if (!STATE.extra_objs) return null;
   return STATE.extra_objs[extra_obj_key(wx, wy)] || null;
 }
+
 function door_key(wx, wy) {
   return extra_obj_key(wx, wy);
 }
+
 function door_state_closed(wx, wy) {
   if (tile_at(wx, wy) != "D") return false;
   var val = STATE.doors ? STATE.doors[door_key(wx, wy)] : null;
@@ -134,15 +140,18 @@ function door_state_closed(wx, wy) {
   if (STATE.hero && STATE.hero.pos.x == wx && STATE.hero.pos.y == wy) return false;
   return true;
 }
+
 function door_open_now(wx, wy) {
   if (tile_at(wx, wy) != "D") return false;
   var val = STATE.doors ? STATE.doors[door_key(wx, wy)] : null;
   return val == 0;
 }
+
 function door_closed_at(wx, wy) {
   if (!STATE || !STATE.doors) return false;
   return door_state_closed(wx, wy);
 }
+
 function door_set(wx, wy, closed) {
   if (!STATE) return false;
   if (tile_at(wx, wy) != "D") return false;
@@ -152,6 +161,7 @@ function door_set(wx, wy, closed) {
   if (typeof light_grid_reset == "function") light_grid_reset();
   return true;
 }
+
 function door_tile_touch(wx, wy) {
   if (typeof fog_touch == "function") fog_touch();
   if (typeof sec_dirty_mark == "function") sec_dirty_mark(wx, wy);
@@ -164,10 +174,12 @@ function door_tile_touch(wx, wy) {
   }
   if (typeof REN != "undefined" && REN && typeof REN.request == "function") REN.request();
 }
+
 function door_toggle(wx, wy) {
   if (tile_at(wx, wy) != "D") return false;
   return door_set(wx, wy, !door_state_closed(wx, wy));
 }
+
 function door_close_behind(wx, wy) {
   if (tile_at(wx, wy) != "D") return;
   if (mob_at(wx, wy) || npc_at(wx, wy)) return;
@@ -176,11 +188,10 @@ function door_close_behind(wx, wy) {
   door_set(wx, wy, true);
 }
 
-var OBJ_AT_EPOCH = 0;
-var OBJ_AT_CACHE = { state: null, epoch: -1, map: {} };
 function obj_at_cache_bump() {
   OBJ_AT_EPOCH++;
 }
+
 function obj_at(wx, wy) {
   if (OBJ_AT_CACHE.state !== STATE || OBJ_AT_CACHE.epoch !== OBJ_AT_EPOCH) {
     OBJ_AT_CACHE.state = STATE;
@@ -194,6 +205,7 @@ function obj_at(wx, wy) {
   OBJ_AT_CACHE.map[key] = tmp_o;
   return tmp_o;
 }
+
 function obj_at_calc(wx, wy, key) {
   if (STATE.obj_dead && STATE.obj_dead[key]) return null;
   var ex = extra_obj_get(wx, wy);
@@ -232,6 +244,7 @@ function obj_at_calc(wx, wy, key) {
     } else if (ch == "M") def = "rock";
     else def = "rock";
   }
+  if (!def && ch == "u") def = "chest";
   if (!def && ch == "g" && orchard_tree_at(wx, wy)) def = "tree";
   if (!def) return null;
   return { k: def, hp: DATA.objs[def].hp };

@@ -78,6 +78,7 @@ var ICON_LIST = [
   "machine",
   "mage",
   "map",
+  "mark",
   "marsh",
   "menu",
   "merch",
@@ -219,11 +220,11 @@ var ICON_TINT = {};
 var ICON_TINT_N = 0;
 var ICON_MISSING = {};
 var ICON_SET = {};
-ICON_LIST.forEach((nm) => {
-  ICON_SET[nm] = 1;
-});
 var ICON_ATLAS = null;
 var ICON_ATLAS_COLS = 8;
+var ICON_UI = [];
+var ICON_PAINT_WAIT = false;
+
 function icons_build_atlas() {
   var buckets = {};
   var ready = 0;
@@ -255,6 +256,7 @@ function icons_build_atlas() {
   }
   ICON_ATLAS = atlas;
 }
+
 function icon_src_tile(name) {
   if (ICON_ATLAS && ICON_ATLAS.pos[name]) {
     var tmp_b = ICON_DIR_BY_NAME[name] || "ui";
@@ -266,10 +268,12 @@ function icon_src_tile(name) {
   }
   return null;
 }
+
 function icon_url(name) {
   var sub = ICON_DIR_BY_NAME[name] || "ui";
   return ICON_DIR + sub + "/" + name + ".svg";
 }
+
 function icons_load() {
   var total = ICON_LIST.length;
   var done = 0;
@@ -296,8 +300,7 @@ function icons_load() {
   });
   if (typeof boot_total == "function") boot_total(total + 4);
 }
-var ICON_UI = [];
-var ICON_PAINT_WAIT = false;
+
 function icon_el(name, size, color) {
   var span = document.createElement("span");
   span.className = "ico";
@@ -319,6 +322,7 @@ function icon_el(name, size, color) {
   }
   return span;
 }
+
 function icon_css_col(tmp_c, span) {
   if (!tmp_c) return getComputedStyle(span).color;
   if (tmp_c.indexOf("var(") == 0) {
@@ -329,6 +333,7 @@ function icon_css_col(tmp_c, span) {
   }
   return tmp_c;
 }
+
 function icon_draw_span(span) {
   var tmp_d = span._icon;
   if (!tmp_d) return true;
@@ -343,6 +348,7 @@ function icon_draw_span(span) {
   c2.drawImage(tmp_t, 0, 0);
   return true;
 }
+
 function icon_ui_flush() {
   if (!ICON_UI.length) return;
   var left = [];
@@ -351,6 +357,7 @@ function icon_ui_flush() {
   });
   ICON_UI = left;
 }
+
 function icon_tint(name, color) {
   var key = name + "|" + color;
   if (ICON_TINT[key]) return ICON_TINT[key];
@@ -376,6 +383,7 @@ function icon_tint(name, color) {
   }
   return cv;
 }
+
 function icon_flip(name, color) {
   var key = name + "|" + color + "|f";
   if (ICON_TINT[key]) return ICON_TINT[key];
@@ -396,6 +404,7 @@ function icon_flip(name, color) {
   }
   return cv;
 }
+
 function draw_icon(ctx, name, px, py, ts, color, flip) {
   if (!ICON_SET[name]) name = "warn";
   var tmp_t = flip ? icon_flip(name, color) : icon_tint(name, color);
@@ -403,3 +412,7 @@ function draw_icon(ctx, name, px, py, ts, color, flip) {
   var pad = ts * 0.14;
   ctx.drawImage(tmp_t, px + pad, py + pad, ts - pad * 2, ts - pad * 2);
 }
+
+ICON_LIST.forEach((nm) => {
+  ICON_SET[nm] = 1;
+});

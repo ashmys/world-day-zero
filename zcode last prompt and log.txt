@@ -1,0 +1,276 @@
+okay, try to search godot docs info about godot Node, Object, Shaderm, Multi Mesh, Variant, TextScene or .tscn vs .scn, Resource, Refcounted.
+
+and review cucrrent code
+
+Worked for 23m 52s
+Explored 2 items, Ran 1 command
+The docs dump exists. Let me check the docquery tool and scope the codebase at the same time.
+
+Ran 2 commands
+The dump has all target classes, including Variant.xml. Let me query them via the project's docquery helper.
+
+Ran 2 commands
+Steam-build XMLs have empty prose (as documented in Docs/godot_docs.md), so I'll pull the API surface and supplement prose from the official docs. Continuing queries:
+
+Ran 3 commands
+Variant.xml is an empty stub in the Steam dump — as expected. Now, in parallel: static convention checks + compile/regression runs for the code review, and the official docs page for .tscn format prose (the dump has no text/binary-format class).
+
+Explored 1 item, Ran 2 commands
+Static checks are clean (0 comments, 0 ternaries, 0 space-indent, no preload, RNG discipline OK — the randi() hits in rng.gd are seed-phrase generation, not the game stream) and LoadAll compiles everything with 0 failures. The docs page 404'd — I'll find the right URL via search. Now dispatching parallel review agents over the four script layers, and running Smoke meanwhile:
+
+Explore
+Audit Scripts/Core conventions
+Explore
+Audit World+Game scripts
+Explore
+Audit Render/UI/Main scripts
+Explored 3 items, Ran 1 command
+All three layer audits are back and Smoke passes. Before reporting, I need to verify the highest-severity claims myself — especially the claimed MultiMesh icon bug:
+
+Explored 1 item
+obj_at and _mm_icon_id both look as reported. Let me verify the MultiMesh commit path and the claimed is_same misses, and empirically measure the dict != dict self-compare cost:
+
+Ran 1 command
+Both critical findings confirmed. The _mm_icon_id bug is real (all three lines use the Node's name instead of the icon parameter), and I also spotted a potential worker-thread race: _mm_poll calls _mm_snapshot() (which clears _mm_names/_mm_name_idx) even when _mm_dispatch will early-return because a build task is still running. Let me empirically measure the Dictionary != self-compare cost, and pull the file-format docs:
+
+Explored 1 item, Changed 1 file
+🌐 Z.ai Built-in Tool: webReader
+
+Input:
+
+
+{"url":"https://docs.godotengine.org/en/stable/tutorials/assets/import_process.html","with_links_summary":false,"with_images_summary":false}
+Executing on server...
+
+MCP
+Server
+WebReader
+Failed
+
+Thought
+a few seconds
+Output: webReader_result_summary: [{"text": "MCP error -400: {"error":{"code":"1214","message":"Request resource timeout"}}", "type": "text"}]
+
+Explored 1 item, Ran 2 commands
+The diff != result (276 µs per compare on a 2000-entry dict) confirms deep-compare cost; the crucial self != line got cut by the log tail. Re-running to capture it:
+
+Explored 1 item, Ran 1 command, Changed 1 file
+self != is ~0.02 µs — Godot 4.7 has a pointer fast-path, so the obj_at check is cheap at steady state but has a nastier trap (details in final report). Last verification pass: the docs page (correct URL found) and two strong agent claims (dead toast system, per-frame HUD refresh):
+
+Explored 1 item, Ran 1 command
+All verified. One last check on the toast system claim and _make_mm null-texture handling, then I'll compile the report:
+
+Ran 1 command
+Everything is verified. Here's the full picture.
+
+1. Godot docs — the classes you asked about
+Dump source: godot --doctool godot_docs_xml (810 class XMLs; prose bodies are empty in this Steam build, so API surface from XML + prose from official docs).
+
+Class	Inherits	Essence (as it matters here)
+Object	—	Root of everything. Manual lifetime (free()), signals (connect/emit_signal), reflection (get/set/call/has_method), _init, _notification, _get/_set/_get_property_list.
+Node	Object	Scene-tree membership: _ready/_enter_tree/_process/_physics_process/_input, add_child, get_tree(), queue_free() (deferred), groups, paths. Tree signals: tree_entered/exited, child_entered_tree, ready. Entities in this project are Dictionaries precisely to avoid this machinery per-entity.
+RefCounted	Object	Adds ref-counted lifetime (reference/unreference/init_ref) — freed automatically at last reference, vs Object's manual free().
+Resource	RefCounted	RefCounted + serializable data asset: resource_path/resource_uid, emit_changed(), duplicate(), take_over_path(), local_to_scene. Cached by path — two load()s of the same path return the same instance (relevant when mutating a loaded Resource).
+Shader	Resource	Single code: String member (+ ShaderInclude in 4.7). Paired with ShaderMaterial.
+MultiMesh	Resource	One draw call for N instances: mesh, instance_count, transform_format (TRANSFORM_2D=0/TRANSFORM_3D=1), per-instance data via packed arrays (transform_2d_array, color_array, buffer, custom_data_array), visible_instance_count, custom_aabb. Already your workhorse in world_renderer.gd via _make_mm + use_colors.
+Variant	—	Universal value type; every GDScript value is one under the hood. Variant.xml in the doctool dump is an empty stub (Steam build) — prose only on the website.
+PackedScene	Resource	pack(node) / instantiate() / get_state(). The on-disk form is the .tscn vs .scn question below.
+.tscn vs .scn (text vs binary scene) — TSCN file format (stable):
+
+.tscn = text scene: [gd_scene format=3 uid=...] header, then ordered [ext_resource] (external refs), [sub_resource] (inline data), [node], [connection] entries. Human-readable, git-diff friendly, defaults stripped. Godot 4 uses string UIDs; load_steps is deprecated (≤4.6 files).
+.scn = the same scene serialized binary: smaller, loads faster. The import/export pipeline compiles imported scenes to binary under .godot/imported/ automatically; for hand-authored files you choose via Editor Settings ("save resources/scenes as binary").
+General rule (ResourceSaver): format is picked by extension — .tscn/.tres text, .scn/.res binary.
+For this project: keep hand-authored scenes .tscn (diff-able, few files, load time irrelevant); binary only pays off for huge machine-generated scenes, which you don't have (data is JSON + code).
+Sources: TSCN file format · Import process · ResourceSaver
+
+2. Code review (43 scripts, ~21.4k lines)
+Verified green: LoadAll compiles all 43 scripts, 0 failures · Smoke regression 0 failures · hard rules clean: 0 comments, 0 ternaries, 0 space-indent, 0 preload, 0 unguarded integer division, 0 instance-called statics, RNG 100% through STATE.rng (the randi() hits in rng.gd:97-99 are seed-phrase generation — pre-stream root entropy, acceptable), WorldStore.* statics always class-called, @warning_ignore("integer_division") present at all 9 sites, is_same() used correctly in ~15 places.
+
+P1 — real bugs
+P2 — rule 6 (GPU/rendering policy) violations
+Unconditional queue_redraw() every frame — world_renderer.gd:89-90 and minimap.gd:93. The whole _draw tree then re-runs each frame: per-tile dict lookups with string keys (world_renderer.gd:376), per-tile WORLD.vis_has/light_at/obj_at/ground_at (365-391), iteration over all mobs+NPCs in the world per frame (337/344), and Hero.calc_derived(h) recomputed inside _draw (354) — that's game logic in the render path.
+Frame-rate dependent sleep — Main.gd:124-126: fixed 6 turns per frame + a full UI.refresh() (string builds + derived recalc) every frame while sleeping. At 240 Hz that's 1440 turns/s vs 360 at 60 Hz. Budget by delta, throttle the HUD.
+Minimap builds sector textures on the main thread in _process (minimap.gd:161-168): up to 2 textures/frame, 4096 px each with per-pixel terrain callbacks + per-frame sort lambdas (minimap.gd:150-159). This is exactly the pure read-only prep that belongs on WorkerThreadPool, like world_renderer's _mm_build_task already does correctly.
+P3 — smaller items
+Dead toast system — ui.gd:17,472-480: toast_list is never appended anywhere; _refresh_toasts() is a pass stub, yet _process runs toast_list.duplicate() every frame. Delete or finish it.
+towns.gd:646,673 — .filter(func(sl): ...) allocates a fresh lambda + Array up to ~420 times per while loop; count once before the loop.
+Convention gaps (mechanical, no behavior impact): 7 autoload scripts lack class_name (state.gd, data.gd, log_store.gd, settings_store.gd, sfx.gd, ach.gd, ui.gd) against the "always class_name" rule; ~50 untyped nullable locals of the form var x = dict.get(k, null) missing : Variant (rule 5) — concentrated in hero.gd gear accessors, world_store.gd, ui_inspect.gd.
+Perf observations (cached paths, lower priority): world_store.gd:257 danger_town_sec O(cap²) ring scan uncached, queried by spawn/pathing; world_store.gd:166 set_tile rebuilds the full 1024-char chunk string per tile edit; world_store.gd:828 light_sources scans 9×9216 chars/turn allocating a String per char; store.gd:86 RLE pack via repeated out += concatenation; turn.gd:20-34 rebuilds three world arrays wholesale per turn.
+Bottom line
+The port is in strong shape — discipline is near-perfect on all the hard rules, tests are green, and the MultiMesh/WorkerThreadPool architecture is the right one. The two things I'd fix before anything else are the _mm_icon_id name/icon typo (it silently kills every MultiMesh tile icon) and the snapshot-vs-worker race (one unlucky frame permanently freezes the MM layer). Then the is_same() swaps, which are both JS-parity (rule 12) and measurable per-turn cost. Want me to apply the two P1 fixes?
+
+
+5 comments
+
+1 file changed
++14 -0
+alright, fix all
+
+Worked for 22m 41s
+
+Thought
+a few seconds
+This is a multi-file batch — let me track it properly and work through it. First: baseline captures for later visual comparison, and read all the target code + JS specs (mark/sleep parity must follow the JS source of truth).
+
+Explored 1 item, Ran 1 command
+Baseline captures done. Now reading the full renderer (needed for the dirty-system work) plus the JS specs for mark/sleep parity:
+
+Ran 1 command
+The working directory shifted to javascript-project — noting that. The JS only sets mark (8/10) and checks it; I need to find where JS decrements it:
+
+Ran 2 commands
+mark-- lives in JS's render loop (render_draw.js:287) — so the port is faithful, but both are frame-rate dependent; I'll delta-scale it (60/s baseline = JS intent). Now the JS sleep mechanism:
+
+Ran 2 commands
+JS spec found: one batch per rAF frame, batch = clamp(ceil(SLEEP_TURNS/60), 1, 24) with a 6 ms wall-clock budget. Let me read the rest of sleep_step (HUD refresh behavior) and the port's current version:
+
+Explored 1 item, Ran 2 commands
+JS sleep spec: batch=8/frame, 6 ms budget, no refresh() during sleep (only chip update + renderer request) — the port's per-frame UI.refresh() is a deviation. Now reading the remaining targets:
+
+Explored 1 item
+Minimap fully read. Now the remaining pieces — overlay writers, Main.gd, and the P3 targets:
+
+Ran 1 command
+Now the remaining sections for P2/P3 edits:
+
+Ran 2 commands
+All pieces read. Quick final checks before editing (toast callers, has_town cacheability, item_icon/tgt_valid_tiles shape, _refresh_toasts callers):
+
+Ran 2 commands
+All context gathered (LOG's toast_added signal + toasts_box exist — the UI side is just unwired; has_town is already memoized so the ring scan is bounded). Starting edits — world_renderer.gd first:
+
+Changed
+
+world_renderer.gd
+Core renderer edits in. Now the draw-path changes:
+
+Changed
+
+world_renderer.gd
+world_renderer.gd complete. Now minimap.gd — dirty redraw, allocation-free epoch check, hoisted comparator, cull-before-seen:
+
+Changed
+
+minimap.gd
+Wait — my last edit's old_string for _draw_sector_pois contained text I may have mis-transcribed, yet it reported success. Verifying that region before moving on:
+
+Ran 1 command
+Both reorders verified correct. Now Main.gd + turn.gd (JS sleep spec, in-place prune), then the is_same batch:
+
+Explored 6 items, Changed 8 files
+The Edit tool needs files registered via Read (Bash sed doesn't count). Reading the pending files properly:
+
+
+Thought
+a few seconds
+All read. Also spotted one more ==-identity site the audit missed (talk.gd:218 rival_of). Applying the batch now:
+
+Explored 4 items, Changed 6 files
+is_same batch done. Now reading the remaining target files to register them for edits:
+
+
+Thought
+a few seconds
+Now the light_sources, rle, towns, and toast edits:
+
+Explored 4 items, Changed 4 files
+Now the request_frame wiring — reading the four overlay-writer regions:
+
+Changed 4 files
+
+act.gd
+
+items.gd
+
+skills.gd
+
+ui_inspect.gd
+Now class_name on the 7 autoloads — first checking for collisions with existing class names:
+
+Explored 6 items, Ran 1 command
+All 7 names free. Registering the files with quick reads, then editing:
+
+Changed 7 files
+
+state.gd
+
+settings_store.gd
+
+data.gd
+
+log_store.gd
+
+ach.gd
+
+sfx.gd
+
+ui.gd
+All class_names added. Compile check before the annotation pass:
+
+Ran 1 command
+A parse error from my prune_world — var idx := Variant.size() - 1 can't infer. Let me see the full error context:
+
+Ran 2 commands, Changed 1 file
+Clean. Now the nullable-annotation pass — fresh grep to build the exact list:
+
+Ran 2 commands
+The second grep over-matches (many STATE.hero() calls are null-guarded upstream — the audit excluded those). Applying annotations to the audit's clear cases: all .get(..., null) lines plus the specific flagged call/index sites. Building the final list and transforming:
+
+Ran 1 command
+Building the transform script (temp dir, outside the repo) and running it:
+
+Ran 1 command, Changed 1 file
+90 annotated, 0 skipped. Full verification round — static checks, compile, and the test suite:
+
+Ran 2 commands
+All feature tests green. Now after-fix captures + remaining tests + profile budgets:
+
+Explored 2 items, Ran 2 commands
+All 7 test scenes pass. Checking the full TurnMicro breakdown, then comparing captures:
+
+Ran 1 command
+The comparison confirms the P1 fix visually: before, town object tiles rendered as plain white untextured squares (the collapsed "WorldRenderer" bucket); after, they show their proper tinted icons — everything else pixel-identical. Now the Profile budget check:
+
+Ran 1 command
+All budgets match the documented baseline exactly (frame 6.93ms vs 6.95, process 0.007ms, turn 10.53ms vs ~10.5, 21 draw calls, +0.5MB). Last item — the changelog entry:
+
+Ran 1 command
+Three entries exist — the limit. Per the documented policy I'll add this round's entry and drop the oldest (wave2-ports-gpu-renderer):
+
+Ran 1 command, Changed 1 file
+All fixed and verified. 29 files changed, nothing committed (working tree ready for your review).
+
+What changed
+P1 bugs
+
+
+world_renderer.gd:141
+ — _mm_icon_id now keys on icon instead of the Node's name. The before/after captures prove it: town objects were rendering as white untextured quads, now they show their proper tinted icons.
+world_renderer.gd _mm_poll — returns while a worker task is in flight, so _mm_snapshot can never clear _mm_names under a reading task (the freeze-forever failure mode is gone).
+Parity (rule 12) + perf
+
+is_same() for JS === identity: needs_ent_food_merchant, Ents.job_pack_bonus, Hero crit/dodge ratings, Companion.dismiss, Talk.propose + rival_of (one the audit missed), WORLD.obj_at cache check.
+Sleep now matches sleep_step in combat_life.js: batch of 8 turns/frame with a 6 ms budget; the per-frame UI.refresh() during sleep is removed (JS refreshes only on interrupt/finish). Test callers with explicit counts keep the old path.
+mark decrement stays in the draw loop where the JS spec put it (visible ents only), but is delta-scaled to the JS 60 fps rate — no more 2.4× faster expiry at 144 Hz.
+Dirty-driven redraw (rule 6)
+
+WorldRenderer redraws only on hero-pos/turn/z/phase change, explicit request_frame() from all 11 overlay_state writers, or mouse-move during build targeting. Minimap same, plus queue-size force. Renderer caches per turn: calc_derived, skill target tiles, throw LOS, object defs; unused ents_drawn removed. Idle frames now cost process_ms 0.007.
+Minimap main-thread texture builds were not moved to WorkerThreadPool — build_rough_tex/build_preview_tex read worldgen caches that mutate on miss, so they aren't thread-safe; that would need a snapshot refactor (deliberate skip, noted in changelog).
+P3 — in-place prune_world, town_plain_count replacing per-iteration filter+lambda, allocation-free light_sources via unicode_at, rle_pack via join, toast system completed (LOG.toast_added → 3 s UI labels), class_name on all 7 autoloads (StateStore/SettingsStore/DataStore/LogStore/AchStore/SfxStore/UiStore), 90 nullable locals annotated : Variant.
+
+Deliberately untouched (would break the RNG stream / JS parity): sfx.gd audio white-noise randf(), SFX debounce Time, save "when" timestamp, rng.gd seed-phrase randi().
+
+Verification
+LoadAll + all 7 test scenes: 0 failures
+Profile: frame 6.93 ms, _process 0.007 ms, turn 10.53 ms, 21 draw calls, mem +0.5 MB — all at documented baseline
+Static re-audit: 0 comments, 0 ternaries, 0 space-indent
+Windowed captures before/after: terrain/entities/HUD pixel-identical, icons fixed
+Changelog: added Docs/changelog/2026-11-08-audit-fixes-render-perf-parity.md and removed the aged-out wave2-ports-gpu-renderer entry per the keep-3 policy. One fix worth knowing about landed mid-work: my in-place prune initially used a type-inferring := on a Variant (caught by LoadAll, fixed with : int).
+
+
+
+2026-11-08-audit-fixes-render-perf-parity.md
+Document · MD
+
+25 files changed
++359 -91

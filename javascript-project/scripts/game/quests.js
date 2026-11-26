@@ -64,27 +64,33 @@ var QUEST_DEFS = [
   },
 ];
 var QUEST_GIVERS = ["elder", "librarian", "teacher", "priest", "captain", "heal"];
+
 function quest_def(id) {
   return QUEST_DEFS.find((tmp_q) => tmp_q.id == id);
 }
+
 function quests_norm() {
   if (!STATE.quests) STATE.quests = {};
   if (!STATE.quests.side) STATE.quests.side = [];
   if (!STATE.quests.done) STATE.quests.done = [];
   if (!STATE.quests.avail) STATE.quests.avail = [];
 }
+
 function init_quests() {
   quests_norm();
 }
+
 function quest_offer_open() {
   quests_norm();
   var active = STATE.quests.side.filter((tmp_q) => !tmp_q.done).length;
   return active < 3;
 }
+
 function quest_capable(npc_ent) {
   if (!npc_ent || !npc_ent.spec) return false;
   return QUEST_GIVERS.indexOf(npc_ent.role) >= 0;
 }
+
 function quest_work_pool() {
   quests_norm();
   var taken = {};
@@ -96,10 +102,12 @@ function quest_work_pool() {
   });
   return QUEST_DEFS.filter((tmp_d) => !taken[tmp_d.id]);
 }
+
 function quest_names_line(defs) {
   var names = defs.map((tmp_d) => tmp_d.name);
   return names.join(", ");
 }
+
 function quest_work_listed() {
   quests_norm();
   var defs = [];
@@ -109,6 +117,7 @@ function quest_work_listed() {
   });
   return defs;
 }
+
 function quest_work_ask(npc_ent) {
   if (!quest_capable(npc_ent)) return null;
   quests_norm();
@@ -143,6 +152,7 @@ function quest_work_ask(npc_ent) {
   notify("New work posted — see the task list");
   return say_fill(pick(TALK.work_post), npc_ent).split("{jobs}").join(quest_names_line(marked));
 }
+
 function quest_work_accept(qid) {
   quests_norm();
   var idx = STATE.quests.avail.findIndex((tmp_q) => tmp_q.id == qid);
@@ -162,6 +172,7 @@ function quest_work_accept(qid) {
   notify("Side quest accepted: " + def.name);
   return true;
 }
+
 function quest_work_dismiss(qid) {
   quests_norm();
   var idx = STATE.quests.avail.findIndex((tmp_q) => tmp_q.id == qid);
@@ -171,6 +182,7 @@ function quest_work_dismiss(qid) {
   if (def) notify("Work passed: " + def.name);
   return true;
 }
+
 function npc_side_quest_offer(npc_ent) {
   if (!npc_ent.spec || QUEST_GIVERS.indexOf(npc_ent.role) < 0) return null;
   if (npc_ent.quest_cd && STATE.turn < npc_ent.quest_cd) return null;
@@ -196,11 +208,13 @@ function npc_side_quest_offer(npc_ent) {
   notify("New side quest: " + def.name);
   return line;
 }
+
 function quest_progress(tmp_q) {
   var def = quest_def(tmp_q.id);
   if (!def) return 0;
   return clamp(def.cur() - tmp_q.base, 0, tmp_q.goal);
 }
+
 function quest_reward_line(tmp_q) {
   var def = quest_def(tmp_q.id);
   if (!def) return "";
@@ -210,6 +224,7 @@ function quest_reward_line(tmp_q) {
   if (def.reward.fame) parts.push(def.reward.fame + " fame");
   return parts.join(", ");
 }
+
 function quest_tick() {
   if (!STATE || !STATE.quests) return;
   quests_norm();
@@ -245,6 +260,7 @@ function quest_tick() {
     notify("Side quest complete: " + def.name);
   });
 }
+
 function quest_target_pos(tmp_q) {
   var def = quest_def(tmp_q.id);
   if (!def || tmp_q.done) return null;

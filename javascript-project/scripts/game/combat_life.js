@@ -1,3 +1,5 @@
+var SLEEP_TURNS = 480;
+
 function gain_xp(npc_ent) {
   var hero_ent = hero(),
     derived = calc_derived(hero_ent);
@@ -73,17 +75,18 @@ function on_death() {
   restore_checkpoint();
 }
 
-var SLEEP_TURNS = 480;
 function sleep_where_txt(kind) {
   if (kind == "bed") return "on a real bed";
   if (kind == "inn") return "in a warm inn bed";
   return "by the campfire";
 }
+
 function sleep_regen_pct(kind) {
   if (kind == "bed") return 0.1;
   if (kind == "inn") return 0.06;
   return 0.05;
 }
+
 function sleep_begin(kind) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return false;
   if (typeof TRV != "undefined" && TRV) travel_cancel("Travel cancelled.");
@@ -94,16 +97,22 @@ function sleep_begin(kind) {
   log("You settle down " + sleep_where_txt(kind) + " — eight hours of drifting off. Any wound snaps you awake.", "sys");
   sleep_chip_show();
   sleep_chip_update();
+  if (typeof fov == "function") fov();
+  if (typeof fog_touch == "function") fog_touch();
+  if (typeof ren_reset_light == "function") ren_reset_light();
   sleep_schedule();
   refresh();
   return true;
 }
+
 function sleep(town) {
   return sleep_begin(town ? "inn" : "camp");
 }
+
 function sleep_bed() {
   return sleep_begin("bed");
 }
+
 function sleep_schedule() {
   if (!STATE || !STATE.sleep || STATE.sleep.raf) return;
   if (typeof requestAnimationFrame != "function") return;
@@ -113,9 +122,11 @@ function sleep_schedule() {
     sleep_step();
   });
 }
+
 function sleep_batch() {
   return clamp(Math.ceil(SLEEP_TURNS / 60), 1, 24);
 }
+
 function sleep_step() {
   if (!STATE || !STATE.sleep) return;
   var hero_ent = hero();
@@ -155,6 +166,7 @@ function sleep_step() {
   if (typeof REN != "undefined" && REN.request) REN.request();
   sleep_schedule();
 }
+
 function sleep_interrupt() {
   var kind = STATE.sleep ? STATE.sleep.kind : "camp";
   STATE.sleep = null;
@@ -166,8 +178,11 @@ function sleep_interrupt() {
     for (var idx = 0; idx < roll_val; idx++) spawn_near(gen_mob(danger_now(), false));
   }
   fov();
+  if (typeof fog_touch == "function") fog_touch();
+  if (typeof ren_reset_light == "function") ren_reset_light();
   refresh();
 }
+
 function sleep_finish() {
   var kind = STATE.sleep ? STATE.sleep.kind : "camp";
   var hours = Math.round((STATE.sleep ? STATE.sleep.done : SLEEP_TURNS) / 60);
@@ -186,12 +201,16 @@ function sleep_finish() {
   set_checkpoint();
   auto_save();
   fov();
+  if (typeof fog_touch == "function") fog_touch();
+  if (typeof ren_reset_light == "function") ren_reset_light();
   refresh();
 }
+
 function sleep_chip_el() {
   if (typeof document == "undefined") return null;
   return document.getElementById("sleepchip");
 }
+
 function sleep_chip_show() {
   if (typeof document == "undefined") return;
   sleep_chip_hide();
@@ -206,10 +225,12 @@ function sleep_chip_show() {
   var elm = document.getElementById("game");
   if (elm) elm.appendChild(bar);
 }
+
 function sleep_chip_hide() {
   var bar = sleep_chip_el();
   if (bar) bar.remove();
 }
+
 function sleep_chip_update() {
   var bar = sleep_chip_el();
   if (!bar || !STATE.sleep || !bar._span) return;
@@ -217,6 +238,7 @@ function sleep_chip_update() {
     left_m = STATE.sleep.left % 60;
   bar._span.textContent = "Sleeping — " + left_h + "h " + (left_m < 10 ? "0" : "") + left_m + "m of rest left";
 }
+
 function sleep_wake() {
   if (!STATE || !STATE.sleep) return;
   STATE.sleep = null;
@@ -225,6 +247,7 @@ function sleep_wake() {
   fov();
   refresh();
 }
+
 function sleep_move_break() {
   if (!STATE || !STATE.sleep) return false;
   STATE.sleep = null;

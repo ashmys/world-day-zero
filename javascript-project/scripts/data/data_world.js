@@ -224,6 +224,7 @@ DATA.biome_fauna = {
 DATA.npc_icon = {
   elder: "elder",
   merch: "merch",
+  grocer: "merch",
   heal: "heal",
   comp: "comp",
   guard: "guard",

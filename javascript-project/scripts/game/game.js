@@ -1,4 +1,30 @@
 var STATE = null;
+var DAY_LEN = 1440;
+var HAND_SLOT_KEYS = ["hand_l", "hand_r", "hand_b1", "hand_b2"];
+var DAWN_END = 300;
+var DAY_END = 1080;
+var DUSK_END = 1200;
+var DUSK_SPAN = 120;
+var MOON_CYCLE = 8;
+var SEE_LIGHT = 0.3;
+var TORCH_R = 12;
+var LIGHT_SOURCES = null;
+var LIGHT_SOURCE_TURN = -1;
+var LIGHT_SOURCE_Z = -1;
+var LIGHT_GRID = null;
+var LIGHT_TINT = null;
+var LIGHT_IX = null;
+var LIGHT_IY = null;
+var LIGHT_LV = null;
+var LIGHT_TX = null;
+var LIGHT_TY = null;
+var LIGHT_TW = null;
+var LIGHT_TR = null;
+var LIGHT_N = 0;
+var LIGHT_TN = 0;
+var LIGHT_GRID_KEY = "";
+var INTERACT_CHARS = "pPEWDovwrcdAYZX";
+
 function eff_mob() {
   var tmp_m = STATE.dials.mob;
   STATE.twists.forEach((tmp_t) => {
@@ -6,6 +32,7 @@ function eff_mob() {
   });
   return tmp_m;
 }
+
 function eff_price() {
   var tmp_p = 1;
   STATE.twists.forEach((tmp_t) => {
@@ -13,20 +40,15 @@ function eff_price() {
   });
   return tmp_p;
 }
+
 function hero() {
   return STATE.hero;
 }
-var DAY_LEN = 1440;
-var HAND_SLOT_KEYS = ["hand_l", "hand_r", "hand_b1", "hand_b2"];
 
-var DAWN_END = 300;
-var DAY_END = 1080;
-var DUSK_END = 1200;
-var DUSK_SPAN = 120;
-var MOON_CYCLE = 8;
 function day_clock() {
   return STATE.time.clock;
 }
+
 function day_phase() {
   var tmp_c = STATE.time.clock;
   if (tmp_c < DAWN_END) return "night";
@@ -35,17 +57,21 @@ function day_phase() {
   if (tmp_c < DUSK_END) return "dusk";
   return "night";
 }
+
 function is_night() {
   return day_phase() == "night";
 }
+
 function moon_phase() {
   return ((STATE.day - 1) % MOON_CYCLE + MOON_CYCLE) % MOON_CYCLE;
 }
+
 function moon_light() {
   var ph = moon_phase();
   var table = [1, 0.72, 0.45, 0.2, 0.05, 0.2, 0.45, 0.72];
   return table[ph];
 }
+
 function moon_name() {
   return [
     "full",
@@ -58,12 +84,15 @@ function moon_name() {
     "waxing gibbous",
   ][moon_phase()];
 }
+
 function full_moon() {
   return moon_phase() == 0;
 }
+
 function night_floor() {
   return 0.12 + 0.33 * moon_light();
 }
+
 function ambient_light() {
   if (WORLD && WORLD.z >= 1) return 0;
   var tmp_c = day_clock();
@@ -74,11 +103,7 @@ function ambient_light() {
     return 1 - (1 - night_floor()) * ((tmp_c - DAY_END) / (DUSK_END - DAY_END));
   return night_floor();
 }
-var SEE_LIGHT = 0.3;
-var TORCH_R = 12;
-var LIGHT_SOURCES = null;
-var LIGHT_SOURCE_TURN = -1;
-var LIGHT_SOURCE_Z = -1;
+
 function light_sources() {
   if (!STATE) return [];
   if (LIGHT_SOURCE_TURN == STATE.turn && LIGHT_SOURCE_Z == (WORLD.z || 0) && LIGHT_SOURCES) return LIGHT_SOURCES;
@@ -99,6 +124,7 @@ function light_sources() {
   LIGHT_SOURCE_Z = WORLD.z || 0;
   return LIGHT_SOURCES;
 }
+
 function torch_obj_lights() {
   if (typeof CS == "undefined" || !WORLD.chunks) return;
   var hero_ent = hero();
@@ -135,6 +161,7 @@ function torch_obj_lights() {
     }
   }
 }
+
 function campfire_lights() {
   if (typeof CS == "undefined" || !WORLD.chunks) return;
   var hero_ent = hero();
@@ -155,6 +182,7 @@ function campfire_lights() {
       }
     }
 }
+
 function hero_torch_lit() {
   if (!STATE || !STATE.hero || !STATE.hero.torch_on) return false;
   var found = false;
@@ -169,10 +197,12 @@ function hero_torch_lit() {
   if (!found) STATE.hero.torch_on = 0;
   return found;
 }
+
 function light_falloff(l_val, rad, dd) {
   if (dd >= rad) return 0;
   return l_val * (1 - dd / rad);
 }
+
 function light_at(wx, wy) {
   var tmp_v = ambient_light();
   if (tmp_v >= 1) return 1;
@@ -197,21 +227,11 @@ function light_at(wx, wy) {
   }
   return tmp_v;
 }
+
 function lit_here(wx, wy) {
   return light_at(wx, wy) >= SEE_LIGHT;
 }
-var LIGHT_GRID = null;
-var LIGHT_TINT = null;
-var LIGHT_IX = null;
-var LIGHT_IY = null;
-var LIGHT_LV = null;
-var LIGHT_TX = null;
-var LIGHT_TY = null;
-var LIGHT_TW = null;
-var LIGHT_TR = null;
-var LIGHT_N = 0;
-var LIGHT_TN = 0;
-var LIGHT_GRID_KEY = "";
+
 function light_grid_reset() {
   LIGHT_GRID = null;
   LIGHT_TINT = null;
@@ -226,6 +246,7 @@ function light_grid_reset() {
   LIGHT_TN = 0;
   LIGHT_GRID_KEY = "";
 }
+
 function light_grid_pack(grid, tint) {
   LIGHT_N = grid.size;
   LIGHT_IX = new Int32Array(LIGHT_N);
@@ -254,6 +275,7 @@ function light_grid_pack(grid, tint) {
     tat++;
   });
 }
+
 function light_grid_build() {
   var grid = new Map();
   var tint = new Map();
@@ -290,6 +312,7 @@ function light_grid_build() {
   light_grid_pack(grid, tint);
   return grid;
 }
+
 function light_grid_at(wx, wy) {
   var key = STATE.turn + ":" + (WORLD.z || 0);
   if (!LIGHT_GRID || LIGHT_GRID_KEY != key) {
@@ -298,10 +321,12 @@ function light_grid_at(wx, wy) {
   }
   return LIGHT_GRID.get(wx + "," + wy) || 0;
 }
+
 function light_tint_at(wx, wy) {
   light_grid_at(wx, wy);
   return LIGHT_TINT ? LIGHT_TINT.get(wx + "," + wy) || null : null;
 }
+
 function night_dark() {
   if (WORLD && WORLD.z >= 1) return 0.62;
   var tmp_c = day_clock();
@@ -318,6 +343,7 @@ function night_dark() {
   }
   return peak;
 }
+
 function advance_time() {
   var before = day_phase();
   STATE.time.clock++;
@@ -338,17 +364,20 @@ function advance_time() {
     if (after == "dusk") log("Time: sunset. Light fades.", "sys");
   }
 }
+
 function day_time_text() {
   var tmp_c = day_clock();
   var hh = Math.floor(tmp_c / 60),
     mm = tmp_c % 60;
   return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
 }
+
 function depth_tag_text() {
   if (!WORLD || !WORLD.z) return "";
   if (WORLD.z == 1) return " · underground";
   return " · depth " + WORLD.z;
 }
+
 function mob_at(wx, wy) {
   ix_ready();
   var tmp_b = WORLD.ix.m.get(gkey(wx, wy));
@@ -359,12 +388,14 @@ function mob_at(wx, wy) {
   }
   return null;
 }
+
 function npc_at(wx, wy) {
   ix_ready();
   var tmp_b = WORLD.ix.n.get(gkey(wx, wy));
   if (!tmp_b) return null;
   return tmp_b.length ? tmp_b[0] : null;
 }
+
 function ground_at(wx, wy) {
   var best = null;
   WORLD.ground.forEach((tmp_g) => {
@@ -374,6 +405,7 @@ function ground_at(wx, wy) {
   });
   return best;
 }
+
 function ground_rank(tmp_g) {
   var kind_rank = { chest: 0, gold: 1, plant: 2, item: 3 };
   var base = kind_rank[tmp_g.kind];
@@ -383,6 +415,7 @@ function ground_rank(tmp_g) {
   else if (tmp_g.kind == "gold" && tmp_g.n != null) tie = 50000 - Math.min(49999, tmp_g.n);
   return base * 100000 + tie;
 }
+
 function ground_clean() {
   if (!WORLD || !WORLD.ground) return 0;
   var before = WORLD.ground.length;
@@ -398,21 +431,26 @@ function ground_clean() {
   });
   return before - WORLD.ground.length;
 }
+
 function ground_cache_bump(wx, wy) {
   var tmp_c = WORLD.chunks[chunk_key(chunk_of_x(wx), chunk_of_x(wy))];
   if (tmp_c) cache_chunk_store(tmp_c, cache_chunk_pack(tmp_c));
 }
+
 function boss_for(tmp_a) {
   tmp_a = tmp_a || STATE.act;
   if (tmp_a >= STATE.size) return STATE.threat.name;
   return STATE.act_bosses[tmp_a - 1];
 }
+
 function goal_for(tmp_a) {
   return STATE.act_goals[(tmp_a || STATE.act) - 1];
 }
+
 function lair_for(tmp_a) {
   return WORLD.pois.find((tmp_p) => tmp_p.k == "lair" && tmp_p.act == (tmp_a || STATE.act));
 }
+
 function goal_text(tmp_a) {
   tmp_a = tmp_a || STATE.act;
   var tmp_g = goal_for(tmp_a),
@@ -421,6 +459,7 @@ function goal_text(tmp_a) {
   if (tmp_l) lair_name = tmp_l.name;
   return tmp_g.txt.replace("{boss}", boss_for(tmp_a)).replace("{lair}", lair_name);
 }
+
 function site_for(tmp_a) {
   var tmp_g = goal_for(tmp_a),
     a2 = tmp_a || STATE.act;
@@ -429,6 +468,7 @@ function site_for(tmp_a) {
   if (tmp_g.t == "seal") return WORLD.pois.find((tmp_p) => tmp_p.k == "rift" && tmp_p.act == a2);
   return nearest_town();
 }
+
 function nearest_town() {
   var hero_ent = hero(),
     best = null,
@@ -442,11 +482,13 @@ function nearest_town() {
   });
   return best;
 }
+
 function town_at(wx, wy) {
   var dist_val = WORLD.towns.find((tmp_p) => dist(tmp_p.x, tmp_p.y, wx, wy) <= (tmp_p.r || TOWN_R));
   if (dist_val) return dist_val.name;
   return "town";
 }
+
 function new_state(obj) {
   set_seed(obj.seed || rand_seed_text());
   UID = 0;
@@ -508,6 +550,7 @@ function new_state(obj) {
     dev_run: 0,
   };
 }
+
 function start_run(obj) {
   new_state(obj);
   STATE.slot = "auto";
@@ -556,6 +599,7 @@ function start_run(obj) {
   auto_save();
   enter_game();
 }
+
 function gen_story() {
   var pool = shuffle(DATA.goals.slice());
   var goals = [];
@@ -571,6 +615,7 @@ function gen_story() {
   ).slice(0, Math.max(0, STATE.size - 1));
   STATE.twist_queue = shuffle(DATA.twists.slice()).slice(0, clamp(STATE.size - 1, 0, 5));
 }
+
 function gen_lore() {
   var town0 = WORLD.towns[0] ? WORLD.towns[0].name : "the first town";
   return {
@@ -581,6 +626,7 @@ function gen_lore() {
       .replace(/\{lair\}/g, STATE.threat.lair_txt),
   };
 }
+
 function hint(key, msg) {
   if (!STATE || STATE.phase != "play") return;
   STATE.hints = STATE.hints || {};
@@ -588,6 +634,7 @@ function hint(key, msg) {
   STATE.hints[key] = 1;
   notify(msg);
 }
+
 function run_to_menu() {
   if (!STATE) return;
   if (STATE.phase == "play") auto_save();
@@ -602,8 +649,10 @@ function run_to_menu() {
   if (typeof tgt_chip_hide == "function") tgt_chip_hide();
   if (typeof bld_chip_hide == "function") bld_chip_hide();
   STATE.phase = "menu";
+  UI.started = false;
   if (typeof AUD != "undefined" && AUD.bgm) AUD.bgm("menu");
 }
+
 function wild_spot_near(bx, by) {
   for (var count = 0; count < 200; count++) {
     var jx = Math.round((cell_hash(bx, by, 930 + count) * 2 - 1) * 30);
@@ -617,6 +666,7 @@ function wild_spot_near(bx, by) {
   }
   return { x: bx, y: by };
 }
+
 function place_hero() {
   var hero_ent = hero();
   var t0 = town_pos(0, 0);
@@ -647,20 +697,24 @@ function place_hero() {
   if (spot) hero_ent.pos = spot;
   fov();
 }
+
 function enter_game(from_load) {
   if (typeof UI !== "undefined" && UI.enter) UI.enter();
   refresh();
 }
+
 function refresh() {
   if (typeof UI !== "undefined" && UI.refresh) UI.refresh();
 }
+
 function danger_now() {
   return danger_at(hero().pos.x, hero().pos.y);
 }
+
 function danger_for(tmp_a) {
   return clamp(Math.round(1 + tmp_a * 1.2 + STATE.dials.danger * 2), 2, 13);
 }
-var INTERACT_CHARS = "pPEWDovwrcdAYZX";
+
 function tile_interactable(wx, wy) {
   var ch = tile_at(wx, wy);
   if (ch && INTERACT_CHARS.indexOf(ch) >= 0) return true;
@@ -668,6 +722,7 @@ function tile_interactable(wx, wy) {
   if (tmp_g && tmp_g.kind == "chest") return true;
   return false;
 }
+
 function player_act(kind, dx, dy) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return;
   if (TRV) {
@@ -754,11 +809,13 @@ function player_act(kind, dx, dy) {
   }
   refresh();
 }
+
 function carry_locked() {
   if (!STATE || !STATE.hero) return false;
   var caps = carry_caps(STATE.hero);
   return bag_weight(STATE.hero) >= caps.w_over - 1e-6;
 }
+
 function move_player(dx, dy) {
   var hero_ent = hero();
   if (STATE.sleep && typeof sleep_move_break == "function") sleep_move_break();
@@ -828,6 +885,7 @@ function move_player(dx, dy) {
   ensure_chunks();
   return true;
 }
+
 function swap_try(dx, dy) {
   if (dx == 0 && dy == 0) return swap_pick_adjacent();
   var hero_ent = hero();
@@ -839,6 +897,7 @@ function swap_try(dx, dy) {
   }
   return swap_ent_tiles(ent);
 }
+
 function swap_pick_adjacent() {
   var hero_ent = hero();
   var dirs = [[1, 0], [0, -1], [-1, 0], [0, 1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -852,6 +911,7 @@ function swap_pick_adjacent() {
   log("Swap failed: no friendly or calm creature next to you.");
   return false;
 }
+
 function swap_ent_tiles(ent) {
   var hero_ent = hero();
   if (stance(ent.fac, "player") < 0) return false;
@@ -878,6 +938,7 @@ function swap_ent_tiles(ent) {
   log("Swapped places with " + ent.name + ".");
   return true;
 }
+
 function swim_tick() {
   var hero_ent = hero();
   if (!is_swim(hero_ent.pos.x, hero_ent.pos.y)) return;
@@ -891,11 +952,13 @@ function swim_tick() {
   hero_cause("Drowned in open water.");
   add_hp(-1);
 }
+
 function turn_ms_swim() {
   var ms = turn_ms();
   if (STATE && STATE.hero && is_swim(STATE.hero.pos.x, STATE.hero.pos.y)) ms *= 2;
   return ms;
 }
+
 function calm_mob_act(mob_ent) {
   var act = SET.act_beast || "attack";
   var hero_ent = hero();
@@ -919,6 +982,7 @@ function calm_mob_act(mob_ent) {
   end_turn();
   refresh();
 }
+
 function act_context() {
   if (!STATE || STATE.phase != "play" || STATE.dying) return;
   stop_walk();
@@ -970,6 +1034,7 @@ function act_context() {
   }
   log("Act context: no target in reach. Step closer or tap a far tile to auto-walk.");
 }
+
 function act_attack() {
   if (!STATE || STATE.phase != "play" || STATE.dying) return;
   stop_walk();
@@ -1002,6 +1067,7 @@ function act_attack() {
   end_turn();
   refresh();
 }
+
 function ranged_weapon_of(hero_ent) {
   var tmp_w = hero_ent.gear.hand_r;
   if (tmp_w && tmp_w.range) return tmp_w;
@@ -1009,6 +1075,7 @@ function ranged_weapon_of(hero_ent) {
   if (tmp_w && tmp_w.range) return tmp_w;
   return null;
 }
+
 function melee_weapon_of(hero_ent) {
   var it = hero_ent.gear.hand_r;
   if (it && it.kind == "weapon" && !it.range) return it;
@@ -1016,6 +1083,7 @@ function melee_weapon_of(hero_ent) {
   if (it && it.kind == "weapon" && !it.range) return it;
   return null;
 }
+
 function hostile_ent_at(wx, wy) {
   var mob_ent = mob_at(wx, wy);
   if (mob_ent && ent_hostile(mob_ent)) return mob_ent;
@@ -1023,6 +1091,7 @@ function hostile_ent_at(wx, wy) {
   if (npc_ent && ent_hostile(npc_ent)) return npc_ent;
   return null;
 }
+
 function player_shoot() {
   if (!STATE || STATE.phase != "play") return false;
   var hero_ent = hero();
@@ -1102,6 +1171,7 @@ function player_shoot() {
   end_turn();
   return true;
 }
+
 function shoot_begin() {
   var hero_ent = hero();
   var tmp_w = ranged_weapon_of(hero_ent);
@@ -1116,12 +1186,14 @@ function shoot_begin() {
   refresh();
   return true;
 }
+
 function shoot_cancel() {
   SHOOT_TGT = null;
   tgt_chip_hide();
   notify("Aim cancelled.");
   refresh();
 }
+
 function shoot_valid_tiles() {
   var hero_ent = hero();
   var tmp_w = ranged_weapon_of(hero_ent);
@@ -1135,6 +1207,7 @@ function shoot_valid_tiles() {
     }
   return out;
 }
+
 function shoot_tile(wx, wy) {
   var hero_ent = hero();
   var tmp_w = ranged_weapon_of(hero_ent);
@@ -1191,6 +1264,7 @@ function shoot_tile(wx, wy) {
   end_turn();
   return true;
 }
+
 function ranged_walk_shoot(wx, wy) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return false;
   var hero_ent = hero();
@@ -1206,6 +1280,7 @@ function ranged_walk_shoot(wx, wy) {
   refresh();
   return true;
 }
+
 function ammo_name_left(hero_ent, tmp_w) {
   var left = 0;
   hero_ent.bag.forEach((wx) => {
@@ -1213,6 +1288,7 @@ function ammo_name_left(hero_ent, tmp_w) {
   });
   return (tmp_w.ammo || "ammo") + " x" + left + " left";
 }
+
 function ranged_target_at(wx, wy) {
   var hero_ent = hero();
   var tmp_w = ranged_weapon_of(hero_ent);
@@ -1226,6 +1302,7 @@ function ranged_target_at(wx, wy) {
   if (npc_ent && (npc_ent.hp == null || npc_ent.hp > 0) && (stance(npc_ent.fac, "player") < 0 || npc_ent.player_aggressor)) return npc_ent;
   return null;
 }
+
 function ranged_click_shot(wx, wy) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return false;
   var hero_ent = hero();

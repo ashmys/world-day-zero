@@ -1,4 +1,5 @@
 var POOLS = null;
+
 function build_pools() {
   POOLS = clone(DATA);
   POOLS.custom_enemies = [];
@@ -34,6 +35,7 @@ function build_pools() {
   BP._booted = false;
   bp_boot();
 }
+
 function mod_item_to_item(ev) {
   var it = {
     id: uid(),

@@ -9,6 +9,7 @@ function poi_kind_desc(kind) {
   };
   return map[kind] || "A place of interest marked on your map.";
 }
+
 function qmap_targets() {
   var quests = [];
   var pois = [];
@@ -48,6 +49,7 @@ function qmap_targets() {
   });
   return { quests: quests, pois: pois };
 }
+
 function quest_target_row(side, t) {
   var cls = "qmaprow";
   if (UI.qmap_pick && UI.qmap_pick.key == t.key) cls += " on";
@@ -75,6 +77,7 @@ function qmap_dist_text(t) {
   var dist_val = Math.round(dist(hero_ent.pos.x, hero_ent.pos.y, t.x, t.y));
   return compass(t.x - hero_ent.pos.x, t.y - hero_ent.pos.y) + " · " + dist_val + " m";
 }
+
 function quest_pick_target(pos, label, key) {
   if (!pos) {
     notify("No known location yet — explore or ask around town.");
@@ -92,6 +95,7 @@ function quest_pick_target(pos, label, key) {
   REN.mapv.y = pos.y;
   panel();
 }
+
 function quest_goal_hint(tmp_a) {
   var tmp_g = goal_for(tmp_a);
   if (!tmp_g) return "The road ahead keeps its own counsel.";
@@ -102,6 +106,7 @@ function quest_goal_hint(tmp_a) {
   if (tmp_g.t == "tribute") return "Pay a toll at a town to pass.";
   return "The road ahead keeps its own counsel.";
 }
+
 function quest_side_card(tmp_q) {
   var def = quest_def(tmp_q.id);
   if (!def) return null;
@@ -126,6 +131,7 @@ function quest_side_card(tmp_q) {
   }
   return card;
 }
+
 function quest_stage_card(side) {
   var st = camp_stage_cur();
   if (!st) {
@@ -157,6 +163,7 @@ function quest_stage_card(side) {
   };
   side.appendChild(card);
 }
+
 function quest_stage_done_side(side) {
   var cs = STATE.camp_stages;
   if (!cs || !cs.list) return;
@@ -188,6 +195,7 @@ function quest_stage_done_side(side) {
   wrap.appendChild(body);
   side.appendChild(wrap);
 }
+
 function quest_work_side(side) {
   side.appendChild(elv("h3", "sh", "Available work"));
   quests_norm();
@@ -224,6 +232,7 @@ function quest_work_side(side) {
     side.appendChild(card);
   });
 }
+
 function quest_map_side(side) {
   side.appendChild(elv("h3", "sh", "Main quest — Act " + STATE.act + " of " + STATE.size));
   quest_stage_card(side);

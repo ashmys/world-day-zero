@@ -5,8 +5,14 @@ log.txt
 AGENT_NOTES.md
 
 build/*
+!build/build.py
 !build/build.bat
 !build/build.sh
+!build/obfuscate.js
+!build/obfuscate_worker.js
+!build/verify_release.js
+!build/package.json
+!build/package-lock.json
 
 .nomedia
 .nosearch

@@ -1,4 +1,3 @@
-UI.bag_sort = "name";
 var BAG_SORTS = [
   ["name", "Name"],
   ["kg", "Weight"],
@@ -7,9 +6,11 @@ var BAG_SORTS = [
   ["atk", "Atk"],
   ["def", "Def"],
 ];
+
 function bag_match(it) {
   return qf_match(it, qf_state("inv"));
 }
+
 function inv_cmp(tmp_a, tmp_b) {
   var tmp_s = qsort_state("inv", "name").key;
   if (tmp_s == "kg") return item_mass(tmp_a).kg - item_mass(tmp_b).kg;
@@ -19,6 +20,7 @@ function inv_cmp(tmp_a, tmp_b) {
   if (tmp_s == "def") return (tmp_a.def || 0) - (tmp_b.def || 0);
   return tmp_a.name.localeCompare(tmp_b.name);
 }
+
 function coin_row() {
   var hero_ent = STATE.hero;
   return {
@@ -32,6 +34,7 @@ function coin_row() {
     def: 0,
   };
 }
+
 function inv_rows() {
   var sst = qsort_state("inv", "name");
   var known = BAG_SORTS.some((tmp_f) => tmp_f[0] == sst.key);
@@ -59,9 +62,11 @@ function inv_rows() {
   }
   return rows;
 }
+
 function item_direct_use(it) {
   return !!(it.hp || it.mp || it.feed || it.hydr || it.torch || it.esc || it.cure || it.dmg);
 }
+
 function item_use_verb(it) {
   if (it.kind == "ammo") return "Info";
   if (it.kind == "mat") return "Info";
@@ -71,6 +76,7 @@ function item_use_verb(it) {
   if (apply_rule(it) && !item_direct_use(it)) return "Apply";
   return "Use";
 }
+
 function drop_menu_idx(idx) {
   var hero_ent = STATE.hero;
   var it = hero_ent.bag[idx];
@@ -106,6 +112,7 @@ function drop_menu_idx(idx) {
     { t: "Close" },
   ]);
 }
+
 function drop_gold_menu() {
   var hero_ent = STATE.hero;
   var max_n = hero_ent.gold;
@@ -137,6 +144,7 @@ function drop_gold_menu() {
     { t: "Close" },
   ]);
 }
+
 function gold_menu() {
   var hero_ent = STATE.hero;
   var elm = elv("div");
@@ -181,6 +189,7 @@ function gold_menu() {
     ].filter((tmp_b) => tmp_b.t != "Throw 10..." || hero_ent.gold >= 1),
   );
 }
+
 function qa_btn(lbl, fn, pri) {
   var elm = elv("button", pri ? "qa pri" : "qa", lbl);
   elm.onclick = (ev) => {
@@ -189,10 +198,12 @@ function qa_btn(lbl, fn, pri) {
   };
   return elm;
 }
+
 function equip_pref_slot(hero_ent, it) {
   if (UI.gear_slot && gear_slot_fits(it, UI.gear_slot)) return UI.gear_slot;
   return null;
 }
+
 function item_quick_acts(row) {
   var hero_ent = STATE.hero;
   var acts = elv("div", "qarow");
@@ -229,6 +240,7 @@ function item_quick_acts(row) {
   );
   return acts;
 }
+
 function item_menu(idx) {
   var hero_ent = STATE.hero;
   var it = hero_ent.bag[idx];
@@ -297,6 +309,7 @@ function item_menu(idx) {
   acts.push({ t: "Close" });
   modal("Item — " + it.name, body, acts);
 }
+
 function apply_menu(src_idx) {
   var hero_ent = STATE.hero;
   var src = hero_ent.bag[src_idx];
@@ -343,6 +356,7 @@ function apply_menu(src_idx) {
     },
   ]);
 }
+
 function tgt_chip_show_shoot(nm) {
   if (typeof document === "undefined") return;
   tgt_chip_hide();
@@ -357,6 +371,7 @@ function tgt_chip_show_shoot(nm) {
   var elm = document.getElementById("game");
   if (elm) elm.appendChild(bar);
 }
+
 function tgt_chip_show_throw(nm) {
   if (typeof document === "undefined") return;
   tgt_chip_hide();
@@ -374,6 +389,7 @@ function tgt_chip_show_throw(nm) {
   var elm = document.getElementById("game");
   if (elm) elm.appendChild(bar);
 }
+
 function carry_line(lbl, cur, cap, pct, cls) {
   var elm = elv("div", "crow");
   elm.appendChild(elv("span", "clbl", lbl));
@@ -389,9 +405,11 @@ function carry_line(lbl, cur, cap, pct, cls) {
   elm.appendChild(elm_2);
   return elm;
 }
+
 function num_ok(val) {
   return typeof val == "number" && isFinite(val);
 }
+
 function carry_compact(tmp_p) {
   var hero_ent = STATE.hero,
     caps = carry_caps(hero_ent),
@@ -417,6 +435,7 @@ function carry_compact(tmp_p) {
   }
   tmp_p.appendChild(box);
 }
+
 function inv_panel(tmp_p) {
   var hero_ent = STATE.hero;
   carry_compact(tmp_p);
@@ -457,6 +476,7 @@ function inv_panel(tmp_p) {
   tmp_p.appendChild(holder);
   qpage_fit("inv", holder, (per) => inv_fill_rows(holder, list, per), 4, 40);
 }
+
 function inv_fill_rows(holder, list, per) {
   holder.innerHTML = "";
   var box = elv("div", "listfill");
@@ -472,6 +492,7 @@ function inv_fill_rows(holder, list, per) {
   });
   expand_nav(holder, shown, list.length, "inv", per, () => panel(), true);
 }
+
 function inv_row_el(row) {
   var hero_ent = STATE.hero;
   var tmp_m = item_mass(row);
@@ -504,6 +525,7 @@ function inv_row_el(row) {
   });
   return li;
 }
+
 function coin_li(row) {
   var hero_ent = STATE.hero;
   var li = elv("div", "li itrow invrow coinrow");
@@ -523,6 +545,32 @@ function coin_li(row) {
   return li;
 }
 
+function backup_swap_menu(backup_slot) {
+  var hero_ent = STATE.hero;
+  var body = elv("div");
+  ["hand_r", "hand_l"].forEach((hand_slot) => {
+    var cur = hero_ent.gear[hand_slot];
+    var li = elv("div", "li");
+    var row = elv("div", "row");
+    row.appendChild(elv("span", "nm", slot_label(hand_slot)));
+    row.appendChild(elv("span", "sp"));
+    row.appendChild(elv("span", "mini", cur ? cur.name : "empty"));
+    var bt = elv("button", "pri", cur ? "Swap" : "Draw");
+    bt.onclick = () => {
+      close_modal();
+      stop_walk();
+      swap_hand_backup(hand_slot, backup_slot);
+      panel();
+      return true;
+    };
+    row.appendChild(bt);
+    li.appendChild(row);
+    body.appendChild(li);
+  });
+  modal("Swap " + backup_slot_label(backup_slot).toLowerCase(), body, [{ t: "Close", pri: 1 }]);
+}
+
+UI.bag_sort = "name";
 if (typeof DRAG != "undefined" && typeof drag_ghost_show == "function") {
   drag_hook = function (elm, it_get, from) {
     elm.dataset.drag = "1";
@@ -602,28 +650,4 @@ if (typeof DRAG != "undefined" && typeof drag_ghost_show == "function") {
       },
     );
   };
-}
-function backup_swap_menu(backup_slot) {
-  var hero_ent = STATE.hero;
-  var body = elv("div");
-  ["hand_r", "hand_l"].forEach((hand_slot) => {
-    var cur = hero_ent.gear[hand_slot];
-    var li = elv("div", "li");
-    var row = elv("div", "row");
-    row.appendChild(elv("span", "nm", slot_label(hand_slot)));
-    row.appendChild(elv("span", "sp"));
-    row.appendChild(elv("span", "mini", cur ? cur.name : "empty"));
-    var bt = elv("button", "pri", cur ? "Swap" : "Draw");
-    bt.onclick = () => {
-      close_modal();
-      stop_walk();
-      swap_hand_backup(hand_slot, backup_slot);
-      panel();
-      return true;
-    };
-    row.appendChild(bt);
-    li.appendChild(row);
-    body.appendChild(li);
-  });
-  modal("Swap " + backup_slot_label(backup_slot).toLowerCase(), body, [{ t: "Close", pri: 1 }]);
 }

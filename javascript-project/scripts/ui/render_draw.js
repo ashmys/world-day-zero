@@ -45,6 +45,19 @@ function ren_bake_tile_deco(c2, ch, cx, cy, ts) {
         var flip = cell_hash(tx, ty, 84) < 0.5;
         var ink = icon == "torch" ? "#e0a35a" : tile_ent.ink || "#0b0d10";
         bits.push(idx);
+        if (obj && obj.k == "grass") {
+          var tuft = Math.round(ts * 1.5);
+          draw_icon(
+            c2,
+            icon,
+            lx * ts - Math.round((tuft - ts) / 2),
+            ly * ts + ts - tuft - Math.round(ts * 0.1),
+            tuft,
+            "#bfe8b0",
+            flip,
+          );
+          continue;
+        }
         if (ch_t == "A" || ch_t == "Y" || ch_t == "Z") {
           var big = Math.round(ts * 1.9);
           draw_icon(c2, icon, lx * ts - Math.round((big - ts) / 2), ly * ts - Math.round((big - ts) / 2), big, ink, flip);
@@ -190,7 +203,8 @@ function ren_hide_objects(ctx, ts, vw, vh, ccx0, ccx1, ccy0, ccy1) {
 function ent_vis_at(wx, wy) {
   if (WORLD.all_seen) return true;
   var hero_ent = STATE.hero;
-  if (Math.abs(wx - hero_ent.pos.x) <= 2 && Math.abs(wy - hero_ent.pos.y) <= 2) return true;
+  if (Math.abs(wx - hero_ent.pos.x) <= 2 && Math.abs(wy - hero_ent.pos.y) <= 2)
+    return typeof los_clear == "function" && los_clear(hero_ent.pos.x, hero_ent.pos.y, wx, wy);
   return typeof lit_here == "function" && lit_here(wx, wy);
 }
 
@@ -200,7 +214,8 @@ function ent_is_visible(e) {
   var ex = e.pos ? e.pos.x : e.x,
     ey = e.pos ? e.pos.y : e.y;
   if (ex == null || ey == null) return false;
-  if (Math.abs(ex - STATE.hero.pos.x) <= 2 && Math.abs(ey - STATE.hero.pos.y) <= 2) return true;
+  if (Math.abs(ex - STATE.hero.pos.x) <= 2 && Math.abs(ey - STATE.hero.pos.y) <= 2)
+    return typeof los_clear == "function" && los_clear(STATE.hero.pos.x, STATE.hero.pos.y, ex, ey);
   if (!VIS.get(ex + "," + ey)) return false;
   return typeof lit_here != "function" || lit_here(ex, ey);
 }
@@ -601,6 +616,7 @@ function ren_draw_fx(ctx, ts, vw, vh) {
     if (tmp_f.after && tmp_f.k == "melee") ren_draw_fx_after(ctx, ts, tmp_f, tmp_p, ax, ay, bx, by);
   });
 }
+
 function ren_draw_fx_after(ctx, ts, tmp_f, tmp_p, ax, ay, bx, by) {
   var col = FX_AFTER_COL[tmp_f.after] || "#ffe9a8";
   var fade = 1 - tmp_p;
@@ -684,6 +700,7 @@ function ren_draw_fx_after(ctx, ts, tmp_f, tmp_p, ax, ay, bx, by) {
   }
   ctx.restore();
 }
+
 function ren_draw_gain(ctx, ts, vw, vh, tmp_f, tmp_p) {
   var gx = (tmp_f.ax + 0.5 - REN.cam.x) * ts + vw / 2;
   var gy = (tmp_f.ay + 0.5 - REN.cam.y) * ts + vh / 2;

@@ -52,16 +52,19 @@ function saves_folder_section(tmp_b) {
       ),
     );
 }
+
 function saves_refresh() {
   var board = elid("mask").querySelector(".savesboard");
   if (!board) return;
   saves_fill(board);
 }
+
 function saves_body() {
   var elm = elv("div", "savesboard");
   saves_fill(elm);
   return elm;
 }
+
 function saves_fill(elm) {
   elm.innerHTML = "";
   if (VFS.mode == "fs" && !UI.folder_pull_busy) {
@@ -188,9 +191,11 @@ function saves_fill(elm) {
   elm.appendChild(imp_row);
   elm.appendChild(imp);
 }
+
 function saves_modal() {
   modal("Saves", saves_body(), [{ t: "Close", pri: 1 }]);
 }
+
 function finish_import(txt) {
   var free = "1";
   for (var idx = 1; idx <= 100; idx++) {
@@ -206,6 +211,7 @@ function finish_import(txt) {
   if (ok2) saves_refresh();
   return ok2;
 }
+
 function save_file_name() {
   var tag = "run";
   if (STATE && STATE.hero) tag = STATE.hero.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "run";
@@ -223,6 +229,7 @@ function save_file_name() {
     ".save"
   );
 }
+
 function save_row(slot) {
   var info = slot_info(slot);
   var li = elv("div", "li");

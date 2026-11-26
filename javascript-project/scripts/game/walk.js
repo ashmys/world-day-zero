@@ -1,6 +1,7 @@
 var MAP = { walk: null, timer: null, hit: 0 };
 var HUNT_MAX_CHASE = 14;
 var SHOOT_CHASE_MAX = 20;
+
 function walk_hostile_near() {
   var hero_ent = STATE.hero;
   var found = false;
@@ -25,15 +26,18 @@ function walk_hostile_near() {
   });
   return found;
 }
+
 function walk_timer_start() {
   if (MAP.timer) clearInterval(MAP.timer);
   MAP.timer = setInterval(walk_step, walk_turn_ms());
 }
+
 function walk_turn_ms() {
   var ms = turn_ms_swim();
   if (STATE && STATE.hero && tree_rank(STATE.hero, "path1")) ms = Math.round(ms * 0.88);
   return Math.max(20, ms);
 }
+
 function walkable_near(tx, ty, max_r) {
   var hero_ent = STATE.hero;
   var best = null,
@@ -54,11 +58,13 @@ function walkable_near(tx, ty, max_r) {
       }
   return best;
 }
+
 function walk_pass_basic(wx, wy) {
   if (!walkable(wx, wy)) return false;
   if (mob_at(wx, wy) || npc_at(wx, wy)) return false;
   return true;
 }
+
 function walkable_near_path(tx, ty, max_r) {
   var hero_ent = STATE.hero;
   var cands = [];
@@ -81,6 +87,7 @@ function walkable_near_path(tx, ty, max_r) {
   }
   return walkable_near(tx, ty, max_r);
 }
+
 function start_walk(tx, ty) {
   if (TRV) {
     travel_cancel("Travel cancelled.");
@@ -156,9 +163,14 @@ function start_walk(tx, ty) {
     return;
   }
   MAP.walk = { path: path, i: 0, tx: tx, ty: ty, warned: keep ? 1 : 0, fought: 0, hits: 0 };
+  if (typeof REN != "undefined" && REN) {
+    REN.free = false;
+    if (typeof REN.follow == "function") REN.follow();
+  }
   walk_timer_start();
   walk_step();
 }
+
 function walk_step() {
   if (!MAP.walk || !STATE || STATE.phase != "play") {
     stop_walk();
@@ -321,12 +333,14 @@ function walk_step() {
   )
     stop_walk();
 }
+
 function pause_walk() {
   if (MAP.timer) {
     clearInterval(MAP.timer);
     MAP.timer = null;
   }
 }
+
 function walk_resume() {
   if (!MAP.walk || !STATE || STATE.phase != "play") {
     stop_walk();
@@ -336,6 +350,7 @@ function walk_resume() {
   log("Auto-walk resumed.", "sys");
   refresh();
 }
+
 function stop_walk() {
   if (typeof MAP !== "undefined" && MAP.timer) {
     clearInterval(MAP.timer);
@@ -343,15 +358,18 @@ function stop_walk() {
   }
   if (typeof MAP !== "undefined") MAP.walk = null;
 }
+
 function hunt_mob_by_id(mob_id) {
   if (typeof WORLD == "undefined" || !WORLD || !WORLD.mobs) return null;
   return WORLD.mobs.find((mob_ent) => mob_ent.id == mob_id && mob_ent.hp > 0);
 }
+
 function hunt_give_up(mob_ent, why) {
   stop_walk();
   log("The " + fauna_kind_of(mob_ent) + " " + why + ".", "sys");
   refresh();
 }
+
 function hunt_step(mob_id) {
   if (!STATE || STATE.phase != "play" || STATE.dying) {
     stop_walk();
@@ -377,6 +395,7 @@ function hunt_step(mob_id) {
   }
   hunt_repath(mob_ent);
 }
+
 function hunt_path_to(mob_ent) {
   var hero_ent = STATE.hero;
   var path = null;
@@ -393,6 +412,7 @@ function hunt_path_to(mob_ent) {
   }
   return path;
 }
+
 function hunt_repath(mob_ent) {
   var hero_ent = STATE.hero;
   if (!mob_ent || mob_ent.hp <= 0) {
@@ -415,6 +435,7 @@ function hunt_repath(mob_ent) {
   MAP.walk = { path: path, i: 0, tx: last[0], ty: last[1], warned: 1, then_hunt: mob_ent.id };
   walk_timer_start();
 }
+
 function shoot_ent_by_id(ent_id) {
   if (typeof WORLD == "undefined" || !WORLD) return null;
   var mob_ent = WORLD.mobs.find((tmp_m) => tmp_m.id == ent_id && tmp_m.hp > 0);
@@ -422,6 +443,7 @@ function shoot_ent_by_id(ent_id) {
   var npc_ent = WORLD.npcs.find((tmp_n) => tmp_n.id == ent_id && (tmp_n.hp == null || tmp_n.hp > 0));
   return npc_ent || null;
 }
+
 function shoot_path_to(tgt) {
   var hero_ent = hero();
   var path = null;
@@ -438,6 +460,7 @@ function shoot_path_to(tgt) {
   }
   return path;
 }
+
 function start_shoot_approach(tgt) {
   if (!STATE || STATE.phase != "play" || STATE.dying) return;
   stop_walk();
@@ -452,6 +475,7 @@ function start_shoot_approach(tgt) {
   walk_timer_start();
   walk_step();
 }
+
 function shoot_approach_resume(ent_id) {
   var tgt = shoot_ent_by_id(ent_id);
   if (!tgt) return;
@@ -471,6 +495,7 @@ function shoot_approach_resume(ent_id) {
   }
   start_shoot_approach(tgt);
 }
+
 function path_to(sx, sy, tx, ty) {
   var pass = (wx, wy) => {
     if (wx == sx && wy == sy) return true;
@@ -481,6 +506,7 @@ function path_to(sx, sy, tx, ty) {
   };
   return path_find_cost(sx, sy, tx, ty, pass, tile_cost, 16000);
 }
+
 function path_to_clear(sx, sy, tx, ty) {
   var pass = (wx, wy) => {
     if (wx == sx && wy == sy) return true;

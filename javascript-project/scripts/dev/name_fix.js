@@ -1,17 +1,6 @@
 const fs = require("fs");
 const path = require("path");
 const acorn = require("/home/z/.npm-global/lib/node_modules/acorn");
-
-function list_js(dir, out) {
-  fs.readdirSync(dir).forEach((tmp_f) => {
-    const text = path.join(dir, tmp_f);
-    const st = fs.statSync(text);
-    if (st.isDirectory()) list_js(text, out);
-    else if (tmp_f.endsWith(".js")) out.push(text);
-  });
-  return out;
-}
-
 const GLOBAL_NAMES = new Set(
   ("S W LOG DBG SET DATA POOLS MODLIST REN IN UI BP TGT THROW TRV TRV_HALTED MAP FX ACH VFS " +
     "GP BOOT ICON_LIST ICON_IMG ICON_TINT ICON_MISSING ICON_SET ICON_DIR ICON_DIR_BY_NAME " +
@@ -48,6 +37,20 @@ const GLOBAL_NAMES = new Set(
     "CHUNK_SOFT_CAP CHUNK_GEN_BUDGET LOG_MAX LOG_MERGE_WINDOW FOG_EPOCH OUTLINE_CV ICON_KEEP " +
     "TEX_FULL BP_MERCH_TOOLS TGT_CHIP").split(/\s+/).filter(Boolean),
 );
+const target = process.argv[2];
+const dry = process.argv.includes("--dry");
+const files = target ? [target] : list_js(path.join(__dirname, "..", "..", "scripts"), []);
+let total = 0;
+
+function list_js(dir, out) {
+  fs.readdirSync(dir).forEach((tmp_f) => {
+    const text = path.join(dir, tmp_f);
+    const st = fs.statSync(text);
+    if (st.isDirectory()) list_js(text, out);
+    else if (tmp_f.endsWith(".js")) out.push(text);
+  });
+  return out;
+}
 
 function guess_name(decl_name, init_src, is_param, is_catch) {
   if (is_catch) return "err";
@@ -326,10 +329,6 @@ function rename_file(file, dry) {
   return edits.length;
 }
 
-const target = process.argv[2];
-const dry = process.argv.includes("--dry");
-const files = target ? [target] : list_js(path.join(__dirname, "..", "..", "scripts"), []);
-let total = 0;
 files.forEach((tmp_f) => {
   const tmp_n = rename_file(tmp_f, dry);
   total += tmp_n;

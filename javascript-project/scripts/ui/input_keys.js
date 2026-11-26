@@ -1,3 +1,5 @@
+var KEYS = {};
+
 function tap_action(wx, wy) {
   if (!STATE || STATE.phase != "play") return;
   if (typeof BLD !== "undefined" && BLD) {
@@ -250,6 +252,7 @@ function tap_action(wx, wy) {
   }
   start_walk(wx, wy);
 }
+
 function walk_to_ent(wx, wy) {
   var hero_ent = STATE.hero;
   var spot = walkable_near_path(wx, wy, 2);
@@ -271,6 +274,7 @@ function walk_to_ent(wx, wy) {
     else MAP.walk.then_ent = { x: wx, y: wy };
   }
 }
+
 function ent_arrive_act(wx, wy) {
   var hero_ent = STATE.hero;
   if (dist(hero_ent.pos.x, hero_ent.pos.y, wx, wy) > 1) return;
@@ -332,7 +336,7 @@ function ent_arrive_act(wx, wy) {
     return;
   }
 }
-var KEYS = {};
+
 KEYS.move_map = function () {
   var km = key_map();
   var out = {};
@@ -360,7 +364,7 @@ KEYS.act_of = function (key) {
   return null;
 };
 KEYS.on_key = function (ev) {
-  if (!STATE || UI.started === false) return;
+  if (!STATE || STATE.phase != "play" || UI.started === false) return;
   if (typeof THROW !== "undefined" && THROW) {
     if (ev.key == "Escape") {
       ev.preventDefault();
@@ -394,6 +398,11 @@ KEYS.on_key = function (ev) {
   }
   if (mask_open()) {
     if (ev.key == "Escape" && !UI.modal_lock) close_modal();
+    return;
+  }
+  if (ev.key == "Alt") {
+    ev.preventDefault();
+    inspect_toggle();
     return;
   }
   var mv = KEYS.move_map();

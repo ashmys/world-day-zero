@@ -2,6 +2,25 @@ var LSP = "";
 var LSP_LEGACY = "UW_";
 var VFS_LEGACY = "UW_file_";
 var LS_MEM = {};
+var ACH = {
+  earned: {},
+  seen: {},
+  endings: {},
+  counters: {
+    kills: 0,
+    bosses: 0,
+    gold: 0,
+    buys: 0,
+    floors: 0,
+    steps: 0,
+    towns: 0,
+    lairs: 0,
+    deaths: 0,
+  },
+  seeds: [],
+  loaded: 0,
+};
+
 function ls_idb_pull(done) {
   if (typeof vfs_idb_op != "function") {
     if (done) done();
@@ -24,6 +43,7 @@ function ls_idb_pull(done) {
     if (done) done();
   });
 }
+
 function storage_migrate() {
   try {
     var drop = [];
@@ -42,6 +62,7 @@ function storage_migrate() {
     drop.forEach((key) => localStorage.removeItem(key));
   } catch (err) {}
 }
+
 function ls_get(key) {
   if (LS_MEM[key] != null) {
     try {
@@ -58,6 +79,7 @@ function ls_get(key) {
     return null;
   }
 }
+
 function ls_set(key, val) {
   var text = "";
   try {
@@ -73,6 +95,7 @@ function ls_set(key, val) {
     if (typeof vfs_ls_idb_put == "function") vfs_ls_idb_put(LSP + key, text);
   }
 }
+
 function ls_del(key) {
   var del_keys = [LSP + key, LSP_LEGACY + key];
   del_keys.forEach((tmp_k) => {
@@ -83,24 +106,7 @@ function ls_del(key) {
     if (typeof vfs_idb_op == "function") vfs_idb_op("files", "del", tmp_k);
   });
 }
-var ACH = {
-  earned: {},
-  seen: {},
-  endings: {},
-  counters: {
-    kills: 0,
-    bosses: 0,
-    gold: 0,
-    buys: 0,
-    floors: 0,
-    steps: 0,
-    towns: 0,
-    lairs: 0,
-    deaths: 0,
-  },
-  seeds: [],
-  loaded: 0,
-};
+
 function ach_load() {
   var tmp_a = ls_get("ach");
   if (tmp_a) {
@@ -112,9 +118,11 @@ function ach_load() {
     ACH.loaded = tmp_a.loaded || 0;
   }
 }
+
 function ach_save() {
   ls_set("ach", ACH);
 }
+
 function ach_blocked() {
   if (!STATE || !STATE.mode) return false;
   if (STATE.mode == "custom") return false;
@@ -122,6 +130,7 @@ function ach_blocked() {
   if (SET.dev_mode) return true;
   return false;
 }
+
 function ach_earn(id) {
   if (ACH.earned[id]) return;
   if (ach_blocked()) return;
@@ -132,6 +141,7 @@ function ach_earn(id) {
   ach_save();
   if (STATE && STATE.phase == "play" && STATE.hero && STATE.hero.hp > 0) auto_save();
 }
+
 function ach_count() {
   var tmp_c = ACH.counters;
   if (tmp_c.kills >= 10) ach_earn("slay10");
@@ -152,6 +162,7 @@ function ach_count() {
     if (STATE.npcs.comps.some((npc_ent) => npc_ent.bond >= 5)) ach_earn("bond5");
   }
 }
+
 function ach_see_end(key) {
   if (ach_blocked()) return;
   ACH.seen[key] = 1;
@@ -160,12 +171,14 @@ function ach_see_end(key) {
   if (names >= 8) ach_earn("end8");
   ach_save();
 }
+
 function ach_note_seed(text) {
   if (ach_blocked()) return;
   if (ACH.seeds.indexOf(text) < 0) ACH.seeds.push(text);
   if (ACH.seeds.length >= 3) ach_earn("seeds3");
   ach_save();
 }
+
 function ach_snapshot() {
   return {
     earned: clone(ACH.earned),
@@ -176,6 +189,7 @@ function ach_snapshot() {
     loaded: ACH.loaded,
   };
 }
+
 function ach_merge(snap) {
   if (!snap) return 0;
   var add = 0;
@@ -205,6 +219,7 @@ function ach_merge(snap) {
   ach_save();
   return add;
 }
+
 function perk_list() {
   var list = {};
   for (var id in ACH.earned) {
@@ -213,12 +228,14 @@ function perk_list() {
   }
   return list;
 }
+
 function unlock_list() {
   var list = [];
   if (ACH.earned.end3) list.push("fallen");
   if (ACH.earned.deep10) list.push("gatecrash");
   return list;
 }
+
 function pack_world() {
   var hero_ent = hero();
   var arr = [];
@@ -274,6 +291,7 @@ function pack_world() {
     npcs: WORLD.npcs,
   };
 }
+
 function chunk_grid_migrate(list) {
   var out = [];
   var parts = {};
@@ -324,6 +342,7 @@ function chunk_grid_migrate(list) {
   }
   return out;
 }
+
 function unpack_world(tmp_d) {
   if (typeof obj_at_cache_bump == "function") obj_at_cache_bump();
   WORLD = {
@@ -366,6 +385,7 @@ function unpack_world(tmp_d) {
   }
   ix_rebuild();
 }
+
 function snap_state() {
   if (typeof pack_sec_masks == "function") pack_sec_masks();
   var tmp_s = clone(STATE);
@@ -373,6 +393,7 @@ function snap_state() {
   if (tmp_s.checkpoint) delete tmp_s.checkpoint.checkpoint;
   return tmp_s;
 }
+
 function state_migrate(st) {
   if (!st) return;
   if (!st.v || st.v < 4) {
@@ -422,36 +443,45 @@ function state_migrate(st) {
   if (!st.shortcuts) st.shortcuts = null;
   if (!st.counter_debt) st.counter_debt = 0;
 }
+
 function slot_name(slot) {
   if (slot == "auto") return "Autosave";
   return "Slot " + slot;
 }
+
 function run_dir(slot) {
   if (slot == "auto") return "saves/auto";
   return "saves/slot_" + slot;
 }
+
 function run_save_file(slot) {
   return run_dir(slot) + "/save.save";
 }
+
 function run_cache_file(slot) {
   return run_dir(slot) + "/chunks.json";
 }
+
 function run_meta_file(slot) {
   return run_dir(slot) + "/run.json";
 }
+
 function run_meta_write(slot) {
   var info = slot_info(slot);
   if (!info) return null;
   return vfs_write(run_meta_file(slot), info);
 }
+
 function slot_file(slot) {
   if (slot == "auto") return "saves/autosave.save";
   return "saves/slot_" + slot + ".save";
 }
+
 function slot_file_legacy(slot) {
   if (slot == "auto") return "saves/autosave.json";
   return "saves/slot_" + slot + ".json";
 }
+
 function enc_key_bytes(key) {
   var out = [],
     tmp_n = hash(String(key) + "|uw-stream") || 1;
@@ -461,6 +491,7 @@ function enc_key_bytes(key) {
   }
   return out;
 }
+
 function save_cipher(text, key) {
   var key_2 = enc_key_bytes(key),
     out = "";
@@ -470,6 +501,7 @@ function save_cipher(text, key) {
   }
   return out;
 }
+
 function save_encode(payload) {
   var text;
   try {
@@ -488,6 +520,7 @@ function save_encode(payload) {
     return text;
   }
 }
+
 function save_decode(str) {
   if (str == null) return null;
   if (typeof str == "object") return str;
@@ -508,6 +541,7 @@ function save_decode(str) {
     return null;
   }
 }
+
 function save_payload() {
   return {
     v: 7,
@@ -520,13 +554,16 @@ function save_payload() {
     mods: mod_snapshot(),
   };
 }
+
 function last_slot() {
   return (STATE && STATE.slot) || "auto";
 }
+
 function slot_cache_payload() {
   if (!SET.world_cache || !CHUNK_CACHE.on) return null;
   return { v: 1, when: Date.now(), chunks: CHUNK_CACHE.chunks };
 }
+
 function save_to(slot, silent) {
   if (!STATE || STATE.phase == "dead") return;
   var t0 = performance.now();
@@ -555,6 +592,7 @@ function save_to(slot, silent) {
   if (!silent) notify("Saved: " + slot_name(slot));
   dbg("save_to " + slot + " " + Math.round(performance.now() - t0) + "ms", "save");
 }
+
 function slot_pull(slot) {
   if (ls_get("slot_" + slot) != null) return Promise.resolve(true);
   return vfs_read(run_save_file(slot)).then((raw) => {
@@ -563,6 +601,7 @@ function slot_pull(slot) {
     return true;
   });
 }
+
 function folder_pull_missing(done) {
   if (VFS.mode != "fs") {
     if (done) done();
@@ -589,9 +628,11 @@ function folder_pull_missing(done) {
     if (done) done();
   });
 }
+
 function auto_save() {
   save_to("auto", true);
 }
+
 function migrate_gear(hero_ent) {
   if (!hero_ent || !hero_ent.gear) return;
   var tmp_g = hero_ent.gear;
@@ -604,6 +645,7 @@ function migrate_gear(hero_ent) {
     delete tmp_g[key];
   });
 }
+
 function migrate_hero(hero_ent) {
   if (!hero_ent) return;
   migrate_gear(hero_ent);
@@ -620,6 +662,7 @@ function migrate_hero(hero_ent) {
     if (it && it.kg == null) item_mass(it);
   });
 }
+
 function load_from(slot) {
   var tmp_d = save_decode(ls_get("slot_" + slot));
   if (!tmp_d || !tmp_d.W || !tmp_d.W.cs) {
@@ -664,6 +707,7 @@ function load_from(slot) {
   refresh();
   return true;
 }
+
 function del_slot(slot) {
   ls_del("slot_" + slot);
   vfs_del(run_save_file(slot));
@@ -679,6 +723,7 @@ function del_slot(slot) {
     delete LS_MEM["UW_slot_" + slot];
   }
 }
+
 function vfs_push_all() {
   var slots = ["auto"];
   for (var idx = 1; idx <= 100; idx++) slots.push(String(idx));
@@ -692,10 +737,12 @@ function vfs_push_all() {
   });
   if (CHUNK_CACHE.on && SET.world_cache && CHUNK_CACHE.dirty) cache_flush();
 }
+
 function ls_when(slot) {
   var tmp_d = save_decode(ls_get("slot_" + slot));
   return tmp_d && tmp_d.when ? tmp_d.when : 0;
 }
+
 function folder_sync_init(done) {
   vfs_init().then((mode) => {
     dbg("vfs mode " + mode, "vfs");
@@ -748,6 +795,7 @@ function folder_sync_init(done) {
     });
   });
 }
+
 function ls_store_raw(slot, raw) {
   if (typeof raw == "string") {
     try {
@@ -759,10 +807,12 @@ function ls_store_raw(slot, raw) {
   }
   ls_set("slot_" + slot, raw);
 }
+
 function slot_readable(slot) {
   var tmp_d = save_decode(ls_get("slot_" + slot));
   return !!tmp_d && !!tmp_d.S;
 }
+
 function slot_info(slot) {
   var tmp_d = save_decode(ls_get("slot_" + slot));
   if (!tmp_d || !tmp_d.S) return null;
@@ -786,6 +836,7 @@ function slot_info(slot) {
     clock: tmp_d.S.time && tmp_d.S.time.clock != null ? tmp_d.S.time.clock : 0,
   };
 }
+
 function save_clock_text(clock) {
   var hh = Math.floor(clock / 60);
   var mm = Math.round(clock % 60);
@@ -795,14 +846,17 @@ function save_clock_text(clock) {
   if (mm < 10) ms = "0" + mm;
   return hs + ":" + ms;
 }
+
 function save_when_text(info) {
   var out = "Day " + (info.day || 1) + ", " + save_clock_text(info.clock || 0);
   if (info.when) out += " · saved " + new Date(info.when).toLocaleString();
   return out;
 }
+
 function export_save_text() {
   return save_encode(save_payload());
 }
+
 function export_str() {
   return (
     "SAVE1|" +
@@ -815,6 +869,7 @@ function export_str() {
     )
   );
 }
+
 function import_str(str) {
   try {
     if (str == null || typeof str != "string") return null;
@@ -833,6 +888,7 @@ function import_str(str) {
     return null;
   }
 }
+
 function import_to_slot(str, slot) {
   var tmp_d = import_str(str);
   if (!tmp_d) return false;
@@ -850,6 +906,7 @@ function import_to_slot(str, slot) {
   ach_merge(tmp_d.ach);
   return true;
 }
+
 function set_checkpoint() {
   if (!STATE || !STATE.hero) return;
   var tmp_s = clone(STATE);
@@ -857,6 +914,7 @@ function set_checkpoint() {
   delete tmp_s.checkpoint;
   STATE.checkpoint = { S: tmp_s, W: pack_world() };
 }
+
 function respawn_fallback() {
   var hero_ent = calc_derived(STATE.hero);
   var tmp_t = nearest_town();
@@ -872,6 +930,7 @@ function respawn_fallback() {
   log("No checkpoint left. The world spits the player out at the nearest town, half alive.", "bad");
   refresh();
 }
+
 function restore_checkpoint() {
   if (!STATE.checkpoint) {
     respawn_fallback();

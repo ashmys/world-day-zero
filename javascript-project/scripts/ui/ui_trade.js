@@ -5,10 +5,12 @@ var TRADE_SORTS = [
   ["type", "Type"],
 ];
 var TRADE_LIVE = null;
+
 function trade_npc_gold(npc) {
   if (npc.gold == null) npc.gold = Math.round(10 + rnd() * 40 + (npc.act || 1) * 6);
   return npc.gold;
 }
+
 function trade_stock_live(npc) {
   var out = [];
   if (npc.stock && npc.stock.length)
@@ -18,27 +20,33 @@ function trade_stock_live(npc) {
     });
   return out;
 }
+
 function trade_sellable(npc) {
   var wares = [];
   if (npc.stock && npc.stock.length) wares = wares.concat(trade_stock_live(npc));
-  if (npc.role != "merch" && npc.inv && npc.inv.length) wares = wares.concat(npc.inv);
+  if (npc.role != "merch" && npc.role != "grocer" && npc.inv && npc.inv.length) wares = wares.concat(npc.inv);
   if (!npc.stock && npc.inv) return npc.inv;
   return wares;
 }
+
 function trade_price_buy(it) {
   return Math.max(1, Math.round((it.price || 0) * eff_price()));
 }
+
 function trade_price_sell(it) {
   return Math.max(1, Math.round((it.price || 0) * 0.5 * (1 + tree_rank(hero(), "app1") * 0.1) * eff_price()));
 }
+
 function trade_type_txt(it) {
   var tmp_s = item_slot(it);
   if (tmp_s) return tmp_s;
   return it.kind || "";
 }
+
 function trade_match(it) {
   return qf_match(it, qf_state("trade"));
 }
+
 function trade_cmp(tmp_a, tmp_b) {
   var tmp_s = qsort_state("trade", "name").key;
   if (tmp_s == "price") return (tmp_a.price || 0) - (tmp_b.price || 0);
@@ -49,11 +57,13 @@ function trade_cmp(tmp_a, tmp_b) {
   }
   return tmp_a.name.localeCompare(tmp_b.name);
 }
+
 function trade_bag_sig() {
   var out = [];
   hero().bag.forEach((wx) => out.push(wx.id + ":" + (wx.n || 1)));
   return out.join("|");
 }
+
 function trade_meta_txt(it) {
   var tmp_m = item_mass(it);
   var txt = fmt_kg3(tmp_m.kg);
@@ -61,6 +71,7 @@ function trade_meta_txt(it) {
   if (item_stats(it)) txt += " · " + item_stats(it);
   return txt;
 }
+
 function trade_row(cv, it, price_txt, can_afford, on_pick, on_inspect) {
   var li = elv("div", "li itrow invrow");
   var r2 = elv("div", "row invline");
@@ -94,12 +105,14 @@ function trade_row(cv, it, price_txt, can_afford, on_pick, on_inspect) {
   });
   cv.appendChild(li);
 }
+
 function trade_gold_line(label_txt, val) {
   var wrap = elv("div", "mini tradegold");
   wrap.appendChild(document.createTextNode(label_txt));
   wrap.appendChild(elv("b", "goldtxt", String(val)));
   return wrap;
 }
+
 function trade_ctrl_row(body, npc) {
   body.appendChild(
     qf_bar("trade", (src) => {
@@ -110,6 +123,7 @@ function trade_ctrl_row(body, npc) {
     }, { sorts: TRADE_SORTS }),
   );
 }
+
 function trade_side_fill(col, list, body, npc, side) {
   var hero_ent = hero();
   var key = side == "sell" ? "trade_sell" : "trade_buy";
@@ -120,7 +134,9 @@ function trade_side_fill(col, list, body, npc, side) {
     empty_txt = "Your pack is empty.";
     if (hero_ent.bag.length) empty_txt = "No item matches this filter.";
   } else {
-    head_txt = (npc.role == "merch" ? npc.name + "'s stock" : npc.name + " offers") + " — tap price for 1, tap row for bulk";
+    head_txt =
+      (npc.role == "merch" || npc.role == "grocer" ? npc.name + "'s stock" : npc.name + " offers") +
+      " — tap price for 1, tap row for bulk";
     empty_txt = "Nothing to buy here. Sold-out wares restock over time.";
     if (trade_sellable(npc).length) empty_txt = "No item matches this filter.";
   }
@@ -130,6 +146,7 @@ function trade_side_fill(col, list, body, npc, side) {
   col.appendChild(holder);
   qpage_fit(key, holder, (per) => trade_side_rows(holder, list, per, body, npc, side, hero_ent), 3, 30);
 }
+
 function trade_side_rows(holder, list, per, body, npc, side, hero_ent) {
   var key = side == "sell" ? "trade_sell" : "trade_buy";
   holder.innerHTML = "";
@@ -179,6 +196,7 @@ function trade_side_rows(holder, list, per, body, npc, side, hero_ent) {
   });
   expand_nav(holder, shown, list.length, key, per, () => trade_fill(body, npc), true);
 }
+
 function trade_item_menu(npc, it, body) {
   var price = trade_price_buy(it);
   var head = elv("div", "li");
@@ -232,6 +250,7 @@ function trade_item_menu(npc, it, body) {
   ];
   modal("Item — " + it.name, head, acts);
 }
+
 function trade_fill(body, npc) {
   var keep = trade_scroll_keep(body);
   body.innerHTML = "";
@@ -269,12 +288,15 @@ function trade_fill(body, npc) {
   trade_side_fill(right, qsort_wrap(trade_sellable(npc).filter(trade_match), "trade", trade_cmp), body, npc, "buy");
   trade_scroll_restore(body, keep);
 }
+
 function trade_scroll_keep(body) {
   return list_scroll_capture(body);
 }
+
 function trade_scroll_restore(body, map) {
   list_scroll_restore(body, map);
 }
+
 function trade_open(npc) {
   if (!STATE || STATE.phase != "play") return;
   if (stance(npc.fac, "player") < 0) {
@@ -289,10 +311,12 @@ function trade_open(npc) {
   modal("Trade — " + npc.name, body, [{ t: "Leave", pri: 1 }], null, null, "sheet");
   trade_fill(body, npc);
 }
+
 function repair_cost(it) {
   var cond = it.cond == null ? 100 : it.cond;
   return Math.max(2, Math.round(((it.price || 10) * (100 - cond)) / 100 * 0.6));
 }
+
 function repairables(hero_ent) {
   var out = [];
   GEAR_SLOTS.forEach((key) => {
@@ -304,12 +328,7 @@ function repairables(hero_ent) {
   });
   return out;
 }
-UI.repair = function (npc) {
-  if (!STATE || STATE.phase != "play") return;
-  var body = elv("div", "repairbody");
-  modal("Repair — " + npc.name, body, [{ t: "Leave", pri: 1 }]);
-  repair_fill(body, npc);
-};
+
 function repair_fill(body, npc) {
   var hero_ent = hero();
   body.innerHTML = "";
@@ -352,3 +371,10 @@ function repair_fill(body, npc) {
     elv("div", "mini", "Worn gear fights at part strength; broken gear gives nothing. The forge restores condition to 100%."),
   );
 }
+
+UI.repair = function (npc) {
+  if (!STATE || STATE.phase != "play") return;
+  var body = elv("div", "repairbody");
+  modal("Repair — " + npc.name, body, [{ t: "Leave", pri: 1 }]);
+  repair_fill(body, npc);
+};

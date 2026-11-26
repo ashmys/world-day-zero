@@ -10,6 +10,7 @@ var MUS = {
   tempo: 96,
   run_id: 0,
 };
+
 MUS.SCALES = {
   dorian: [0, 2, 3, 5, 7, 9, 10],
   aeolian: [0, 2, 3, 5, 7, 8, 10],

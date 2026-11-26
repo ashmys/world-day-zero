@@ -1,6 +1,12 @@
 const fs = require("fs");
 const path = require("path");
 const acorn = require("/home/z/.npm-global/lib/node_modules/acorn");
+const root = process.argv[2] || path.join(__dirname, "..", "..", "scripts");
+const PAIR_LIST = [
+  ["S", "STATE"],
+  ["W", "WORLD"],
+];
+let total = 0;
 
 function list_js(dir, out) {
   fs.readdirSync(dir).forEach((f) => {
@@ -144,12 +150,6 @@ function rename_global(file, old_name, new_name) {
   return edits.length;
 }
 
-const root = process.argv[2] || path.join(__dirname, "..", "..", "scripts");
-const PAIR_LIST = [
-  ["S", "STATE"],
-  ["W", "WORLD"],
-];
-let total = 0;
 list_js(root, []).forEach((f) => {
   let n = 0;
   PAIR_LIST.forEach((pair_item) => {

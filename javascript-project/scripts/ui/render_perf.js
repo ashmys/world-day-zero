@@ -29,6 +29,7 @@ var PERF = {
   turn_avg: 0,
   turn_ps: 0,
 };
+
 function perf_hook() {
   if (PERF.hooked) return;
   PERF.hooked = true;
@@ -86,9 +87,11 @@ function perf_hook() {
     };
   }
 }
+
 function perf_mb(val) {
   return Math.round((val / 1048576) * 10) / 10;
 }
+
 function perf_overlay_sync() {
   if (typeof document == "undefined") return;
   perf_hook();
@@ -111,6 +114,7 @@ function perf_overlay_sync() {
     PERF.box = null;
   }
 }
+
 function perf_loop() {
   if (!PERF.box) return;
   var now = performance.now();
@@ -152,6 +156,7 @@ function perf_loop() {
   }
   frame_sched(perf_loop);
 }
+
 function perf_paint() {
   if (!PERF.box) return;
   var mem_txt = "n/a";

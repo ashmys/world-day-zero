@@ -37,11 +37,434 @@ var REN = {
   light_cap_w: 0,
   light_cap_h: 0,
 };
+var FOG_EPOCH = 1;
+var ENT_SPRITE = {};
+var ENT_SPRITE_ORDER = [];
+var SPRITE_OUTLINE_OFFS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+var BAKE_PUMPING = false;
+var REN_CV_POOL = [];
+var REN_CV_POOL_BYTES = 0;
+var SEC_SYNC = { n: 0 };
+var ICON_KEEP = { d: 1, p: 1, P: 1, u: 1, c: 1, A: 1, Y: 1, Z: 1 };
+var MARK_ACT_CHARS = { A: 1, Y: 1, Z: 1, D: 1, E: 1, W: 1, c: 1, p: 1, P: 1, X: 1 };
+var TEX_FULL = "bHVLMkowvEDFOW";
+var UI_FONT = '"JetBrains Mono", ui-monospace, monospace';
+var LOD_TS = 12;
+var CHUNK_MIN_TS = 7;
+var BB_HEX = {
+  sys: "#5b8cff",
+  item: "#d8b45a",
+  obj: "#c7a37a",
+  ent: "#9ecbff",
+  reg: "#4cc07a",
+  eff: "#9a6bd8",
+  good: "#4cc07a",
+  bad: "#e05656",
+  warn: "#dfa63f",
+  b: "#f4f2ec",
+  glint: "#ffe9a8",
+};
+
 function tex_smooth(want) {
   if (!want) return false;
   if (SET.tex_filter == "linear") return true;
   return false;
 }
+
+function poi_seen(wx, wy) {
+  if (WORLD.all_seen) return true;
+  if (seen_at(wx, wy)) return true;
+  for (var dy = -2; dy <= 2; dy++)
+    for (var dx = -2; dx <= 2; dx++) {
+      if (seen_at(wx + dx, wy + dy)) return true;
+    }
+  return false;
+}
+
+function fog_touch() {
+  FOG_EPOCH++;
+  if (typeof sec_comp_dirty == "function") sec_comp_dirty();
+}
+
+function ren_draw_fog(ctx, ts, vw, vh, x0, y0, x1, y1) {
+  var tmp_s = 2;
+  var fw = x1 - x0 + 1,
+    fh = y1 - y0 + 1;
+  if (fw * tmp_s > 560) tmp_s = 1;
+  if (fw * fh > 11000) tmp_s = 1;
+  var stride = Math.max(1, Math.ceil(fw / 560));
+  if (fw * fh / (stride * stride) > 12000) stride = Math.ceil(Math.sqrt((fw * fh) / 12000));
+  var gw = Math.ceil(fw / stride),
+    gh = Math.ceil(fh / stride);
+  var key = FOG_EPOCH + "|" + x0 + "," + y0 + "," + fw + "x" + fh + "s" + tmp_s + "r" + stride;
+  if (REN.fog_key == key && REN.fog_cv && REN.fog_cv.width == gw * tmp_s && REN.fog_cv.height == gh * tmp_s)
+    return ren_blit_fog(ctx, ts, vw, vh, x0, y0, fw, fh);
+  REN.fog_key = key;
+  REN.fog_built = (REN.fog_built || 0) + 1;
+  if (!REN.fog_cv) REN.fog_cv = document.createElement("canvas");
+  if (REN.fog_cv.width != gw * tmp_s || REN.fog_cv.height != gh * tmp_s) {
+    REN.fog_cv.width = gw * tmp_s;
+    REN.fog_cv.height = gh * tmp_s;
+  }
+  var c2 = REN.fog_cv.getContext("2d");
+  var img = c2.createImageData(gw * tmp_s, gh * tmp_s);
+  var tmp_d = img.data;
+  var chunk_cache = {};
+  var rough_fog_cache = {};
+  for (var gy = 0; gy < gh; gy++)
+    for (var gx = 0; gx < gw; gx++) {
+      var wx = x0 + gx * stride,
+        wy = y0 + gy * stride;
+      var ccx = chunk_of_x(wx),
+        ccy = chunk_of_x(wy);
+      var ck = ccx + "," + ccy;
+      var ch = chunk_cache[ck];
+      if (ch === undefined) {
+        ch = WORLD.chunks[ck] || null;
+        chunk_cache[ck] = ch;
+      }
+      var seen = 0;
+      if (WORLD.all_seen) seen = 1;
+      else if (ch)
+        seen = ch.seen[(wy - ccy * CS) * CS + (wx - ccx * CS)] || 0;
+      else if (sec_cell_seen(wx, wy)) seen = 1;
+      var count = 0;
+      if (!seen) {
+        count = fog_unexplored_alpha();
+        if (WORLD.z < 1) {
+          var skey = sec_of(wx) + "," + sec_of(wy);
+          var rk = rough_fog_cache[skey];
+          if (rk == null) rk = rough_fog_cache[skey] = sector_rough_known(sec_of(wx), sec_of(wy)) ? 1 : 0;
+          if (rk) count = fog_rough_alpha();
+        }
+      }
+      else if (!VIS.get(wx + "," + wy)) count = fog_shadow_alpha();
+      if (!count) continue;
+      for (var py2 = 0; py2 < tmp_s; py2++)
+        for (var px2 = 0; px2 < tmp_s; px2++) {
+          var idx = ((gy * tmp_s + py2) * gw * tmp_s + gx * tmp_s + px2) * 4;
+          tmp_d[idx] = 5;
+          tmp_d[idx + 1] = 6;
+          tmp_d[idx + 2] = 10;
+          tmp_d[idx + 3] = count;
+        }
+    }
+  c2.putImageData(img, 0, 0);
+  ren_blit_fog(ctx, ts, vw, vh, x0, y0, fw, fh);
+}
+
+function ren_blit_fog(ctx, ts, vw, vh, x0, y0, fw, fh) {
+  var fx = Math.round((x0 - REN.cam.x) * ts + vw / 2),
+    fy = Math.round((y0 - REN.cam.y) * ts + vh / 2);
+  ctx.save();
+  ctx.imageSmoothingEnabled = tex_smooth(true);
+  ctx.drawImage(REN.fog_cv, fx, fy, fw * ts, fh * ts);
+  ctx.restore();
+}
+
+function ent_sprite(name, col, ring) {
+  var a_bucket = Math.round(clamp(ring.a, 0, 1) * 4) / 4;
+  var key = name + "|" + col + "|" + ring.col + "|" + a_bucket;
+  var hit = ENT_SPRITE[key];
+  if (hit) {
+    hit.used = REN.frame;
+    return hit.cv;
+  }
+  var cv = document.createElement("canvas");
+  cv.width = 38;
+  cv.height = 38;
+  var c2 = cv.getContext("2d");
+  var ring_t = icon_tint(name, ring.col);
+  if (ring_t && ring.a > 0.05) {
+    c2.globalAlpha = clamp(ring.a, 0.12, 1);
+    for (var idx = 0; idx < SPRITE_OUTLINE_OFFS.length; idx++)
+      c2.drawImage(ring_t, 3 + SPRITE_OUTLINE_OFFS[idx][0], 3 + SPRITE_OUTLINE_OFFS[idx][1]);
+    c2.globalAlpha = 1;
+  }
+  var tint = icon_tint(name, col);
+  if (tint) c2.drawImage(tint, 3, 3);
+  ENT_SPRITE[key] = { cv: cv, used: REN.frame };
+  ENT_SPRITE_ORDER.push(key);
+  while (ENT_SPRITE_ORDER.length > 240) {
+    var old_k = ENT_SPRITE_ORDER.shift();
+    delete ENT_SPRITE[old_k];
+  }
+  return cv;
+}
+
+function ren_ent_draw(ctx, name, px, py, ts, col, ring) {
+  var spr = ent_sprite(name, col, ring);
+  var pad = ts * 0.14;
+  var inner = ts - pad * 2;
+  var scale = inner / 32;
+  var dx = px + pad - 3 * scale,
+    dy = py + pad - 3 * scale;
+  var side = inner + 6 * scale;
+  var alpha = ent_shadow_alpha(ts);
+  if (alpha > 0.02) {
+    ent_shadow_on(ctx, ts, alpha);
+    ctx.drawImage(spr, dx, dy, side, side);
+    ctx.restore();
+  } else ctx.drawImage(spr, dx, dy, side, side);
+}
+
+function ren_hp_bar(ctx, px, py, ts, hp, hp_max) {
+  if (hp >= hp_max) return;
+  ctx.fillStyle = "#331111";
+  ctx.fillRect(px + 2, py + ts - 4, ts - 4, 3);
+  ctx.fillStyle = "#e05656";
+  ctx.fillRect(px + 2, py + ts - 4, ((ts - 4) * Math.max(0, hp)) / hp_max, 3);
+}
+
+function bake_pump_start() {
+  if (BAKE_PUMPING) return;
+  BAKE_PUMPING = true;
+  frame_sched(bake_pump_tick);
+}
+
+function bake_pump_tick() {
+  if (!REN.bake_queue.length) {
+    BAKE_PUMPING = false;
+    return;
+  }
+  if (frame_gate(6)) {
+    if (typeof REN != "undefined" && REN.request) REN.request();
+    REN.bake_process(2);
+  }
+  frame_sched(bake_pump_tick);
+}
+
+function ren_pooled_canvas(tmp_w, hero_ent) {
+  var cv = REN_CV_POOL.pop() || document.createElement("canvas");
+  if (cv) REN_CV_POOL_BYTES -= cv.width * cv.height * 4;
+  cv.width = tmp_w;
+  cv.height = hero_ent;
+  REN_CV_POOL_BYTES += tmp_w * hero_ent * 4;
+  return cv;
+}
+
+function ren_recycle_canvas(cv) {
+  if (!cv) return;
+  var bytes = cv.width * cv.height * 4;
+  if (REN_CV_POOL_BYTES + bytes > 48 * 1024 * 1024) return;
+  if (REN_CV_POOL.length >= 48) return;
+  REN_CV_POOL.push(cv);
+  REN_CV_POOL_BYTES += bytes;
+}
+
+function lod_fill_chunk(ctx, cx, cy, ts, vw, vh, peek) {
+  var wx = cx * CS,
+    wy = cy * CS;
+  var sx = sec_of(wx),
+    sy = sec_of(wy);
+  var alpha = 1;
+  var src = null;
+  if (sector_seen(sx, sy)) {
+    src = sec_preview_cached(sx, sy);
+    if (!src) src = sec_preview_stale_ok(sx, sy);
+    if (!src && SEC_SYNC.n > 0) {
+      SEC_SYNC.n--;
+      src = sector_preview(sx, sy);
+    }
+    if (!src) {
+      alpha = 0.85;
+      src = LOD_CANVAS[lod_key(sx, sy, 1)];
+      if (!src) src = LOD_CANVAS[lod_key(sx, sy, 2)];
+    }
+  } else if (sector_rough_known(sx, sy)) {
+    alpha = 0.85;
+    src = LOD_CANVAS[lod_key(sx, sy, 1)];
+    if (!src) src = lod_canvas(sx, sy, 2);
+  }
+  if (!src) return;
+  var step_px = TSEC / src.width;
+  var fx = (wx - sx * TSEC) / step_px,
+    fy = (wy - sy * TSEC) / step_px;
+  var fw = CS / step_px;
+  var dx = Math.round((wx - REN.cam.x) * ts + vw / 2),
+    dy = Math.round((wy - REN.cam.y) * ts + vh / 2);
+  if (ren_rect_off(dx, dy, CS * ts, CS * ts, vw, vh)) return;
+  ctx.globalAlpha = alpha;
+  ctx.imageSmoothingEnabled = tex_smooth(ts < step_px);
+  ctx.drawImage(src, fx, fy, fw, fw, dx, dy, CS * ts + 1, CS * ts + 1);
+  ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = tex_smooth(true);
+}
+
+function ren_bake_rough_underlay(c2, cx, cy, ts) {
+  if (WORLD.z >= 1) return false;
+  var sx = sec_of(cx * CS),
+    sy = sec_of(cy * CS);
+  var rcv = LOD_CANVAS[lod_key(sx, sy, 2)];
+  if (!rcv) rcv = lod_build(sx, sy, 2);
+  if (!rcv) {
+    c2.fillStyle = "#0d1016";
+    c2.fillRect(0, 0, CS * ts, CS * ts);
+    return true;
+  }
+  var step_px = TSEC / rcv.width;
+  var fx = (cx * CS - sx * TSEC) / step_px,
+    fy = (cy * CS - sy * TSEC) / step_px;
+  c2.globalAlpha = 0.9;
+  c2.imageSmoothingEnabled = tex_smooth(false);
+  c2.drawImage(rcv, fx, fy, CS / step_px, CS / step_px, 0, 0, CS * ts, CS * ts);
+  c2.globalAlpha = 1;
+  c2.imageSmoothingEnabled = tex_smooth(true);
+  return true;
+}
+
+function ren_bake_tile_tex(c2, ch, cx, cy, ts) {
+  for (var ly = 0; ly < CS; ly++)
+    for (var lx = 0; lx < CS; lx++) {
+      var idx = ly * CS + lx;
+      if (!WORLD.all_seen && !ch.seen[idx]) continue;
+      var ch_t = ch.t[idx];
+      var tile_ent = DATA.tile_idx[ch_t];
+      if (!tile_ent) continue;
+      tile_tex(c2, ch_t, cx * CS + lx, cy * CS + ly, lx * ts, ly * ts, ts, tile_ent);
+    }
+}
+
+function ren_reset_light() {
+  REN.light_on = false;
+  REN.light_t0 = 0;
+  REN.light_cam = null;
+  if (!REN.light_ctx || !REN.light) return;
+  REN.light_ctx.setTransform(1, 0, 0, 1, 0, 0);
+  REN.light_ctx.clearRect(0, 0, REN.light.width, REN.light.height);
+}
+
+function ren_light_tile_open(lx, ly) {
+  if (WORLD.all_seen) return true;
+  var chunk = WORLD.chunks[chunk_key(chunk_of_x(lx), chunk_of_x(ly))];
+  if (!chunk) return false;
+  return !!chunk.seen[(ly - chunk.cy * CS) * CS + (lx - chunk.cx * CS)];
+}
+
+function ren_light_scratch(tw, th) {
+  if (REN.light_scr && REN.light_cap_w >= tw && REN.light_cap_h >= th) return REN.light_scr;
+  if (typeof document == "undefined" || !document.createElement) return null;
+  var scr_el = document.createElement("canvas");
+  if (!scr_el || typeof scr_el.getContext != "function") return null;
+  var ctx2 = scr_el.getContext("2d");
+  if (!ctx2 || typeof ctx2.createImageData != "function") return null;
+  var cap_w = Math.max(tw, REN.light_cap_w),
+    cap_h = Math.max(th, REN.light_cap_h);
+  scr_el.width = cap_w;
+  scr_el.height = cap_h;
+  REN.light_img = ctx2.createImageData(cap_w, cap_h);
+  REN.light_warm_img = ctx2.createImageData(cap_w, cap_h);
+  REN.light_rift_img = ctx2.createImageData(cap_w, cap_h);
+  if (!REN.light_img || !REN.light_img.data) return null;
+  REN.light_scr = scr_el;
+  REN.light_sctx = ctx2;
+  REN.light_cap_w = cap_w;
+  REN.light_cap_h = cap_h;
+  return REN.light_scr;
+}
+
+function mark_foe_set(x0, y0, x1, y1) {
+  var out = {};
+  WORLD.mobs.forEach((mob_ent) => {
+    if (mob_ent.hp <= 0) return;
+    if (mob_ent.x < x0 || mob_ent.x > x1 || mob_ent.y < y0 || mob_ent.y > y1) return;
+    if (mob_ent.mark <= 0 && !ent_is_visible(mob_ent)) return;
+    if (stance(mob_ent.fac, "player") < 0 || mob_ent.player_aggressor || fac_aggro(mob_ent.fac)) out[mob_ent.x + "," + mob_ent.y] = 1;
+  });
+  WORLD.npcs.forEach((npc_ent) => {
+    if (npc_ent.hp != null && npc_ent.hp <= 0) return;
+    if (npc_ent.x < x0 || npc_ent.x > x1 || npc_ent.y < y0 || npc_ent.y > y1) return;
+    if (!ent_is_visible(npc_ent)) return;
+    if (stance(npc_ent.fac, "player") < 0 || npc_ent.player_aggressor || fac_aggro(npc_ent.fac)) out[npc_ent.x + "," + npc_ent.y] = 1;
+  });
+  return out;
+}
+
+function mark_tile_kind(wx, wy, foes) {
+  if (foes && foes[wx + "," + wy]) return "foe";
+  var tmp_g = ground_at(wx, wy);
+  if (tmp_g) return "item";
+  var tmp_o = typeof obj_at == "function" ? obj_at(wx, wy) : null;
+  if (tmp_o) {
+    var tmp_d = DATA.objs[tmp_o.k];
+    if (tmp_d && tmp_d.verb == "open") return "act";
+    if (tmp_d && tmp_d.block) return "obs";
+  }
+  var ch = tile_at(wx, wy);
+  if (ch && MARK_ACT_CHARS[ch]) return "act";
+  return null;
+}
+
+function mark_batch_frame(ctx, box, col, fill, ts, inner) {
+  var idx = 0;
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    for (idx = 0; idx < box.length; idx += 2) ctx.rect(box[idx] + 1, box[idx + 1] + 1, ts - 2, ts - 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = col;
+  ctx.beginPath();
+  for (idx = 0; idx < box.length; idx += 2) ctx.rect(box[idx] + 1.5, box[idx + 1] + 1.5, ts - 3, ts - 3);
+  ctx.stroke();
+  if (!inner) return;
+  ctx.beginPath();
+  for (idx = 0; idx < box.length; idx += 2) ctx.rect(box[idx] + inner, box[idx + 1] + inner, ts - inner * 2, ts - inner * 2);
+  ctx.stroke();
+}
+
+function ren_draw_marks(ctx, ts, vw, vh, x0, y0, x1, y1) {
+  if (typeof HIGHLIGHT == "undefined" || !HIGHLIGHT.on) return;
+  if (ts < 6) return;
+  if (typeof UI != "undefined" && UI.panel_open && UI.tab == "quests") return;
+  var foes = mark_foe_set(x0, y0, x1, y1);
+  var hero_ent = STATE.hero;
+  var box_item = [];
+  var box_act = [];
+  var box_foe = [];
+  var box_obs = [];
+  var box_cross = [];
+  for (var wy = y0; wy <= y1; wy++)
+    for (var wx = x0; wx <= x1; wx++) {
+      if (wx == hero_ent.pos.x && wy == hero_ent.pos.y) continue;
+      if (!WORLD.all_seen && !VIS.get(wx + "," + wy)) continue;
+      if (typeof lit_here == "function" && !lit_here(wx, wy)) continue;
+      var kind_v = mark_tile_kind(wx, wy, foes);
+      if (!kind_v) continue;
+      var px = Math.round((wx - REN.cam.x) * ts + vw / 2),
+        py = Math.round((wy - REN.cam.y) * ts + vh / 2);
+      if (px < -ts || py < -ts || px > vw + ts || py > vh + ts) continue;
+      if (kind_v == "item") {
+        box_item.push(px, py);
+        var mcx = px + ts / 2,
+          mcy = py + ts / 2,
+          mrr = Math.max(2, ts * 0.14);
+        box_cross.push(mcx - mrr, mcy - 0.75, mrr * 2, 1.5, mcx - 0.75, mcy - mrr, 1.5, mrr * 2);
+      } else if (kind_v == "foe") box_foe.push(px, py);
+      else if (kind_v == "obs") box_obs.push(px, py);
+      else box_act.push(px, py);
+    }
+  ctx.lineWidth = 1.5;
+  mark_batch_frame(ctx, box_obs, MARK_COL_OBS, MARK_FILL_OBS, ts, 0);
+  mark_batch_frame(ctx, box_act, MARK_COL_ACT, MARK_FILL_ACT, ts, 0);
+  mark_batch_frame(ctx, box_item, MARK_COL_ITEM, MARK_FILL_ITEM, ts, 0);
+  ctx.fillStyle = MARK_COL_ITEM;
+  ctx.beginPath();
+  for (var ci = 0; ci < box_cross.length; ci += 4) ctx.rect(box_cross[ci], box_cross[ci + 1], box_cross[ci + 2], box_cross[ci + 3]);
+  ctx.fill();
+  mark_batch_frame(ctx, box_foe, MARK_COL_FOE, MARK_FILL_FOE, ts, 3);
+  ctx.globalAlpha = 1;
+};
+
 REN.init = function () {
   REN.cv = elid("map");
   try {
@@ -265,159 +688,8 @@ REN.tiles_dirty = function (wx, wy) {
   if (!queued) REN.bake_queue.push({ k: chunk, cx: tmp_e.cx, cy: tmp_e.cy, ts: tmp_e.ts });
   if (typeof bake_pump_start == "function") bake_pump_start();
 };
-function poi_seen(wx, wy) {
-  if (WORLD.all_seen) return true;
-  if (seen_at(wx, wy)) return true;
-  for (var dy = -2; dy <= 2; dy++)
-    for (var dx = -2; dx <= 2; dx++) {
-      if (seen_at(wx + dx, wy + dy)) return true;
-    }
-  return false;
-}
 REN.fog_cv = null;
 REN.fog_key = "";
-var FOG_EPOCH = 1;
-function fog_touch() {
-  FOG_EPOCH++;
-  if (typeof sec_comp_dirty == "function") sec_comp_dirty();
-}
-function ren_draw_fog(ctx, ts, vw, vh, x0, y0, x1, y1) {
-  var tmp_s = 2;
-  var fw = x1 - x0 + 1,
-    fh = y1 - y0 + 1;
-  if (fw * tmp_s > 560) tmp_s = 1;
-  if (fw * fh > 11000) tmp_s = 1;
-  var stride = Math.max(1, Math.ceil(fw / 560));
-  if (fw * fh / (stride * stride) > 12000) stride = Math.ceil(Math.sqrt((fw * fh) / 12000));
-  var gw = Math.ceil(fw / stride),
-    gh = Math.ceil(fh / stride);
-  var key = FOG_EPOCH + "|" + x0 + "," + y0 + "," + fw + "x" + fh + "s" + tmp_s + "r" + stride;
-  if (REN.fog_key == key && REN.fog_cv && REN.fog_cv.width == gw * tmp_s && REN.fog_cv.height == gh * tmp_s)
-    return ren_blit_fog(ctx, ts, vw, vh, x0, y0, fw, fh);
-  REN.fog_key = key;
-  REN.fog_built = (REN.fog_built || 0) + 1;
-  if (!REN.fog_cv) REN.fog_cv = document.createElement("canvas");
-  if (REN.fog_cv.width != gw * tmp_s || REN.fog_cv.height != gh * tmp_s) {
-    REN.fog_cv.width = gw * tmp_s;
-    REN.fog_cv.height = gh * tmp_s;
-  }
-  var c2 = REN.fog_cv.getContext("2d");
-  var img = c2.createImageData(gw * tmp_s, gh * tmp_s);
-  var tmp_d = img.data;
-  var chunk_cache = {};
-  var rough_fog_cache = {};
-  for (var gy = 0; gy < gh; gy++)
-    for (var gx = 0; gx < gw; gx++) {
-      var wx = x0 + gx * stride,
-        wy = y0 + gy * stride;
-      var ccx = chunk_of_x(wx),
-        ccy = chunk_of_x(wy);
-      var ck = ccx + "," + ccy;
-      var ch = chunk_cache[ck];
-      if (ch === undefined) {
-        ch = WORLD.chunks[ck] || null;
-        chunk_cache[ck] = ch;
-      }
-      var seen = 0;
-      if (WORLD.all_seen) seen = 1;
-      else if (ch)
-        seen = ch.seen[(wy - ccy * CS) * CS + (wx - ccx * CS)] || 0;
-      else if (sec_cell_seen(wx, wy)) seen = 1;
-      var count = 0;
-      if (!seen) {
-        count = fog_unexplored_alpha();
-        if (WORLD.z < 1) {
-          var skey = sec_of(wx) + "," + sec_of(wy);
-          var rk = rough_fog_cache[skey];
-          if (rk == null) rk = rough_fog_cache[skey] = sector_rough_known(sec_of(wx), sec_of(wy)) ? 1 : 0;
-          if (rk) count = fog_rough_alpha();
-        }
-      }
-      else if (!VIS.get(wx + "," + wy)) count = fog_shadow_alpha();
-      if (!count) continue;
-      for (var py2 = 0; py2 < tmp_s; py2++)
-        for (var px2 = 0; px2 < tmp_s; px2++) {
-          var idx = ((gy * tmp_s + py2) * gw * tmp_s + gx * tmp_s + px2) * 4;
-          tmp_d[idx] = 5;
-          tmp_d[idx + 1] = 6;
-          tmp_d[idx + 2] = 10;
-          tmp_d[idx + 3] = count;
-        }
-    }
-  c2.putImageData(img, 0, 0);
-  ren_blit_fog(ctx, ts, vw, vh, x0, y0, fw, fh);
-}
-function ren_blit_fog(ctx, ts, vw, vh, x0, y0, fw, fh) {
-  var fx = Math.round((x0 - REN.cam.x) * ts + vw / 2),
-    fy = Math.round((y0 - REN.cam.y) * ts + vh / 2);
-  ctx.save();
-  ctx.imageSmoothingEnabled = tex_smooth(true);
-  ctx.drawImage(REN.fog_cv, fx, fy, fw * ts, fh * ts);
-  ctx.restore();
-}
-var ENT_SPRITE = {};
-var ENT_SPRITE_ORDER = [];
-var SPRITE_OUTLINE_OFFS = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-  [1, 1],
-  [1, -1],
-  [-1, 1],
-  [-1, -1],
-];
-function ent_sprite(name, col, ring) {
-  var a_bucket = Math.round(clamp(ring.a, 0, 1) * 4) / 4;
-  var key = name + "|" + col + "|" + ring.col + "|" + a_bucket;
-  var hit = ENT_SPRITE[key];
-  if (hit) {
-    hit.used = REN.frame;
-    return hit.cv;
-  }
-  var cv = document.createElement("canvas");
-  cv.width = 38;
-  cv.height = 38;
-  var c2 = cv.getContext("2d");
-  var ring_t = icon_tint(name, ring.col);
-  if (ring_t && ring.a > 0.05) {
-    c2.globalAlpha = clamp(ring.a, 0.12, 1);
-    for (var idx = 0; idx < SPRITE_OUTLINE_OFFS.length; idx++)
-      c2.drawImage(ring_t, 3 + SPRITE_OUTLINE_OFFS[idx][0], 3 + SPRITE_OUTLINE_OFFS[idx][1]);
-    c2.globalAlpha = 1;
-  }
-  var tint = icon_tint(name, col);
-  if (tint) c2.drawImage(tint, 3, 3);
-  ENT_SPRITE[key] = { cv: cv, used: REN.frame };
-  ENT_SPRITE_ORDER.push(key);
-  while (ENT_SPRITE_ORDER.length > 240) {
-    var old_k = ENT_SPRITE_ORDER.shift();
-    delete ENT_SPRITE[old_k];
-  }
-  return cv;
-}
-function ren_ent_draw(ctx, name, px, py, ts, col, ring) {
-  var spr = ent_sprite(name, col, ring);
-  var pad = ts * 0.14;
-  var inner = ts - pad * 2;
-  var scale = inner / 32;
-  var dx = px + pad - 3 * scale,
-    dy = py + pad - 3 * scale;
-  var side = inner + 6 * scale;
-  var alpha = ent_shadow_alpha(ts);
-  if (alpha > 0.02) {
-    ent_shadow_on(ctx, ts, alpha);
-    ctx.drawImage(spr, dx, dy, side, side);
-    ctx.restore();
-  } else ctx.drawImage(spr, dx, dy, side, side);
-}
-function ren_hp_bar(ctx, px, py, ts, hp, hp_max) {
-  if (hp >= hp_max) return;
-  ctx.fillStyle = "#331111";
-  ctx.fillRect(px + 2, py + ts - 4, ts - 4, 3);
-  ctx.fillStyle = "#e05656";
-  ctx.fillRect(px + 2, py + ts - 4, ((ts - 4) * Math.max(0, hp)) / hp_max, 3);
-}
 REN.tile_canvas = function (cx, cy, ts) {
   var draw_ts = REN.ts_bucket(ts);
   var key = cx + "," + cy;
@@ -446,23 +718,6 @@ REN.tile_canvas = function (cx, cy, ts) {
   bake_pump_start();
   return null;
 };
-var BAKE_PUMPING = false;
-function bake_pump_start() {
-  if (BAKE_PUMPING) return;
-  BAKE_PUMPING = true;
-  frame_sched(bake_pump_tick);
-}
-function bake_pump_tick() {
-  if (!REN.bake_queue.length) {
-    BAKE_PUMPING = false;
-    return;
-  }
-  if (frame_gate(6)) {
-    if (typeof REN != "undefined" && REN.request) REN.request();
-    REN.bake_process(2);
-  }
-  frame_sched(bake_pump_tick);
-}
 REN.bake_queue = [];
 REN.bake_pending = new Map();
 REN.bake_process = function (bake_count) {
@@ -550,103 +805,11 @@ REN.bake_chunk = function (cx, cy, draw_ts) {
   }
   return cv;
 };
-var REN_CV_POOL = [];
-var REN_CV_POOL_BYTES = 0;
-function ren_pooled_canvas(tmp_w, hero_ent) {
-  var cv = REN_CV_POOL.pop() || document.createElement("canvas");
-  if (cv) REN_CV_POOL_BYTES -= cv.width * cv.height * 4;
-  cv.width = tmp_w;
-  cv.height = hero_ent;
-  REN_CV_POOL_BYTES += tmp_w * hero_ent * 4;
-  return cv;
-}
-function ren_recycle_canvas(cv) {
-  if (!cv) return;
-  var bytes = cv.width * cv.height * 4;
-  if (REN_CV_POOL_BYTES + bytes > 48 * 1024 * 1024) return;
-  if (REN_CV_POOL.length >= 48) return;
-  REN_CV_POOL.push(cv);
-  REN_CV_POOL_BYTES += bytes;
-}
 REN.ts_bucket = function (ts) {
   if (ts >= 18) return 24;
   if (ts >= 12) return 16;
   return 12;
 };
-var SEC_SYNC = { n: 0 };
-function lod_fill_chunk(ctx, cx, cy, ts, vw, vh, peek) {
-  var wx = cx * CS,
-    wy = cy * CS;
-  var sx = sec_of(wx),
-    sy = sec_of(wy);
-  var alpha = 1;
-  var src = null;
-  if (sector_seen(sx, sy)) {
-    src = sec_preview_cached(sx, sy);
-    if (!src) src = sec_preview_stale_ok(sx, sy);
-    if (!src && SEC_SYNC.n > 0) {
-      SEC_SYNC.n--;
-      src = sector_preview(sx, sy);
-    }
-    if (!src) {
-      alpha = 0.85;
-      src = LOD_CANVAS[lod_key(sx, sy, 1)];
-      if (!src) src = LOD_CANVAS[lod_key(sx, sy, 2)];
-    }
-  } else if (sector_rough_known(sx, sy)) {
-    alpha = 0.85;
-    src = LOD_CANVAS[lod_key(sx, sy, 1)];
-    if (!src) src = lod_canvas(sx, sy, 2);
-  }
-  if (!src) return;
-  var step_px = TSEC / src.width;
-  var fx = (wx - sx * TSEC) / step_px,
-    fy = (wy - sy * TSEC) / step_px;
-  var fw = CS / step_px;
-  var dx = Math.round((wx - REN.cam.x) * ts + vw / 2),
-    dy = Math.round((wy - REN.cam.y) * ts + vh / 2);
-  if (ren_rect_off(dx, dy, CS * ts, CS * ts, vw, vh)) return;
-  ctx.globalAlpha = alpha;
-  ctx.imageSmoothingEnabled = tex_smooth(ts < step_px);
-  ctx.drawImage(src, fx, fy, fw, fw, dx, dy, CS * ts + 1, CS * ts + 1);
-  ctx.globalAlpha = 1;
-  ctx.imageSmoothingEnabled = tex_smooth(true);
-}
-function ren_bake_rough_underlay(c2, cx, cy, ts) {
-  if (WORLD.z >= 1) return false;
-  var sx = sec_of(cx * CS),
-    sy = sec_of(cy * CS);
-  var rcv = LOD_CANVAS[lod_key(sx, sy, 2)];
-  if (!rcv) rcv = lod_build(sx, sy, 2);
-  if (!rcv) {
-    c2.fillStyle = "#0d1016";
-    c2.fillRect(0, 0, CS * ts, CS * ts);
-    return true;
-  }
-  var step_px = TSEC / rcv.width;
-  var fx = (cx * CS - sx * TSEC) / step_px,
-    fy = (cy * CS - sy * TSEC) / step_px;
-  c2.globalAlpha = 0.9;
-  c2.imageSmoothingEnabled = tex_smooth(false);
-  c2.drawImage(rcv, fx, fy, CS / step_px, CS / step_px, 0, 0, CS * ts, CS * ts);
-  c2.globalAlpha = 1;
-  c2.imageSmoothingEnabled = tex_smooth(true);
-  return true;
-}
-function ren_bake_tile_tex(c2, ch, cx, cy, ts) {
-  for (var ly = 0; ly < CS; ly++)
-    for (var lx = 0; lx < CS; lx++) {
-      var idx = ly * CS + lx;
-      if (!WORLD.all_seen && !ch.seen[idx]) continue;
-      var ch_t = ch.t[idx];
-      var tile_ent = DATA.tile_idx[ch_t];
-      if (!tile_ent) continue;
-      tile_tex(c2, ch_t, cx * CS + lx, cy * CS + ly, lx * ts, ly * ts, ts, tile_ent);
-    }
-}
-var ICON_KEEP = { d: 1, p: 1, P: 1, u: 1, c: 1, A: 1, Y: 1, Z: 1 };
-var TEX_FULL = "bHVLMkowvEDFOW";
-var UI_FONT = '"JetBrains Mono", ui-monospace, monospace';
 REN.draw = function () {
   if (!STATE || !WORLD || !REN.ctx) return;
   var wrap = elid("mapwrap");
@@ -694,8 +857,6 @@ REN.draw = function () {
   if (typeof lod_process == "function") lod_process(2.5);
   REN.request_light();
 };
-var LOD_TS = 12;
-var CHUNK_MIN_TS = 7;
 REN.draw_tiles = function () {
   var ctx = REN.ctx,
     ts = REN.zoom;
@@ -844,6 +1005,7 @@ REN.draw_tiles = function () {
     else if (tmp_d.kind == "mob") ren_draw_mob(ctx, ts, vw, vh, tmp_d.e);
     else ren_draw_hero(ctx, ts, vw, vh);
   });
+  ren_draw_marks(ctx, ts, vw, vh, x0, y0, x1, y1);
   if (typeof FX !== "undefined" && FX.list.length) ren_draw_fx(ctx, ts, vw, vh);
 };
 REN.request_light = function () {
@@ -873,6 +1035,13 @@ REN.request_light = function () {
     return;
   }
   var now_t = performance.now();
+  var asleep = !!(STATE && STATE.sleep);
+  if (asleep) {
+    if (REN.light_on) ren_reset_light();
+    REN.ctx.fillStyle = "rgba(6,9,28," + Math.min(1, dark2 + 0.12).toFixed(3) + ")";
+    REN.ctx.fillRect(0, 0, REN.vw, REN.vh);
+    return;
+  }
   var cam_moved =
     !REN.light_cam ||
     REN.light_cam.x != REN.cam.x ||
@@ -884,41 +1053,6 @@ REN.request_light = function () {
     REN.draw_light(dark2, now_t);
   }
 };
-function ren_reset_light() {
-  REN.light_on = false;
-  REN.light_t0 = 0;
-  REN.light_cam = null;
-  if (!REN.light_ctx || !REN.light) return;
-  REN.light_ctx.setTransform(1, 0, 0, 1, 0, 0);
-  REN.light_ctx.clearRect(0, 0, REN.light.width, REN.light.height);
-}
-function ren_light_tile_open(lx, ly) {
-  if (WORLD.all_seen) return true;
-  var chunk = WORLD.chunks[chunk_key(chunk_of_x(lx), chunk_of_x(ly))];
-  if (!chunk) return false;
-  return !!chunk.seen[(ly - chunk.cy * CS) * CS + (lx - chunk.cx * CS)];
-}
-function ren_light_scratch(tw, th) {
-  if (REN.light_scr && REN.light_cap_w >= tw && REN.light_cap_h >= th) return REN.light_scr;
-  if (typeof document == "undefined" || !document.createElement) return null;
-  var scr_el = document.createElement("canvas");
-  if (!scr_el || typeof scr_el.getContext != "function") return null;
-  var ctx2 = scr_el.getContext("2d");
-  if (!ctx2 || typeof ctx2.createImageData != "function") return null;
-  var cap_w = Math.max(tw, REN.light_cap_w),
-    cap_h = Math.max(th, REN.light_cap_h);
-  scr_el.width = cap_w;
-  scr_el.height = cap_h;
-  REN.light_img = ctx2.createImageData(cap_w, cap_h);
-  REN.light_warm_img = ctx2.createImageData(cap_w, cap_h);
-  REN.light_rift_img = ctx2.createImageData(cap_w, cap_h);
-  if (!REN.light_img || !REN.light_img.data) return null;
-  REN.light_scr = scr_el;
-  REN.light_sctx = ctx2;
-  REN.light_cap_w = cap_w;
-  REN.light_cap_h = cap_h;
-  return REN.light_scr;
-}
 REN.draw_light = function (dark, tmp_t) {
   var ctx = REN.light_ctx;
   var vw = REN.vw,
@@ -1008,17 +1142,4 @@ REN.draw_light = function (dark, tmp_t) {
     REN.light_sctx.putImageData(REN.light_rift_img, 0, 0, 0, 0, tw, th);
     ctx.drawImage(scr, 0, 0, tw, th, ldx, ldy, tw * ts, th * ts);
   }
-};
-var BB_HEX = {
-  sys: "#5b8cff",
-  item: "#d8b45a",
-  obj: "#c7a37a",
-  ent: "#9ecbff",
-  reg: "#4cc07a",
-  eff: "#9a6bd8",
-  good: "#4cc07a",
-  bad: "#e05656",
-  warn: "#dfa63f",
-  b: "#f4f2ec",
-  glint: "#ffe9a8",
 };

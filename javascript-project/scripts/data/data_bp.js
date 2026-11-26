@@ -1,66 +1,5 @@
 var BP = { defs: {} };
-BP.def = function (kind, id, spec) {
-  spec.kind = kind;
-  spec.id = id;
-  BP.defs[kind + ":" + id] = spec;
-  return spec;
-};
-BP.get = function (kind, id) {
-  return BP.defs[kind + ":" + id] || null;
-};
-BP.has = function (kind, id) {
-  return !!BP.defs[kind + ":" + id];
-};
-BP.list = function (kind) {
-  var out = [];
-  Object.keys(BP.defs).forEach((key) => {
-    if (key.indexOf(kind + ":") == 0) out.push(BP.defs[key]);
-  });
-  return out;
-};
-BP.spawn = function (kind, id, over) {
-  var bp = BP.get(kind, id);
-  if (!bp) return null;
-  var list = {};
-  var base = bp.base || {};
-  Object.keys(base).forEach((key) => {
-    list[key] = Array.isArray(base[key]) ? base[key].slice() : base[key];
-  });
-  var comps = bp.comps || {};
-  Object.keys(comps).forEach((k2) => {
-    list[k2] = Array.isArray(comps[k2]) ? comps[k2].slice() : comps[k2];
-  });
-  list.bp = kind + ":" + id;
-  if (bp.build) bp.build(list, over || {});
-  if (over) {
-    Object.keys(over).forEach((k3) => {
-      list[k3] = over[k3];
-    });
-  }
-  return list;
-};
-BP.mob_scale = function (danger, boss, dial) {
-  var hp_mul = 1,
-    atk_mul = 1,
-    gold_mul = 1,
-    xp_mul = 1,
-    title_bonus = 0;
-  if (boss) {
-    hp_mul = 2.2;
-    atk_mul = 1.4;
-    gold_mul = 8;
-    xp_mul = 4;
-    title_bonus = 2;
-  }
-  return {
-    hp: Math.round((12 + danger * 7) * hp_mul * dial),
-    atk: Math.round((3 + danger * 1.9) * atk_mul * dial),
-    gold_mul: gold_mul,
-    xp: Math.round((8 + danger * 7) * xp_mul),
-    def: Math.round(danger * 0.8),
-    title_bonus: title_bonus,
-  };
-};
+
 function bp_define_mobs() {
   Object.keys(DATA.mobs.species).forEach((flav) => {
     DATA.mobs.species[flav].forEach((nm) => {
@@ -88,6 +27,7 @@ function bp_define_mobs() {
     });
   });
 }
+
 function bp_mob_generic(name) {
   var ranged = DATA.mobs.ranged.indexOf(name) >= 0 ? 3 : 0;
   return BP.def("mob", name, {
@@ -98,6 +38,7 @@ function bp_mob_generic(name) {
     loot: { food: 0.4, ammo: ranged > 0 ? 1 : 0, trinket: 0.22 },
   });
 }
+
 function bp_define_fauna() {
   var rows = {
     sheep: { icon: "sheep", hp: 8, atk: 1, def: 0, txt: "A woolly grazer. Harmless unless cornered." },
@@ -116,6 +57,7 @@ function bp_define_fauna() {
     });
   });
 }
+
 function bp_define_npcs() {
   BP.def("npc", "villager", {
     icon: "folks",
@@ -183,6 +125,21 @@ BP.def("npc", "merch", {
       if (chance(0.7)) ev.stock.push(stock_tool(act));
       if (chance(0.8)) ev.stock.push(gen_mat("wood", roll(4, 10)));
       if (chance(0.8)) ev.stock.push(gen_mat("stone block", roll(3, 8)));
+    },
+  });
+  BP.def("npc", "grocer", {
+    icon: "merch",
+    fac: "town",
+    spec: 1,
+    comps: { inv: [], mood: 0, stock: [] },
+    build: (ev, obj) => {
+      ev.mood = roll(30, 90);
+      var act = obj.act || 1;
+      var stack_n = 4 + act * 2;
+      ev.stock.push(stock_use("ration", stack_n));
+      ev.stock.push(stock_use("water flask", stack_n));
+      if (chance(0.5)) ev.stock.push(stock_use("berry pouch", roll(2, 5)));
+      if (chance(0.4)) ev.stock.push(stock_use("dried meat", roll(2, 4)));
     },
   });
   BP.def("npc", "comp", {
@@ -342,6 +299,7 @@ BP.def("npc", "merch", {
     ranged_chance: 0.5,
   });
 }
+
 function bp_define_ui() {
   BP.def("ui", "statbar", {
     comps: { width: 104, height: 13, cls: "" },
@@ -392,6 +350,7 @@ function bp_define_ui() {
     },
   });
 }
+
 function bp_boot() {
   if (BP._booted) return;
   BP._booted = true;
@@ -400,3 +359,66 @@ function bp_boot() {
   bp_define_npcs();
   bp_define_ui();
 }
+
+BP.def = function (kind, id, spec) {
+  spec.kind = kind;
+  spec.id = id;
+  BP.defs[kind + ":" + id] = spec;
+  return spec;
+};
+BP.get = function (kind, id) {
+  return BP.defs[kind + ":" + id] || null;
+};
+BP.has = function (kind, id) {
+  return !!BP.defs[kind + ":" + id];
+};
+BP.list = function (kind) {
+  var out = [];
+  Object.keys(BP.defs).forEach((key) => {
+    if (key.indexOf(kind + ":") == 0) out.push(BP.defs[key]);
+  });
+  return out;
+};
+BP.spawn = function (kind, id, over) {
+  var bp = BP.get(kind, id);
+  if (!bp) return null;
+  var list = {};
+  var base = bp.base || {};
+  Object.keys(base).forEach((key) => {
+    list[key] = Array.isArray(base[key]) ? base[key].slice() : base[key];
+  });
+  var comps = bp.comps || {};
+  Object.keys(comps).forEach((k2) => {
+    list[k2] = Array.isArray(comps[k2]) ? comps[k2].slice() : comps[k2];
+  });
+  list.bp = kind + ":" + id;
+  if (bp.build) bp.build(list, over || {});
+  if (over) {
+    Object.keys(over).forEach((k3) => {
+      list[k3] = over[k3];
+    });
+  }
+  return list;
+};
+BP.mob_scale = function (danger, boss, dial) {
+  var hp_mul = 1,
+    atk_mul = 1,
+    gold_mul = 1,
+    xp_mul = 1,
+    title_bonus = 0;
+  if (boss) {
+    hp_mul = 2.2;
+    atk_mul = 1.4;
+    gold_mul = 8;
+    xp_mul = 4;
+    title_bonus = 2;
+  }
+  return {
+    hp: Math.round((12 + danger * 7) * hp_mul * dial),
+    atk: Math.round((3 + danger * 1.9) * atk_mul * dial),
+    gold_mul: gold_mul,
+    xp: Math.round((8 + danger * 7) * xp_mul),
+    def: Math.round(danger * 0.8),
+    title_bonus: title_bonus,
+  };
+};

@@ -1,7 +1,10 @@
+var PK_NODE_POOL = [];
+var PK_DIAG_COST = 1.5;
+
 function pk_key(wx, wy) {
   return (wx + 32768) + (wy + 32768) * 65536;
 }
-var PK_NODE_POOL = [];
+
 function pk_node(x, y, g, f, h) {
   var nd = PK_NODE_POOL.pop();
   if (nd) {
@@ -14,21 +17,24 @@ function pk_node(x, y, g, f, h) {
   }
   return { x: x, y: y, g: g, f: f, h: h };
 }
+
 function pk_pool_free(heap) {
   while (heap.length) PK_NODE_POOL.push(heap.pop());
   if (PK_NODE_POOL.length > 4096) PK_NODE_POOL.length = 4096;
 }
-var PK_DIAG_COST = 1.5;
+
 function pk_h(wx, wy, tx, ty) {
   var dx = Math.abs(tx - wx),
     dy = Math.abs(ty - wy);
   if (dx > dy) return dx + 0.5 * dy;
   return dy + 0.5 * dx;
 }
+
 function pk_better(a, b) {
   if (a.f != b.f) return a.f < b.f;
   return a.h < b.h;
 }
+
 function pk_heap_push(heap, node) {
   heap.push(node);
   var idx = heap.length - 1;
@@ -41,6 +47,7 @@ function pk_heap_push(heap, node) {
     idx = tmp_p;
   }
 }
+
 function pk_heap_pop(heap) {
   var top = heap[0];
   var last = heap.pop();
@@ -62,6 +69,7 @@ function pk_heap_pop(heap) {
   }
   return top;
 }
+
 function pk_forced_straight(pass, wx, wy, dx, dy) {
   if (dy == 0) {
     if (!pass(wx, wy + 1) && pass(wx + dx, wy + 1)) return true;
@@ -72,11 +80,13 @@ function pk_forced_straight(pass, wx, wy, dx, dy) {
   if (!pass(wx - 1, wy) && pass(wx - 1, wy + dy)) return true;
   return false;
 }
+
 function pk_forced_diag(pass, wx, wy, dx, dy) {
   if (!pass(wx - dx, wy) && pass(wx - dx, wy + dy)) return true;
   if (!pass(wx, wy - dy) && pass(wx + dx, wy - dy)) return true;
   return false;
 }
+
 function pk_jump(pass, wx, wy, dx, dy, tx, ty) {
   if (dx != 0 && dy != 0) {
     for (;;) {
@@ -97,6 +107,7 @@ function pk_jump(pass, wx, wy, dx, dy, tx, ty) {
     if (pk_forced_straight(pass, wx, wy, dx, dy)) return [wx, wy];
   }
 }
+
 function pk_succ(pass, wx, wy, dx, dy, out) {
   if (dx == 0 && dy == 0) {
     for (var sy = -1; sy <= 1; sy++)
@@ -124,6 +135,7 @@ function pk_succ(pass, wx, wy, dx, dy, out) {
   if (!pass(wx + 1, wy) && pass(wx + 1, wy + dy)) out.push([1, dy]);
   if (!pass(wx - 1, wy) && pass(wx - 1, wy + dy)) out.push([-1, dy]);
 }
+
 function path_find(sx, sy, tx, ty, pass, budget) {
   if (!pass || !pass(sx, sy) || !pass(tx, ty)) return null;
   if (sx == tx && sy == ty) return [];
@@ -209,11 +221,13 @@ function path_find(sx, sy, tx, ty, pass, budget) {
   pk_pool_free(heap);
   return out;
 }
+
 function chase_step(fx, fy, tx, ty, pass, budget) {
   var path = path_find(fx, fy, tx, ty, pass, budget || 700);
   if (!path || !path.length) return null;
   return [path[0][0] - fx, path[0][1] - fy];
 }
+
 function path_find_cost(sx, sy, tx, ty, pass, cost, budget) {
   if (!pass || !cost) return path_find(sx, sy, tx, ty, pass, budget);
   if (!pass(sx, sy) || !pass(tx, ty)) return null;
@@ -297,6 +311,7 @@ function path_find_cost(sx, sy, tx, ty, pass, cost, budget) {
   pk_pool_free(heap);
   return out;
 }
+
 function los_clear(ax, ay, bx, by) {
   var dx = Math.abs(bx - ax),
     dy = Math.abs(by - ay);
@@ -322,12 +337,14 @@ function los_clear(ax, ay, bx, by) {
   }
   return true;
 }
+
 function melee_line(ax, ay, bx, by) {
   if (ax == bx || ay == by) return true;
   if (!opq(ax + sgn(bx - ax), ay)) return true;
   if (!opq(ax, ay + sgn(by - ay))) return true;
   return false;
 }
+
 function attack_line(ax, ay, bx, by) {
   var dist_val = dist(ax, ay, bx, by);
   if (dist_val <= 1) return melee_line(ax, ay, bx, by);

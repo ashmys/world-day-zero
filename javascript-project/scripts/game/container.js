@@ -7,14 +7,17 @@ function container_label_at(wx, wy) {
   if (tmp_g && tmp_g.kind == "chest") return "Chest";
   return "Ground";
 }
+
 function container_ground_piles(wx, wy) {
   return WORLD.ground.filter((tmp_g) => tmp_g.x == wx && tmp_g.y == wy);
 }
+
 function container_chest_items(wx, wy) {
   var tmp_o = obj_at(wx, wy);
   if (!tmp_o || tmp_o.k != "chest") return null;
   return chest_store(wx, wy);
 }
+
 function container_take_ground(wx, wy, pile) {
   var hero_ent = hero();
   if (!pile) return false;
@@ -30,6 +33,7 @@ function container_take_ground(wx, wy, pile) {
   }
   return take_ground(pile, 2) > 0;
 }
+
 function container_take_chest(wx, wy, it) {
   var store = container_chest_items(wx, wy);
   if (!store) return false;
@@ -45,6 +49,7 @@ function container_take_chest(wx, wy, it) {
   AUD.play("pickup");
   return true;
 }
+
 function container_put_ground(wx, wy, bag_idx, n) {
   var hero_ent = hero();
   var it = hero_ent.bag[bag_idx];
@@ -63,6 +68,7 @@ function container_put_ground(wx, wy, bag_idx, n) {
   log("Put down: " + itx(dropped.name) + (take > 1 ? " x" + take : "") + ".", "sys");
   return true;
 }
+
 function container_put_chest(wx, wy, bag_idx) {
   var store = container_chest_items(wx, wy);
   if (!store) return false;
@@ -75,6 +81,7 @@ function container_put_chest(wx, wy, bag_idx) {
   AUD.play("place");
   return true;
 }
+
 function cook_bag_item(bag_idx) {
   var hero_ent = hero();
   var it = hero_ent.bag[bag_idx];
@@ -100,6 +107,7 @@ function cook_bag_item(bag_idx) {
   refresh();
   return true;
 }
+
 function cook_spot_near(wx, wy) {
   var here = cook_spot_here();
   if (here) return true;

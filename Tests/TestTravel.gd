@@ -1,6 +1,7 @@
 extends Node
 
 var failures: int = 0
+var _build_epoch: int = 0
 
 func check(cond: bool, label: String) -> void:
 	if cond:
@@ -104,11 +105,12 @@ func _ready() -> void:
 	var mm := Minimap.new()
 	add_child(mm)
 	mm.size = Vector2(240, 240)
+	_build_epoch = 0
 	var rsx := WorldStore.sec_of(int(STATE.hero()["pos"]["x"]))
 	var rsy := WorldStore.sec_of(int(STATE.hero()["pos"]["y"]))
-	var rt: Variant = mm.build_rough_tex(rsx, rsy)
+	var rt: Variant = await mm.build_rough_tex(rsx, rsy)
 	check(rt != null, "rough sector texture built")
-	var pt: Variant = mm.build_preview_tex(rsx, rsy)
+	var pt: Variant = await mm.build_preview_tex(rsx, rsy)
 	check(pt != null, "sector preview texture built")
 	var nh2 = STATE.hero()
 	var marks := mm.collect_markers(Vector2(int(nh2["pos"]["x"]), int(nh2["pos"]["y"])), 4096)

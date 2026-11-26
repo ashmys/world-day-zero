@@ -1,10 +1,22 @@
 var TRV = null;
 var TRV_HALTED = null;
+var CHUNK_TERRAIN_CACHE = {};
+var SECTOR_DIRS = [
+  [1, 0],
+  [0, 1],
+  [0, -1],
+  [-1, 0],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+
 function trv_el(id) {
   if (typeof document == "undefined") return null;
   return document.getElementById(id);
 }
-var CHUNK_TERRAIN_CACHE = {};
+
 function chunk_town_near(cx, cy) {
   var s0 = Math.floor((cx * CS) / TSEC) - 1,
     s1 = Math.floor((cx * CS + CS - 1) / TSEC) + 1;
@@ -27,6 +39,7 @@ function chunk_town_near(cx, cy) {
     }
   return false;
 }
+
 function chunk_probe(cx, cy) {
   var key = (WORLD && WORLD.z ? WORLD.z : 0) + "|" + STATE.flavor_key + "|" + cx + "," + cy;
   var hit = CHUNK_TERRAIN_CACHE[key];
@@ -73,9 +86,11 @@ function chunk_probe(cx, cy) {
   if (chunk_ready(cx * CS + CS / 2, cy * CS + CS / 2)) CHUNK_TERRAIN_CACHE[key] = out;
   return out;
 }
+
 function chunk_danger(cx, cy) {
   return danger_at(cx * CS + CS / 2, cy * CS + CS / 2);
 }
+
 function chunk_impassable(cx, cy) {
   if (WORLD.z < 1 && chunk_town_near(cx, cy)) return false;
   var pr = chunk_probe(cx, cy);
@@ -84,6 +99,7 @@ function chunk_impassable(cx, cy) {
   if (pr.sides_closed >= 4) return true;
   return false;
 }
+
 function chunk_step_cost(cx, cy) {
   var pr = chunk_probe(cx, cy);
   var cost = 0.75;
@@ -94,6 +110,7 @@ function chunk_step_cost(cx, cy) {
   cost += chunk_danger(cx, cy) * 0.03;
   return cost;
 }
+
 function chunk_route(cx0, cy0, cx1, cy1) {
   var open = [{ x: cx0, y: cy0, g: 0, f: dist(cx0, cy0, cx1, cy1), e: 0 }];
   var came = {};
@@ -139,6 +156,7 @@ function chunk_route(cx0, cy0, cx1, cy1) {
   }
   return null;
 }
+
 function sector_turns(sx0, sy0, sx1, sy1) {
   var hero_ent = hero();
   var cx0 = chunk_of_x(sx0 * TSEC + TSEC / 2),
@@ -154,6 +172,7 @@ function sector_turns(sx0, sy0, sx1, sy1) {
   else if (tt.ch == "h" || tt.ch == "m") mul = 1.15;
   return Math.max(6, Math.round(Math.sqrt(dx * dx + dy * dy) * CS * 0.75 * mul));
 }
+
 function travel_eta_text(turns) {
   turns = Math.max(0, Math.round(turns));
   var hh = Math.floor(turns / 60),
@@ -162,14 +181,17 @@ function travel_eta_text(turns) {
   if (hh <= 0) return mm + "m";
   return hh + "h " + (mm < 10 ? "0" : "") + mm + "m";
 }
+
 function sector_tap_screen(px, py) {
   var wx = REN.cam.x + (px - REN.vw / 2) / REN.zoom,
     wy = REN.cam.y + (py - REN.vh / 2) / REN.zoom;
   sector_tap(sec_of(wx), sec_of(wy));
 }
+
 function sector_terrain_label(tt) {
   return DATA.tile_idx[tt.ch] ? DATA.tile_idx[tt.ch].name : tt.ch;
 }
+
 function sector_step_cost(sx, sy) {
   var tt = sector_terrain(sx, sy);
   var cost = 0.75;
@@ -180,25 +202,18 @@ function sector_step_cost(sx, sy) {
   else if (tt.ch == "w") cost = 1.25;
   return cost;
 }
+
 function sector_route_cost(sx, sy) {
   return sector_step_cost(sx, sy) * 1.3334;
 }
+
 function sector_impassable(sx, sy) {
   var tt = sector_terrain(sx, sy);
   if (tt.ch == "o") return true;
   if (tt.water >= 13) return true;
   return false;
 }
-var SECTOR_DIRS = [
-  [1, 0],
-  [0, 1],
-  [0, -1],
-  [-1, 0],
-  [1, 1],
-  [1, -1],
-  [-1, 1],
-  [-1, -1],
-];
+
 function travel_segs_build(from_x, from_y, route, tx, ty) {
   var pts = [[from_x, from_y]];
   route.forEach((wp, idx) => {
@@ -217,6 +232,7 @@ function travel_segs_build(from_x, from_y, route, tx, ty) {
   }
   return out;
 }
+
 function travel_turns_of(segs) {
   var total = 0;
   segs.forEach((seg) => {
@@ -224,11 +240,13 @@ function travel_turns_of(segs) {
   });
   return Math.max(4, total);
 }
+
 function travel_char_open(ch) {
   var tile_ent = DATA.tile_idx[ch];
   if (!tile_ent) return false;
   return tile_ent.pass == 1 || tile_ent.swim == 1;
 }
+
 function travel_probe_open(tx, ty) {
   for (var ring = 0; ring <= 3; ring++)
     for (var dy = -ring; dy <= ring; dy++)
@@ -240,6 +258,7 @@ function travel_probe_open(tx, ty) {
       }
   return false;
 }
+
 function sector_tap(sx, sy) {
   if (WORLD.z >= 1) {
     notify("No roads down here — climb out first.");
@@ -312,6 +331,7 @@ function sector_tap(sx, sy) {
     { t: "Not now" },
   ]);
 }
+
 function sector_inspect_screen(px, py) {
   var wx = REN.cam.x + (px - REN.vw / 2) / REN.zoom,
     wy = REN.cam.y + (py - REN.vh / 2) / REN.zoom;
@@ -345,6 +365,7 @@ function sector_inspect_screen(px, py) {
     [{ t: "Close" }],
   );
 }
+
 function travel_chip_show(nm) {
   if (typeof document == "undefined") return;
   travel_chip_hide();
@@ -361,10 +382,12 @@ function travel_chip_show(nm) {
   var tmp_g = trv_el("game");
   if (tmp_g) tmp_g.appendChild(bar);
 }
+
 function travel_chip_hide() {
   var tmp_b = trv_el("trvchip");
   if (tmp_b) tmp_b.remove();
 }
+
 function travel_chip_update() {
   var tmp_b = trv_el("trvchip");
   if (!tmp_b || !TRV || !tmp_b._span) return;
@@ -377,6 +400,7 @@ function travel_chip_update() {
   tmp_b._span.innerHTML = "";
   bb_fill(tmp_b._span, txt);
 }
+
 function start_travel(tx, ty, turns, segs) {
   stop_walk();
   if (typeof carry_locked == "function" && carry_locked()) {
@@ -417,6 +441,7 @@ function start_travel(tx, ty, turns, segs) {
   travel_schedule();
   refresh();
 }
+
 function travel_schedule() {
   if (!TRV || TRV.raf) return;
   if (typeof requestAnimationFrame != "function") return;
@@ -425,6 +450,7 @@ function travel_schedule() {
     travel_step();
   });
 }
+
 function travel_step() {
   if (!TRV) return;
   var hero_ent = hero();
@@ -490,6 +516,7 @@ function travel_step() {
   if (typeof REN != "undefined" && REN.request) REN.request();
   travel_schedule();
 }
+
 function travel_advance(hero_ent) {
   var seg = TRV.segs[TRV.seg_i];
   if (!seg) return;
@@ -502,6 +529,7 @@ function travel_advance(hero_ent) {
     TRV.seg_t = 0;
   }
 }
+
 function travel_segs_left() {
   var out = [];
   var hero_ent = hero();
@@ -519,6 +547,7 @@ function travel_segs_left() {
   }
   return out;
 }
+
 function travel_reland() {
   var hero_ent = hero();
   if (!hero_ent || passable(hero_ent.pos.x, hero_ent.pos.y)) return;
@@ -528,6 +557,7 @@ function travel_reland() {
   ensure_chunks();
   fov();
 }
+
 function travel_halt() {
   var left_turns = Math.max(1, TRV.turns - TRV.done);
   var tx = TRV.tx,
@@ -541,6 +571,7 @@ function travel_halt() {
   TRV_HALTED = { tx: tx, ty: ty, turns: left_turns, segs: left_segs };
   travel_halted_chip();
 }
+
 function travel_halted_chip() {
   if (!TRV_HALTED || typeof document == "undefined") return;
   travel_chip_hide();
@@ -568,6 +599,7 @@ function travel_halted_chip() {
   var tmp_g = trv_el("game");
   if (tmp_g) tmp_g.appendChild(bar);
 }
+
 function travel_landing(tx, ty) {
   ensure_area(tx, ty);
   for (var count = 0; count <= 20; count++)
@@ -583,6 +615,7 @@ function travel_landing(tx, ty) {
   if (alt) return { x: alt.x, y: alt.y };
   return { x: tx, y: ty };
 }
+
 function travel_finish() {
   var nm = region_at(TRV.tx, TRV.ty).name;
   var total = TRV.turns;
@@ -605,6 +638,7 @@ function travel_finish() {
   notify("Arrived: " + nm);
   refresh();
 }
+
 function travel_cancel(msg) {
   if (!TRV) return;
   TRV = null;

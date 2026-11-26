@@ -7,16 +7,22 @@ var SEC_FLAG_ROUGH = 1;
 var PREVIEW_QUEUE = [];
 var PREVIEW_QUEUED = {};
 var PREVIEW_PUMPING = false;
+var REGION_SEC_ID = {};
+var REGION_SEC_ID_ORDER = [];
+var REGION_SEC_ID_RUN = "";
+
 function sec_view_new() {
   return { cv: null, ctx: null, key: "", base: "", cam: { x: 0, y: 0 }, vw: 0, vh: 0, dpr: 1, zoom: 0, seen_regs: {}, town_px: [] };
 }
-SEC_COMP = sec_view_new();
+
 function sec_comp_dirty() {
   SEC_COMP_EPOCH++;
 }
+
 function sec_comp_reset() {
   sec_view_reset(SEC_COMP);
 }
+
 function sec_view_reset(V) {
   V.cv = null;
   V.ctx = null;
@@ -26,27 +32,33 @@ function sec_view_reset(V) {
   V.town_px = [];
   preview_queue_reset();
 }
+
 function sec_view_base_key(zoom, vw, vh) {
   return STATE.seed_text + "|" + STATE.flavor_key + "|" + WORLD.z + "|" + zoom + "|" + vw + "|" + vh + "|" + FOG_EPOCH + "|" + SEC_COMP_EPOCH + "|" + (WORLD.all_seen ? 1 : 0);
 }
+
 function sec_comp_full_key(base, qx, qy) {
   return base + "|" + qx + "|" + qy;
 }
+
 function sec_comp_qcam(zoom) {
   return {
     x: Math.round(REN.cam.x * zoom) / zoom,
     y: Math.round(REN.cam.y * zoom) / zoom,
   };
 }
+
 function sec_view_qcam(zoom, cam_x, cam_y) {
   return {
     x: Math.round(cam_x * zoom) / zoom,
     y: Math.round(cam_y * zoom) / zoom,
   };
 }
+
 function sec_comp_get(zoom, vw, vh) {
   return sec_view_get(SEC_COMP, zoom, vw, vh, REN.dpr || 1, sec_comp_qcam(zoom));
 }
+
 function sec_view_get(V, zoom, vw, vh, dpr, qcam) {
   if (typeof document == "undefined" || !document.createElement) return null;
   var base = sec_view_base_key(zoom, vw, vh);
@@ -66,6 +78,7 @@ function sec_view_get(V, zoom, vw, vh, dpr, qcam) {
   sec_view_rebuild(V, zoom, vw, vh, dpr, base, qcam);
   return V;
 }
+
 function sec_view_shift(V, dxs, dys, qcam) {
   var dpr = V.dpr || 1;
   var c2 = V.ctx;
@@ -83,12 +96,14 @@ function sec_view_shift(V, dxs, dys, qcam) {
   if (dys > 0) sec_view_strip(V, 0, 0, V.vw, dys);
   else if (dys < 0) sec_view_strip(V, 0, V.vh + dys, V.vw, V.vh);
 }
+
 function sec_view_strip(V, rx0, ry0, rx1, ry1) {
   var c2 = V.ctx;
   c2.fillStyle = "#07080b";
   c2.fillRect(rx0, ry0, rx1 - rx0, ry1 - ry0);
   sec_comp_paint(V, c2, V.zoom, V.vw, V.vh, V.cam.x, V.cam.y, rx0, ry0, rx1, ry1, false);
 }
+
 function sec_view_rebuild(V, zoom, vw, vh, dpr, base, qcam) {
   if (!V.cv || V.vw != vw || V.vh != vh || V.dpr != dpr) {
     V.cv = document.createElement("canvas");
@@ -110,6 +125,7 @@ function sec_view_rebuild(V, zoom, vw, vh, dpr, base, qcam) {
   V.seen_regs = {};
   sec_comp_paint(V, c2, zoom, vw, vh, qcam.x, qcam.y, 0, 0, vw, vh, true);
 }
+
 function sec_comp_cell_paint(c2, sx, sy, px, py, ts, with_grid) {
   var seen = sector_seen(sx, sy);
   var painted = false;
@@ -159,6 +175,7 @@ function sec_comp_cell_paint(c2, sx, sy, px, py, ts, with_grid) {
     }
   }
 }
+
 function sec_comp_paint(V, c2, zoom, vw, vh, cam_x, cam_y, rx0, ry0, rx1, ry1, acc_regs) {
   var ts = zoom * TSEC;
   var sx0 = Math.floor((cam_x + (rx0 - vw / 2) / zoom) / TSEC),
@@ -333,9 +350,11 @@ function sec_comp_paint(V, c2, zoom, vw, vh, cam_x, cam_y, rx0, ry0, rx1, ry1, a
     draw_icon(c2, tmp_g, ppx - 7, ppy - 7, 14, "#c9a3ff");
   });
 }
+
 function sec_comp_patch(sx, sy) {
   sec_view_patch(SEC_COMP, sx, sy);
 }
+
 function sec_view_patch(V, sx, sy) {
   if (!V || !V.cv || !V.key || !V.ctx) return;
   var zoom = V.zoom;
@@ -351,6 +370,7 @@ function sec_view_patch(V, sx, sy) {
   c2.fillRect(px, py, sec_ts_px(ts) + 1, sec_ts_px(ts) + 1);
   sec_comp_cell_paint(c2, sx, sy, px, py, ts, true);
 }
+
 function sec_flag_of(sx, sy) {
   var hit = SEC_FLAG_MAP.get(sx + "," + sy);
   if (hit == null) {
@@ -359,6 +379,7 @@ function sec_flag_of(sx, sy) {
   }
   return hit;
 }
+
 function preview_queue_add(sx, sy) {
   var qkey = zkey(sx, sy);
   if (PREVIEW_QUEUED[qkey]) return;
@@ -370,17 +391,20 @@ function preview_queue_add(sx, sy) {
   PREVIEW_QUEUE.push({ sx: sx, sy: sy });
   preview_pump_start();
 }
+
 function preview_queue_reset() {
   PREVIEW_QUEUE = [];
   PREVIEW_QUEUED = {};
   PREVIEW_PUMPING = false;
 }
+
 function preview_pump_start() {
   if (PREVIEW_PUMPING) return;
   if (typeof requestAnimationFrame != "function") return;
   PREVIEW_PUMPING = true;
   requestAnimationFrame(preview_pump);
 }
+
 function preview_pump() {
   if (!PREVIEW_QUEUE.length) {
     PREVIEW_PUMPING = false;
@@ -402,9 +426,7 @@ function preview_pump() {
   }
   requestAnimationFrame(preview_pump);
 }
-var REGION_SEC_ID = {};
-var REGION_SEC_ID_ORDER = [];
-var REGION_SEC_ID_RUN = "";
+
 function region_id_sec(sx, sy) {
   var run_id = STATE.seed_text + "|" + STATE.flavor_key;
   if (run_id != REGION_SEC_ID_RUN) {
@@ -426,6 +448,8 @@ function region_id_sec(sx, sy) {
   REGION_SEC_ID_ORDER.push(key);
   return id;
 }
+
+SEC_COMP = sec_view_new();
 REN.draw_sectors = function () {
   var ctx = REN.ctx,
     zoom = REN.zoom,

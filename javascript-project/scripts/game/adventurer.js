@@ -1,6 +1,8 @@
 var ADV_DIVE_MIN = 50;
 var ADV_DIVE_MAX = 130;
 var ADV_GROUP_NEAR_CAP = 6;
+var ENT_CARRY_KG = 30;
+
 function adv_sites_near(wx, wy, max_r) {
   var out = [];
   WORLD.pois.forEach((tmp_p) => {
@@ -22,6 +24,7 @@ function adv_sites_near(wx, wy, max_r) {
   }
   return out;
 }
+
 function adv_group_ids() {
   var out = {};
   WORLD.npcs.forEach((npc_ent) => {
@@ -36,6 +39,7 @@ function adv_group_ids() {
   });
   return Object.keys(out);
 }
+
 function adv_count_near(pos, tmp_r) {
   var count = 0;
   WORLD.npcs.forEach((npc_ent) => {
@@ -50,6 +54,7 @@ function adv_count_near(pos, tmp_r) {
   });
   return count;
 }
+
 function adv_spawn_group(bx, by) {
   var sites = adv_sites_near(bx, by, 45);
   if (!sites.length) return 0;
@@ -82,6 +87,7 @@ function adv_spawn_group(bx, by) {
   if (made) log("A band of adventurers strikes out for " + site.name + ".", "sys");
   return made;
 }
+
 function adv_spawn_tick() {
   if (!STATE || STATE.phase != "play" || WORLD.z) return;
   var hero_ent = hero();
@@ -100,6 +106,7 @@ function adv_spawn_tick() {
     return;
   }
 }
+
 function adv_stash_layer(z) {
   WORLD.layers = WORLD.layers || {};
   var lay = WORLD.layers[z];
@@ -109,6 +116,7 @@ function adv_stash_layer(z) {
   if (!lay.ground) lay.ground = [];
   return lay;
 }
+
 function adv_enter_depth(npc_ent) {
   var site = npc_ent.adv_site;
   var lay = adv_stash_layer(1);
@@ -125,6 +133,7 @@ function adv_enter_depth(npc_ent) {
     log(npc_ent.name + " disappears down into " + (npc_ent.adv_site_name || "the dark") + ".", "sys");
   ix_dirty();
 }
+
 function adv_stash_tick() {
   if (!STATE || !WORLD || WORLD.z) return;
   Object.keys(WORLD.layers || {}).forEach((lz) => {
@@ -150,6 +159,7 @@ function adv_stash_tick() {
     });
   });
 }
+
 function adv_exit_depth(npc_ent) {
   var site = npc_ent.adv_site;
   ix_zap(npc_ent);
@@ -170,7 +180,7 @@ function adv_exit_depth(npc_ent) {
     );
   }
 }
-var ENT_CARRY_KG = 30;
+
 function ent_carry_kg(npc_ent) {
   var total = 0;
   (npc_ent.inv || []).forEach((it) => {
@@ -179,10 +189,12 @@ function ent_carry_kg(npc_ent) {
   });
   return total;
 }
+
 function ent_item_kg(it) {
   if (!it) return 1;
   return item_mass(it).kg || 1;
 }
+
 function ent_overweight_drop(npc_ent) {
   if (!npc_ent || !npc_ent.inv || !npc_ent.inv.length) return 0;
   var carry = ent_carry_kg(npc_ent);
@@ -205,6 +217,7 @@ function ent_overweight_drop(npc_ent) {
   }
   return dropped;
 }
+
 function adv_loot_pick(npc_ent) {
   var taken = 0;
   for (var dy = -1; dy <= 1; dy++)
@@ -236,6 +249,7 @@ function adv_loot_pick(npc_ent) {
       if (taken >= 2) return;
     }
 }
+
 function adv_act(npc_ent) {
   if (!npc_ent.adv) return;
   var hero_ent = hero();
@@ -297,6 +311,7 @@ function adv_act(npc_ent) {
   }
   npc_wander(npc_ent);
 }
+
 function adv_group_leader(npc_ent) {
   var best = null;
   WORLD.npcs.forEach((npc_ent2) => {

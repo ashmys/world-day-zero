@@ -38,3 +38,9 @@ Rules for agents live in `AGENTS.md` (short, stable, no changelog). Everything e
 - Run tests: `node tests/runner.js` (821+ checks, must be all green).
 - Style check: `node scripts/dev/name_check.js` (naming + 2-space indent, must be all green).
 - Browser checks: `node scripts/dev/smoke.js`, `run_flow_check.js`, `visual_check.js`.
+- Release zip: `build/build.py release` (Python 3, stdlib only; the `build/build.bat` / `build.sh`
+  wrappers just launch it) obfuscates `scripts/` with js-confuser (Node 18+ required,
+  deps self-install into `build/node_modules`), then gates the obfuscated tree through
+  `build/verify_release.js` (all source-level globals must survive) and the runtime suites before
+  zipping. `--profile lean|balanced` or `RELEASE_PROFILE` picks the obfuscation weight (default balanced).
+  Debug zips stay readable and need no Node.

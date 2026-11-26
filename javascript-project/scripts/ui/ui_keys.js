@@ -1,4 +1,104 @@
 var GP = { prev: {}, ax_t: 0, mx: 0, my: 0, raf: 0 };
+
+function key_bind_rows(rebuild) {
+  var km = key_map();
+  var box = elv("div");
+  KEY_ACTIONS.forEach((key) => {
+    var row = elv("div", "optrow");
+    var elm = elv("button");
+    elm.appendChild(elv("span", "minttl", key[1]));
+    elm.appendChild(elv("span", "tag", key_label(km[key[0]])));
+    elm.onclick = () => {
+      elm.classList.add("sel");
+      elm.querySelector(".tag").textContent = "press a key";
+      var cap = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        document.removeEventListener("keydown", cap, true);
+        document.removeEventListener("pointerdown", drop, true);
+        if (ev.key == "Escape") {
+          rebuild();
+          return;
+        }
+        km[key[0]] = ev.key.length == 1 ? ev.key.toLowerCase() : ev.key;
+        set_save();
+        rebuild();
+      };
+      var drop = () => {
+        document.removeEventListener("keydown", cap, true);
+        document.removeEventListener("pointerdown", drop, true);
+        rebuild();
+      };
+      document.addEventListener("keydown", cap, true);
+      document.addEventListener("pointerdown", drop, true);
+    };
+    row.appendChild(elm);
+    box.appendChild(row);
+  });
+  return box;
+}
+
+function key_label(key) {
+  if (key == " ") return "Space";
+  return String(key);
+}
+
+function gp_bind_rows(rebuild) {
+  var gm = gp_map();
+  var box = elv("div");
+  GP_ACTIONS.forEach((tmp_a) => {
+    var row = elv("div", "optrow");
+    var elm = elv("button");
+    elm.appendChild(elv("span", "minttl", tmp_a[1]));
+    elm.appendChild(elv("span", "tag", "B" + gm[tmp_a[0]]));
+    elm.onclick = () => {
+      elm.querySelector(".tag").textContent = "press a button";
+      GP.bind_capture(tmp_a[0], (idx) => {
+        gm[tmp_a[0]] = idx;
+        set_save();
+        rebuild();
+      });
+    };
+    row.appendChild(elm);
+    box.appendChild(row);
+  });
+  return box;
+}
+
+function keybinds_body(rebuild) {
+  var elm = elv("div");
+  elm.appendChild(elv("div", "mini", "Keyboard bindings. Click a row, then press the new key. Escape cancels."));
+  elm.appendChild(key_bind_rows(rebuild));
+  elm.appendChild(elv("h3", "sh", "Gamepad"));
+  var gpon = elv("button", SET.gp_on ? "sel" : null, "Gamepad input: " + (SET.gp_on ? "On" : "Off"));
+  gpon.onclick = () => {
+    SET.gp_on = !SET.gp_on;
+    set_save();
+    if (SET.gp_on) GP.start();
+    rebuild();
+  };
+  elm.appendChild(gpon);
+  elm.appendChild(elv("div", "mini", "Left stick or d-pad moves. Bind action buttons below (A=0, B=1, X=2, Y=3, LB=4, RB=5, Back=8, Start=9)."));
+  elm.appendChild(gp_bind_rows(rebuild));
+  var rst = elv("button", null, "Reset all bindings");
+  rst.onclick = () => {
+    SET.keys = key_defaults();
+    SET.gp_binds = gp_defaults();
+    set_save();
+    rebuild();
+  };
+  elm.appendChild(rst);
+  return elm;
+}
+
+function keybinds_modal() {
+  var wrap = () => {
+    close_modal();
+    keybinds_modal();
+  };
+  modal("Shortcuts", keybinds_body(wrap), [{ t: "Done", pri: 1 }]);
+}
+
 GP.poll = function () {
   if (!SET.gp_on || typeof navigator == "undefined" || !navigator.getGamepads) {
     GP.raf = 0;
@@ -79,97 +179,3 @@ GP.bind_capture = function (action, done) {
   };
   requestAnimationFrame(step);
 };
-function key_bind_rows(rebuild) {
-  var km = key_map();
-  var box = elv("div");
-  KEY_ACTIONS.forEach((key) => {
-    var row = elv("div", "optrow");
-    var elm = elv("button");
-    elm.appendChild(elv("span", "minttl", key[1]));
-    elm.appendChild(elv("span", "tag", key_label(km[key[0]])));
-    elm.onclick = () => {
-      elm.classList.add("sel");
-      elm.querySelector(".tag").textContent = "press a key";
-      var cap = (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        document.removeEventListener("keydown", cap, true);
-        document.removeEventListener("pointerdown", drop, true);
-        if (ev.key == "Escape") {
-          rebuild();
-          return;
-        }
-        km[key[0]] = ev.key.length == 1 ? ev.key.toLowerCase() : ev.key;
-        set_save();
-        rebuild();
-      };
-      var drop = () => {
-        document.removeEventListener("keydown", cap, true);
-        document.removeEventListener("pointerdown", drop, true);
-        rebuild();
-      };
-      document.addEventListener("keydown", cap, true);
-      document.addEventListener("pointerdown", drop, true);
-    };
-    row.appendChild(elm);
-    box.appendChild(row);
-  });
-  return box;
-}
-function key_label(key) {
-  if (key == " ") return "Space";
-  return String(key);
-}
-function gp_bind_rows(rebuild) {
-  var gm = gp_map();
-  var box = elv("div");
-  GP_ACTIONS.forEach((tmp_a) => {
-    var row = elv("div", "optrow");
-    var elm = elv("button");
-    elm.appendChild(elv("span", "minttl", tmp_a[1]));
-    elm.appendChild(elv("span", "tag", "B" + gm[tmp_a[0]]));
-    elm.onclick = () => {
-      elm.querySelector(".tag").textContent = "press a button";
-      GP.bind_capture(tmp_a[0], (idx) => {
-        gm[tmp_a[0]] = idx;
-        set_save();
-        rebuild();
-      });
-    };
-    row.appendChild(elm);
-    box.appendChild(row);
-  });
-  return box;
-}
-function keybinds_body(rebuild) {
-  var elm = elv("div");
-  elm.appendChild(elv("div", "mini", "Keyboard bindings. Click a row, then press the new key. Escape cancels."));
-  elm.appendChild(key_bind_rows(rebuild));
-  elm.appendChild(elv("h3", "sh", "Gamepad"));
-  var gpon = elv("button", SET.gp_on ? "sel" : null, "Gamepad input: " + (SET.gp_on ? "On" : "Off"));
-  gpon.onclick = () => {
-    SET.gp_on = !SET.gp_on;
-    set_save();
-    if (SET.gp_on) GP.start();
-    rebuild();
-  };
-  elm.appendChild(gpon);
-  elm.appendChild(elv("div", "mini", "Left stick or d-pad moves. Bind action buttons below (A=0, B=1, X=2, Y=3, LB=4, RB=5, Back=8, Start=9)."));
-  elm.appendChild(gp_bind_rows(rebuild));
-  var rst = elv("button", null, "Reset all bindings");
-  rst.onclick = () => {
-    SET.keys = key_defaults();
-    SET.gp_binds = gp_defaults();
-    set_save();
-    rebuild();
-  };
-  elm.appendChild(rst);
-  return elm;
-}
-function keybinds_modal() {
-  var wrap = () => {
-    close_modal();
-    keybinds_modal();
-  };
-  modal("Shortcuts", keybinds_body(wrap), [{ t: "Done", pri: 1 }]);
-}

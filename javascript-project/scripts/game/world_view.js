@@ -19,6 +19,7 @@ function ensure_line(x0, y0, x1, y1) {
 }
 
 function view_range() {
+  if (STATE && STATE.sleep) return 1;
   var base = clamp(Math.round(+SET.view_rad || 36), 8, 72);
   if (STATE && STATE.hero) base += tree_rank(STATE.hero, "scout1") * 4;
   if (STATE && STATE.hero && (WORLD.z >= 1 || night_dark() > 0.25)) base += tree_rank(STATE.hero, "night_vision") * 4;

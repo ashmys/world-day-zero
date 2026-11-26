@@ -27,14 +27,33 @@ var FX_AFTER_OF = {
   torch: "torch",
   fist: "slam",
 };
+var ENT_HUES = [
+  "#c8a37e",
+  "#a9836a",
+  "#8f9b84",
+  "#7e93a8",
+  "#a8a08e",
+  "#9b7f8e",
+  "#b08d6e",
+  "#7f9b8e",
+  "#a0937f",
+  "#8e9ba8",
+  "#a89a7e",
+  "#93867a",
+];
+var ENT_BASE_COL = new WeakMap();
+var SAY_MAX = 160;
+
 function fx_after_kind(wkind) {
   return FX_AFTER_OF[wkind] || null;
 }
+
 function fx_after_on() {
   if (typeof SET == "undefined" || !SET) return false;
   if (SET.fx_fx === false) return false;
   return true;
 }
+
 function ent_mov_dur() {
   var base = 150;
   if (typeof anim_ms == "function") base = anim_ms(150);
@@ -44,11 +63,13 @@ function ent_mov_dur() {
   }
   return Math.max(50, Math.min(420, base));
 }
+
 function ent_mov_step_ms() {
   if (STATE && STATE.phase == "play" && typeof turn_ms_swim == "function")
     return Math.max(40, turn_ms_swim());
   return typeof turn_ms == "function" ? Math.max(40, turn_ms()) : 90;
 }
+
 function ent_mov_start(e, x, y) {
   if (typeof SET == "undefined" || !SET || SET.fx_move === false) {
     MOV.anim.delete(e);
@@ -76,6 +97,7 @@ function ent_mov_start(e, x, y) {
   MOV.anim.set(e, { fx: from_x, fy: from_y, tx: x, ty: y, t0: Date.now(), dur: dur, lin: chained });
   mov_pump();
 }
+
 function ent_mov_off(e, x, y) {
   if (typeof SET == "undefined" || !SET || SET.fx_move === false) return null;
   var rec = MOV.anim.get(e);
@@ -93,6 +115,7 @@ function ent_mov_off(e, x, y) {
   if (Math.abs(off.x) < 0.01 && Math.abs(off.y) < 0.01) return null;
   return off;
 }
+
 function ent_lunge_start(e, fx, fy, tx, ty, dur, reach) {
   if (typeof SET == "undefined" || !SET || SET.fx_move === false) return;
   if (typeof document == "undefined") return;
@@ -106,9 +129,11 @@ function ent_lunge_start(e, fx, fy, tx, ty, dur, reach) {
   LUNGE.anim.set(e, { fx: fx, fy: fy, tx: tx, ty: ty, t0: Date.now(), dur: ms, reach: rr });
   mov_pump();
 }
+
 function ent_lunge_cancel(e) {
   LUNGE.anim.delete(e);
 }
+
 function ent_lunge_off(e, x, y) {
   var rec = LUNGE.anim.get(e);
   if (!rec) return null;
@@ -127,6 +152,7 @@ function ent_lunge_off(e, x, y) {
   if (reach == null) reach = 0.42;
   return { x: (rec.tx - rec.fx) * reach * amp, y: (rec.ty - rec.fy) * reach * amp };
 }
+
 function mov_active() {
   var flags = [];
   if (typeof WORLD == "undefined" || !WORLD) return false;
@@ -152,6 +178,7 @@ function mov_active() {
   }
   return !!flags[0];
 }
+
 function mov_pump() {
   if (MOV.pumping) return;
   if (typeof requestAnimationFrame == "undefined") return;
@@ -164,6 +191,7 @@ function mov_pump() {
     if (mov_active()) mov_pump();
   });
 }
+
 function anim_ms(base_ms) {
   var tmp_t = 45;
   if (typeof SET != "undefined" && SET && SET.turn_ms) tmp_t = SET.turn_ms;
@@ -172,11 +200,13 @@ function anim_ms(base_ms) {
     scale = clamp(turn_ms() / 45, 0.6, 3.2);
   return Math.round(base_ms * scale);
 }
+
 function anim_css_sync() {
   if (typeof document == "undefined" || !document || !document.documentElement) return;
   var scale = anim_ms(1000) / 1000;
   document.documentElement.style.setProperty("--anims", String(scale));
 }
+
 function fx_shake(mag, dur) {
   if (typeof REN === "undefined" || !REN.ctx) return;
   var tmp_m = mag,
@@ -200,6 +230,7 @@ function fx_shake(mag, dur) {
     requestAnimationFrame(shake_step);
   });
 }
+
 function shake_offset() {
   var el = Date.now() - SHAKE.t0;
   if (el >= SHAKE.dur) return { x: 0, y: 0 };
@@ -207,6 +238,7 @@ function shake_offset() {
   var tmp_m = SHAKE.mag * tmp_p;
   return { x: (hash("s" + el) % 100 / 100 - 0.5) * 2 * tmp_m, y: (hash("t" + el) % 100 / 100 - 0.5) * 2 * tmp_m };
 }
+
 function fx_hit_mark(wx, wy) {
   HIT_FLASH[wx + "," + wy] = Date.now();
   var count = 0;
@@ -214,6 +246,7 @@ function fx_hit_mark(wx, wy) {
   if (count > 40) HIT_FLASH = {};
   fx_pump();
 }
+
 function hit_flash_p(wx, wy) {
   var t0 = HIT_FLASH[wx + "," + wy];
   if (!t0) return 0;
@@ -221,6 +254,7 @@ function hit_flash_p(wx, wy) {
   if (now_ms >= 1) return 0;
   return 1 - now_ms;
 }
+
 function fx_dmg_merge(wx, wy, txt, col) {
   var now = Date.now();
   for (var idx = 0; idx < FX.list.length; idx++) {
@@ -233,6 +267,7 @@ function fx_dmg_merge(wx, wy, txt, col) {
   }
   return null;
 }
+
 function fx_dmg(wx, wy, npc_ent, col, scale) {
   if (typeof REN === "undefined" || !REN.ctx) return;
   var txt = String(npc_ent);
@@ -260,6 +295,7 @@ function fx_dmg(wx, wy, npc_ent, col, scale) {
   if (FX.list.length > (FX.cap || 22)) FX.list.shift();
   fx_pump();
 }
+
 function fx_break(wx, wy) {
   if (typeof REN === "undefined" || !REN.ctx) return;
   FX.list.push({
@@ -273,6 +309,7 @@ function fx_break(wx, wy) {
   if (FX.list.length > (FX.cap || 22)) FX.list.shift();
   fx_pump();
 }
+
 function mix_hex(tmp_a, tmp_b, tmp_t) {
   var pa = parseInt(tmp_a.slice(1), 16),
     pb = parseInt(tmp_b.slice(1), 16);
@@ -281,21 +318,7 @@ function mix_hex(tmp_a, tmp_b, tmp_t) {
     bl = Math.round((pa & 255) * (1 - tmp_t) + (pb & 255) * tmp_t);
   return "#" + ((1 << 24) + (tmp_r << 16) + (tmp_g << 8) + bl).toString(16).slice(1);
 }
-var ENT_HUES = [
-  "#c8a37e",
-  "#a9836a",
-  "#8f9b84",
-  "#7e93a8",
-  "#a8a08e",
-  "#9b7f8e",
-  "#b08d6e",
-  "#7f9b8e",
-  "#a0937f",
-  "#8e9ba8",
-  "#a89a7e",
-  "#93867a",
-];
-var ENT_BASE_COL = new WeakMap();
+
 function ent_base_color(ent) {
   if (!ent) return "#d9dde4";
   var hit = ENT_BASE_COL.get(ent);
@@ -305,6 +328,7 @@ function ent_base_color(ent) {
   ENT_BASE_COL.set(ent, col);
   return col;
 }
+
 function ent_tint(base, ent, wx, wy) {
   var col = base;
   var fl = typeof hit_flash_p == "function" ? hit_flash_p(wx, wy) : 0;
@@ -316,12 +340,14 @@ function ent_tint(base, ent, wx, wy) {
     col = mix_hex(col, "#5aa7ff", 0.5);
   return col;
 }
+
 function stance_ring(fac) {
   var tmp_v = stance(fac, "player");
   if (tmp_v < 0) return { col: "#ff5a4a", w: 2, a: 1 };
   if (tmp_v > 0) return { col: "#7fd89a", w: 2, a: 0.95 };
   return { col: "#e8ecf2", w: 1.2, a: 0.3 };
 }
+
 function stance_ring_ent(ent) {
   var ring = stance_ring(ent.fac);
   if (ring.col == "#ff5a4a") return ring;
@@ -332,6 +358,7 @@ function stance_ring_ent(ent) {
   if (hunts_player) return { col: "#ff5a4a", w: 2, a: 1 };
   return ring;
 }
+
 function fx_attack(ax, ay, bx, by, kind, col, wkind) {
   if (typeof REN === "undefined" || !REN.ctx) return;
   var dur = kind == "shot" ? 260 : 210;
@@ -353,6 +380,7 @@ function fx_attack(ax, ay, bx, by, kind, col, wkind) {
   if (FX.list.length > 14) FX.list.shift();
   fx_pump();
 }
+
 function fx_gain(wx, wy, icon, col) {
   if (!fx_after_on()) return;
   if (typeof REN === "undefined" || !REN.ctx) return;
@@ -368,6 +396,7 @@ function fx_gain(wx, wy, icon, col) {
   if (FX.list.length > (FX.cap || 22)) FX.list.shift();
   fx_pump();
 }
+
 function fx_pump() {
   if (FX.anim) return;
   if (typeof requestAnimationFrame === "undefined") return;
@@ -384,7 +413,7 @@ function fx_pump() {
     fx_pump();
   });
 }
-var SAY_MAX = 160;
+
 function bb_cut_safe(txt, npc_ent) {
   if (txt.length <= npc_ent) return txt;
   var cut = txt.slice(0, npc_ent);
@@ -393,6 +422,7 @@ function bb_cut_safe(txt, npc_ent) {
   if (open > close) cut = cut.slice(0, open);
   return cut;
 }
+
 function fx_say(wx, wy, txt) {
   var raw = String(txt || "...");
   if (typeof bb_plain == "function" && bb_plain(raw).length > 80)
@@ -410,6 +440,7 @@ function fx_say(wx, wy, txt) {
   if (typeof REN === "undefined" || !REN.ctx) return;
   fx_pump();
 }
+
 function tile_jitter(wx, wy) {
   if (typeof cell_hash != "function") return { x: 0, y: 0 };
   return {
@@ -417,6 +448,7 @@ function tile_jitter(wx, wy) {
     y: (cell_hash(wx, wy, 91) - 0.5) * 0.16,
   };
 }
+
 function fx_offset(wx, wy) {
   var now = Date.now();
   for (var idx = 0; idx < FX.list.length; idx++) {

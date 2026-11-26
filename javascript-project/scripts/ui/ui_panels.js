@@ -1,34 +1,92 @@
+var FAC_COLORS = {
+  town: "#7fd89a",
+  wanderer: "#e8c56b",
+  beast: "#d9a06b",
+  bandit: "#ff8f7a",
+  undead: "#b8b8d9",
+  riftspawn: "#e08fd9",
+  cult: "#b48fe0",
+  legion: "#7fa8d9",
+  drifter: "#6bd9c4",
+};
+var BODY_SLOTS = [
+  ["head", "dolls head"],
+  ["acc", "dolls acc"],
+  ["hand_r", "dolls handr"],
+  ["upper", "dolls upper"],
+  ["hand_l", "dolls handl"],
+  ["back", "dolls back"],
+  ["lower", "dolls lower"],
+  ["leg_r", "dolls legr"],
+  ["leg_l", "dolls legl"],
+];
+var DOLL_CELLS = {
+  "dolls head": 2,
+  "dolls acc": 5,
+  "dolls handr": 7,
+  "dolls upper": 8,
+  "dolls handl": 9,
+  "dolls back": 11,
+  "dolls lower": 14,
+  "dolls legr": 16,
+  "dolls legl": 18,
+  "dolls handb1": 10,
+  "dolls handb2": 12,
+};
+var DRAG = { it: null, from: null, pend: null, ghost: null, hooked: false };
+var BASIC_ACTS = [
+  ["Attack", "Swing at a hostile next to you.", () => act_attack(), ["sword", "#e05656"]],
+  ["Defend", "Brace: defense up for 2 turns.", () => player_act("defend"), ["cuirass", "#b7bec7"]],
+  ["Wait", "Skip a turn.", () => player_act("wait"), ["wait", "#8b93a3"]],
+  ["Sleep", "Camp here until dawn (ambush risk).", () => player_act("sleep"), ["tent", "#4cc07a"]],
+  ["Use", "Open your pack to use, equip or apply items.", () => open_equip("inv"), ["bag", "#d8b45a"]],
+  ["Pickup", "Take what lies underfoot.", () => player_act("pickup"), ["gold", "#d8b45a"]],
+  ["Throw", "Pick an item in your pack, then Throw it at a tile.", () => {
+    open_equip("inv");
+    notify("Tap an item in your pack, then choose Throw.");
+  }, ["rock", "#dfa63f"]],
+  ["Talk", "Speak with someone beside you (or telepathically).", () => player_act("talk"), ["folks", "#9ecbff"]],
+];
+var MAP_TAB = { cv: null, hooked: false };
+var MAP_DRAW_PENDING = null;
+
 function hero_job_line(hero_ent) {
   var jd = DATA.jobs[hero_ent.job];
   if (!jd) return "none — pick one when creating a character";
   return jd.name + " (" + jd.skill.name + ": " + jd.skill.desc + ")";
 }
+
 function kv_line(key, val) {
   var elm = elv("div", "kv");
   elm.appendChild(elv("span", null, key));
   elm.appendChild(elv("b", null, String(val)));
   return elm;
 }
+
 function race_name(id) {
   var tmp_r = POOLS.races.find((wx) => wx.id == id);
   if (tmp_r) return tmp_r.name;
   return id;
 }
+
 function class_name(id) {
   var tmp_c = POOLS.classes.find((wx) => wx.id == id);
   if (tmp_c) return tmp_c.name;
   return id;
 }
+
 function origin_name(id) {
   var tmp_o = POOLS.origins.find((wx) => wx.id == id);
   if (tmp_o) return tmp_o.name;
   return id;
 }
+
 function item_icon_el(it, size) {
   var rar_col = ["#d9dde4", "#d9dde4", "#8fe0a8", "#7aa7ff", "#c9a3ff"];
   var col = rar_col[it.rar || 1] || "#d9dde4";
   return icon_el(item_icon(it), size || 16, col);
 }
+
 function item_stats(it) {
   var list = [];
   if (it.atk) list.push("atk+" + it.atk);
@@ -53,31 +111,24 @@ function item_stats(it) {
   if (it.rar > 1) list.push(POOLS.items.rar_names[it.rar - 1]);
   return list.join(" ");
 }
-var FAC_COLORS = {
-  town: "#7fd89a",
-  wanderer: "#e8c56b",
-  beast: "#d9a06b",
-  bandit: "#ff8f7a",
-  undead: "#b8b8d9",
-  riftspawn: "#e08fd9",
-  cult: "#b48fe0",
-  legion: "#7fa8d9",
-  drifter: "#6bd9c4",
-};
+
 function fac_color(fac_id) {
   if (FAC_COLORS[fac_id]) return FAC_COLORS[fac_id];
   return "#c8ccd4";
 }
+
 function fac_label_span(fac_id) {
   var span = elv("span", null, fac_label(fac_id));
   span.style.color = fac_color(fac_id);
   return span;
 }
+
 function karma_label(karma) {
   if (karma > 0) return "Kind (" + karma + ")";
   if (karma < 0) return "Cruel (" + karma + ")";
   return "Neutral";
 }
+
 function stat_li(lbl, val, mx, cls) {
   if (!mx_ok(mx) || mx <= 0) mx = 1;
   var li = elv("div", "li statli");
@@ -92,9 +143,11 @@ function stat_li(lbl, val, mx, cls) {
   li.appendChild(elm);
   return li;
 }
+
 function carry_bars(tmp_p) {
   carry_compact(tmp_p);
 }
+
 function stat_plus_row(hero_ent, lbl, skey, val) {
   var li = elv("div", "li statli");
   var row = elv("div", "row");
@@ -119,6 +172,7 @@ function stat_plus_row(hero_ent, lbl, skey, val) {
   li.appendChild(row);
   return li;
 }
+
 function hero_panel(tmp_p) {
   var hero_ent = STATE.hero,
     derived = calc_derived(hero_ent);
@@ -246,33 +300,11 @@ function hero_panel(tmp_p) {
     tmp_p.appendChild(pl);
   }
 }
+
 function caps_w_only(hero_ent) {
   return carry_caps(hero_ent).w;
 }
-var BODY_SLOTS = [
-  ["head", "dolls head"],
-  ["acc", "dolls acc"],
-  ["hand_r", "dolls handr"],
-  ["upper", "dolls upper"],
-  ["hand_l", "dolls handl"],
-  ["back", "dolls back"],
-  ["lower", "dolls lower"],
-  ["leg_r", "dolls legr"],
-  ["leg_l", "dolls legl"],
-];
-var DOLL_CELLS = {
-  "dolls head": 2,
-  "dolls acc": 5,
-  "dolls handr": 7,
-  "dolls upper": 8,
-  "dolls handl": 9,
-  "dolls back": 11,
-  "dolls lower": 14,
-  "dolls legr": 16,
-  "dolls legl": 18,
-  "dolls handb1": 10,
-  "dolls handb2": 12,
-};
+
 function gear_doll_slot(tmp_p, slot, cell_key, lbl) {
   var hero_ent = STATE.hero;
   var it = hero_ent.gear[slot];
@@ -307,6 +339,7 @@ function gear_doll_slot(tmp_p, slot, cell_key, lbl) {
   };
   tmp_p.appendChild(elm);
 }
+
 function gear_doll(tmp_p) {
   var hero_ent = STATE.hero;
   var doll = elv("div", "geardoll");
@@ -319,6 +352,7 @@ function gear_doll(tmp_p) {
   });
   tmp_p.appendChild(doll);
 }
+
 function slot_icon_of(slot) {
   var map = {
     head: "helm",
@@ -335,7 +369,7 @@ function slot_icon_of(slot) {
   };
   return map[slot] || "close";
 }
-var DRAG = { it: null, from: null, pend: null, ghost: null, hooked: false };
+
 function drag_ghost_show(it, x, y) {
   drag_ghost_hide();
   DRAG.ghost = elv("div", "dragghost");
@@ -344,6 +378,7 @@ function drag_ghost_show(it, x, y) {
   document.body.appendChild(DRAG.ghost);
   drag_ghost_move(x, y);
 }
+
 function drag_ghost_move(x, y) {
   if (!DRAG.ghost) return;
   DRAG.ghost.style.left = x + 12 + "px";
@@ -356,6 +391,7 @@ function drag_ghost_move(x, y) {
   Array.prototype.forEach.call(document.querySelectorAll(".slotbox.dragover"), (elm) => elm.classList.remove("dragover"));
   if (over) over.classList.add("dragover");
 }
+
 function drag_ghost_hide() {
   if (DRAG.ghost) {
     DRAG.ghost.remove();
@@ -363,6 +399,7 @@ function drag_ghost_hide() {
   }
   Array.prototype.forEach.call(document.querySelectorAll(".slotbox.dragover"), (elm) => elm.classList.remove("dragover"));
 }
+
 function drag_hook(elm, it_get, from) {
   elm.dataset.drag = "1";
   elm.addEventListener(
@@ -433,10 +470,12 @@ function drag_hook(elm, it_get, from) {
     },
   );
 }
+
 function item_rar_col(it) {
   var rar_col = ["#d9dde4", "#d9dde4", "#8fe0a8", "#7aa7ff", "#c9a3ff"];
   return rar_col[it.rar || 1] || "#d9dde4";
 }
+
 function equip_filter_hook() {
   if (UI.gear_hooked) return;
   UI.gear_hooked = true;
@@ -456,6 +495,7 @@ function equip_filter_hook() {
     true,
   );
 }
+
 function gear_panel(tmp_p) {
   var hero_ent = STATE.hero;
   tmp_p.appendChild(elv("h3", "sh", "Gear"));
@@ -534,6 +574,7 @@ function gear_panel(tmp_p) {
   }
   tmp_p.appendChild(list);
 }
+
 function tree_panel(tmp_p) {
   var hero_ent = STATE.hero;
   tmp_p.appendChild(
@@ -555,6 +596,7 @@ function tree_panel(tmp_p) {
     tmp_p.appendChild(grid);
   });
 }
+
 function tree_node_cell(hero_ent, node) {
   var rank = tree_rank(hero_ent, node.id);
   var li = elv("div", "li treecell");
@@ -586,19 +628,7 @@ function tree_node_cell(hero_ent, node) {
   li.appendChild(elv("div", "ds", ds));
   return li;
 }
-var BASIC_ACTS = [
-  ["Attack", "Swing at a hostile next to you.", () => act_attack(), ["sword", "#e05656"]],
-  ["Defend", "Brace: defense up for 2 turns.", () => player_act("defend"), ["cuirass", "#b7bec7"]],
-  ["Wait", "Skip a turn.", () => player_act("wait"), ["wait", "#8b93a3"]],
-  ["Sleep", "Camp here until dawn (ambush risk).", () => player_act("sleep"), ["tent", "#4cc07a"]],
-  ["Use", "Open your pack to use, equip or apply items.", () => open_equip("inv"), ["bag", "#d8b45a"]],
-  ["Pickup", "Take what lies underfoot.", () => player_act("pickup"), ["gold", "#d8b45a"]],
-  ["Throw", "Pick an item in your pack, then Throw it at a tile.", () => {
-    open_equip("inv");
-    notify("Tap an item in your pack, then choose Throw.");
-  }, ["rock", "#dfa63f"]],
-  ["Talk", "Speak with someone beside you (or telepathically).", () => player_act("talk"), ["folks", "#9ecbff"]],
-];
+
 function cast_row(container, name, icon, cost_line, ok, on_cast, shortcut_id) {
   var li = elv("div", "li");
   var row = elv("div", "row");
@@ -619,6 +649,7 @@ function cast_row(container, name, icon, cost_line, ok, on_cast, shortcut_id) {
   container.appendChild(li);
   return li;
 }
+
 function skills_panel(tmp_p) {
   var hero_ent = STATE.hero,
     all = [];
@@ -708,7 +739,7 @@ function skills_panel(tmp_p) {
       elv("div", "mini", "No passive skills learned yet — nodes like Shield Wall or Night Vision work forever once learned."),
     );
 }
-var MAP_TAB = { cv: null, hooked: false };
+
 function map_panel(tmp_p) {
   var wrap = elv("div", "mapcwrap");
   if (!MAP_TAB.cv) {
@@ -766,6 +797,7 @@ function map_panel(tmp_p) {
   });
   map_tab_tick();
 }
+
 function map_tab_tick() {
   if (!MAP_TAB.cv || !MAP_TAB.cv.isConnected) return;
   if (MAP_TAB.built == null) MAP_TAB.built = -1;
@@ -781,12 +813,13 @@ function map_tab_tick() {
   if (typeof lod_process == "function") lod_process(5);
   requestAnimationFrame(map_tab_tick);
 }
+
 function map_tab_cv() {
   return MAP_TAB.cv && MAP_TAB.cv.isConnected
     ? MAP_TAB.cv
     : elid("panelbody") && elid("panelbody").querySelector(".bigmap");
 }
-var MAP_DRAW_PENDING = null;
+
 function map_draw_sched(cv) {
   if (!cv) return;
   MAP_DRAW_PENDING = cv;
@@ -799,14 +832,17 @@ function map_draw_sched(cv) {
     if (tmp_cv && tmp_cv.isConnected) REN.draw_map(tmp_cv);
   });
 }
+
 function map_zoom(tmp_f) {
   REN.mapv.sc = clamp(+(REN.mapv.sc * tmp_f).toFixed(2), 0.4, 2.4);
   map_draw_sched(map_tab_cv());
 }
+
 function map_center() {
   REN.mapv.follow = true;
   map_draw_sched(map_tab_cv());
 }
+
 function map_tab_hook() {
   if (MAP_TAB.hooked || !MAP_TAB.cv) return;
   MAP_TAB.hooked = true;
@@ -819,6 +855,7 @@ function map_tab_hook() {
     ro.observe(MAP_TAB.cv);
   }
 }
+
 function hook_map_touch(cv) {
   var ptrs = {};
   var order = [];
@@ -956,12 +993,12 @@ function hook_map_touch(cv) {
     map_zoom(ev.deltaY > 0 ? 0.8 : 1.25);
   }, { passive: false });
 }
-UI.folks_c = { known: true, spot: false };
-UI.folks_page = { known: 0, spot: 0 };
+
 function stance_word(pv) {
   var word = stance_desc(pv);
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
+
 function stance_span(pv, suffix) {
   var cls = "stchip stmid";
   if (pv < 0) cls = "stchip stbad";
@@ -970,6 +1007,7 @@ function stance_span(pv, suffix) {
   if (suffix) txt += " " + suffix;
   return elv("span", cls, txt);
 }
+
 function faction_list(tmp_p) {
   var facs = Object.keys(DATA.factions);
   var known = STATE.rel_known || {};
@@ -1015,6 +1053,7 @@ function faction_list(tmp_p) {
     ),
   );
 }
+
 function collapse_box(title, open, key) {
   var wrap = elv("div", "collap");
   var head = elv("button", "colhead" + (open ? " on" : ""));
@@ -1030,6 +1069,7 @@ function collapse_box(title, open, key) {
   wrap.appendChild(body);
   return { wrap: wrap, body: body };
 }
+
 function paged_nav(body, items, per, key, render_fn) {
   var pages = Math.max(1, Math.ceil(items.length / per));
   if (UI.folks_page[key] >= pages) UI.folks_page[key] = pages - 1;
@@ -1062,6 +1102,7 @@ function paged_nav(body, items, per, key, render_fn) {
     body.appendChild(nav);
   }
 }
+
 function actions_panel(tmp_p) {
   tmp_p.appendChild(
     elv(
@@ -1199,6 +1240,9 @@ function actions_panel(tmp_p) {
   });
   tmp_p.appendChild(react);
 }
+
+UI.folks_c = { known: true, spot: false };
+UI.folks_page = { known: 0, spot: 0 };
 VTABS.add("skills", {
   key: "skills_tab",
   tabs: [
