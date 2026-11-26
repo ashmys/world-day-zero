@@ -21,11 +21,11 @@ func _ready() -> void:
 	layer = 40
 	panel = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.06, 0.08, 0.94)
-	sb.border_color = Color(0.35, 0.3, 0.22)
+	sb.bg_color = UiStore.C_BAR
+	sb.border_color = UiStore.C_LINE
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.set_content_margin_all(6)
+	sb.set_corner_radius_all(0)
+	sb.set_content_margin_all(8)
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	panel.offset_top = -260.0
@@ -38,19 +38,35 @@ func _ready() -> void:
 	out.bbcode_enabled = true
 	out.scroll_following = true
 	out.custom_minimum_size = Vector2(0, 190)
+	out.add_theme_font_override("normal_font", load("res://Assets/fonts/JetBrainsMono-Regular.ttf"))
 	out.add_theme_font_size_override("normal_font_size", 12)
+	out.add_theme_color_override("default_color", UiStore.C_INK)
 	v.add_child(out)
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
 	v.add_child(row)
 	input = LineEdit.new()
 	input.placeholder_text = "Say something nearby, or / for dev commands (F10 toggles)"
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	input.add_theme_font_override("font", load("res://Assets/fonts/JetBrainsMono-Regular.ttf"))
+	input.add_theme_font_size_override("font_size", 13)
+	input.add_theme_color_override("font_color", UiStore.C_INK)
+	var inp_sb := StyleBoxFlat.new()
+	inp_sb.bg_color = UiStore.C_CARD2
+	inp_sb.border_color = UiStore.C_LINE
+	inp_sb.set_border_width_all(1)
+	inp_sb.set_corner_radius_all(0)
+	inp_sb.content_margin_left = 10
+	inp_sb.content_margin_right = 10
+	inp_sb.content_margin_top = 7
+	inp_sb.content_margin_bottom = 7
+	input.add_theme_stylebox_override("normal", inp_sb)
+	var inp_foc := inp_sb.duplicate() as StyleBoxFlat
+	inp_foc.border_color = UiStore.C_BLUE
+	input.add_theme_stylebox_override("focus", inp_foc)
 	input.text_submitted.connect(_on_submit)
 	row.add_child(input)
-	var send := Button.new()
-	send.text = "Send"
-	send.focus_mode = Control.FOCUS_NONE
-	send.pressed.connect(func(): _on_submit(input.text))
+	var send := UI._btn("Send", func(): _on_submit(input.text))
 	row.add_child(send)
 	add_child(panel)
 	LOG.line_added.connect(_on_log)
@@ -58,17 +74,17 @@ func _ready() -> void:
 func _on_log(txt: String, cls: String) -> void:
 	if not is_open:
 		return
-	var col := "#c8c4b8"
+	var col := "#e6e4df"
 	if cls == "good":
-		col = "#a5d6a7"
+		col = "#4cc07a"
 	elif cls == "bad":
-		col = "#ef9a9a"
+		col = "#e05656"
 	elif cls == "sys":
-		col = "#90caf9"
+		col = "#5b8cff"
 	elif cls == "warn":
-		col = "#ffe082"
+		col = "#dfa63f"
 	elif cls == "" and txt.begins_with("Dev: "):
-		col = "#c5a3ff"
+		col = "#9a6bd8"
 	out.append_text("[color=" + col + "]" + txt.replace("[", "[[") + "[/color]\n")
 
 func _unhandled_input(event: InputEvent) -> void:

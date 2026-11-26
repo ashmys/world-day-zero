@@ -59,10 +59,10 @@ var drag_moved: bool = false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	offset_left = -248.0
-	offset_top = 8.0
-	offset_right = -8.0
-	offset_bottom = 248.0
+	offset_left = -266.0
+	offset_top = 144.0
+	offset_right = -58.0
+	offset_bottom = 352.0
 	WORLD.tiles_dirty_sig.connect(_on_tile_dirty)
 
 func set_mode(m: String) -> void:

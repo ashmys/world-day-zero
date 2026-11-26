@@ -1,8 +1,8 @@
 class_name UiForge
 extends RefCounted
 
-const GOLD: Color = Color(1.0, 0.9, 0.6)
-const DIM: Color = Color(0.62, 0.62, 0.58)
+const GOLD: Color = UiStore.C_GOLD
+const DIM: Color = UiStore.C_MUT
 const CELL_PX: int = 18
 const SF_PAL: Array = [
 	[".", "clear (keep terrain)", ""],

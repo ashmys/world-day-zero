@@ -1,11 +1,11 @@
 class_name UiAch
 extends RefCounted
 
-const GOLD: Color = Color(1.0, 0.9, 0.6)
-const DIM: Color = Color(0.62, 0.62, 0.58)
-const ON_COL: Color = Color(0.7, 1.0, 0.6)
-const OFF_COL: Color = Color(0.75, 0.75, 0.7)
-const WARN_COL: Color = Color(0.85, 0.6, 0.4)
+const GOLD: Color = UiStore.C_GOLD
+const DIM: Color = UiStore.C_MUT
+const ON_COL: Color = UiStore.C_GOOD
+const OFF_COL: Color = UiStore.C_INK
+const WARN_COL: Color = UiStore.C_WARN
 
 static func open_panel() -> void:
 	if UI.modal_open():

@@ -91,11 +91,11 @@ static func inspect_tile(wx: int, wy: int) -> void:
 	var head := "Tile " + str(wx) + ", " + str(wy)
 	if td != null:
 		head = "Tile " + str(wx) + ", " + str(wy) + " — " + str(td["name"])
-	UI._row(v, head, Color(1.0, 0.9, 0.6))
+	UI._row(v, head, UiStore.C_GOLD)
 	var sub := _tile_desc(ch) + "  ·  Distance " + str(dist_val) + "  ·  danger " + str(WORLD.danger_at(wx, wy))
 	if not seen:
 		sub += "  ·  unexplored"
-	UI._row(v, sub, Color(0.8, 0.8, 0.75))
+	UI._row(v, sub, UiStore.C_MUT)
 	if td != null:
 		UI._row(v, "Walkable: " + _yes_no(int(td.get("pass", 0)) != 0) + "  ·  Swim: " + _yes_no(int(td.get("swim", 0)) != 0))
 	if dist_val == 0:
@@ -108,7 +108,7 @@ static func inspect_tile(wx: int, wy: int) -> void:
 		var climb := "Step onto the passage and interact to climb down."
 		if ch == "Y":
 			climb = "Step onto the passage and interact to climb up."
-		UI._row(v, climb, Color(0.75, 0.8, 0.9))
+		UI._row(v, climb, UiStore.C_BLUE)
 	var row := HBoxContainer.new()
 	v.add_child(row)
 	row.add_child(UI._btn("Close", func() -> void:

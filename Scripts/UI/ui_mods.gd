@@ -1,8 +1,8 @@
 class_name UiMods
 extends RefCounted
 
-const GOLD: Color = Color(1.0, 0.9, 0.6)
-const DIM: Color = Color(0.62, 0.62, 0.58)
+const GOLD: Color = UiStore.C_GOLD
+const DIM: Color = UiStore.C_MUT
 const PART_KEYS: Array = ["enemies", "items", "classes", "origins", "races", "biomes", "events", "structures"]
 const PART_LABELS: Dictionary = {
 	"enemies": " enemies", "items": " items", "classes": " classes", "origins": " origins",
