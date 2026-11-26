@@ -29,16 +29,16 @@ DATA.tiles = [
   { c: "p", name: "camp", pass: 1, col: "#6b5030", ink: "#e0b070", cost: 1, tags: { shelter: 1 } },
   { c: "P", name: "rift", pass: 1, fx: "rift", col: "#53316b", ink: "#c39ae0", cost: 1.5, tags: { danger: 1 } },
   { c: "c", name: "campfire", pass: 1, col: "#6b3d24", ink: "#ffb066", cost: 0.9, tags: {} },
-  { c: "A", name: "cave entrance", pass: 1, col: "#151317", ink: "#c9a36b", cost: 1, tags: { wild: 1, cave: 1 } },
-  { c: "C", name: "cave floor", pass: 1, col: "#3a3630", ink: "#8a7f6a", cost: 1.35, tags: { cave: 1 } },
-  { c: "K", name: "cave wall", pass: 0, opq: 1, col: "#26242a", ink: "#5a5560", cost: 9, tags: { cave: 1 } },
-  { c: "J", name: "fungal cave floor", pass: 1, col: "#2c3628", ink: "#7fae74", cost: 1.35, tags: { cave: 1 } },
-  { c: "Q", name: "fungal cave wall", pass: 0, opq: 1, col: "#1b221a", ink: "#4e6247", cost: 9, tags: { cave: 1 } },
-  { c: "j", name: "deep cave floor", pass: 1, col: "#232833", ink: "#8d93a3", cost: 1.35, tags: { cave: 1 } },
-  { c: "q", name: "deep cave wall", pass: 0, opq: 1, col: "#14161d", ink: "#3d4250", cost: 9, tags: { cave: 1 } },
-  { c: "Y", name: "passage up", pass: 1, col: "#2e2a26", ink: "#e0b070", cost: 1, tags: { cave: 1 } },
-  { c: "Z", name: "passage down", pass: 1, col: "#211f24", ink: "#c9a36b", cost: 1, tags: { cave: 1 } },
-  { c: "Z", name: "passage down", pass: 1, col: "#211f24", ink: "#c9a36b", cost: 1, tags: { cave: 1 } },
+  { c: "A", name: "cave entrance", pass: 1, col: "#565a66", ink: "#e8d9b0", cost: 1, tags: { wild: 1, cave: 1 } },
+  { c: "C", name: "cave floor", pass: 1, col: "#4a4438", ink: "#a89a7e", cost: 1.35, tags: { cave: 1 } },
+  { c: "K", name: "cave wall", pass: 0, opq: 1, col: "#3a3842", ink: "#7a7688", cost: 9, tags: { cave: 1 } },
+  { c: "J", name: "fungal cave floor", pass: 1, col: "#3d4a34", ink: "#8fc47f", cost: 1.35, tags: { cave: 1 } },
+  { c: "Q", name: "fungal cave wall", pass: 0, opq: 1, col: "#2c3726", ink: "#5e7254", cost: 9, tags: { cave: 1 } },
+  { c: "j", name: "deep cave floor", pass: 1, col: "#333a48", ink: "#8d93a3", cost: 1.35, tags: { cave: 1 } },
+  { c: "q", name: "deep cave wall", pass: 0, opq: 1, col: "#232936", ink: "#4d5468", cost: 9, tags: { cave: 1 } },
+  { c: "Y", name: "passage up", pass: 1, col: "#45403a", ink: "#e0b070", cost: 1, tags: { cave: 1 } },
+  { c: "Z", name: "passage down", pass: 1, col: "#3d3a44", ink: "#e0b070", cost: 1, tags: { cave: 1 } },
+  { c: "Z", name: "passage down", pass: 1, col: "#3d3a44", ink: "#e0b070", cost: 1, tags: { cave: 1 } },
 ];
 DATA.tile_idx = {};
 DATA.tiles.forEach((tmp_t) => {
@@ -115,7 +115,7 @@ DATA.tile_icon = {
   c: "campfire",
   A: "cave",
   Y: "stairup",
-  Z: "cavedown",
+  Z: "stairdown",
 };
 DATA.tile_work = {
   b: { tool: "mine", verb: "mine", hp: 8, yield: { "stone block": [2, 3] }, to: "_wall" },

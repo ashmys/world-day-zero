@@ -384,6 +384,9 @@ function unpack_world(tmp_d) {
     WORLD.layers[tmp_d.other.z] = stash;
   }
   ix_rebuild();
+  if (typeof REN != "undefined" && REN.tiles_dirty) REN.tiles_dirty(null);
+  if (typeof sec_comp_reset == "function") sec_comp_reset();
+  if (typeof lod_reset == "function") lod_reset();
 }
 
 function snap_state() {

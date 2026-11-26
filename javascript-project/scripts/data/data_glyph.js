@@ -38,6 +38,7 @@ var ICON_LIST = [
   "cuirass",
   "cultiv",
   "dice",
+  "discord",
   "door",
   "dot",
   "dragon",
@@ -277,6 +278,11 @@ function icon_url(name) {
 function icons_load() {
   var total = ICON_LIST.length;
   var done = 0;
+  var bake_stale = function () {
+    if (typeof REN == "undefined" || !REN.tiles_dirty) return;
+    if (typeof STATE == "undefined" || !STATE) return;
+    REN.tiles_dirty(null);
+  };
   ICON_LIST.forEach((nm) => {
     if (ICON_IMG[nm]) return;
     var img = new Image();
@@ -284,16 +290,24 @@ function icons_load() {
       done++;
       icon_ui_flush();
       if (typeof boot_step == "function") boot_step("Icon " + nm + " (" + done + "/" + total + ")");
-      if (done >= total) icons_build_atlas();
-      if (typeof REN != "undefined" && REN.draw && typeof STATE != "undefined" && STATE)
-        REN.draw();
+      if (done >= total) {
+        icons_build_atlas();
+        bake_stale();
+        if (typeof REN != "undefined" && REN.request) REN.request();
+        return;
+      }
+      if (typeof REN != "undefined" && REN.draw && typeof STATE != "undefined" && STATE) REN.draw();
     };
     img.onerror = function () {
       ICON_MISSING[nm] = 1;
       done++;
       icon_ui_flush();
       if (typeof boot_step == "function") boot_step("Icon " + nm + " failed (" + done + "/" + total + ")");
-      if (done >= total) icons_build_atlas();
+      if (done >= total) {
+        icons_build_atlas();
+        bake_stale();
+        if (typeof REN != "undefined" && REN.request) REN.request();
+      }
     };
     img.src = icon_url(nm);
     ICON_IMG[nm] = img;

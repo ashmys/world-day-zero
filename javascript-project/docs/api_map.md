@@ -4,17 +4,17 @@ Every top-level global, constant and function with its parameters, per file.
 Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
 `lower_snake` = function or mutable global. One-char names are forbidden.
 
-## scripts/core/audio.js (242 lines)
+## scripts/core/audio.js (205 lines)
 
 - Globals: `AUD`
 
-## scripts/core/bgm.js (237 lines)
+## scripts/core/bgm.js (238 lines)
 
 - Globals: `MUS`
 
-## scripts/core/core.js (642 lines)
+## scripts/core/core.js (802 lines)
 
-- Globals: `VERSION_NOTE`, `SET`, `KEY_ACTIONS`, `GP_ACTIONS`, `FPS`, `PERF_LEVELS`, `PERF_FRAME`, `TURN_SPEEDS`, `MODES`, `LOG_FILTERS`, `MODE_DIAL_DEFAULT`, `SHORTCUT_DEFS`, `SHORTCUT_OLD_DEFAULT`, `SHORTCUT_OLD_DEFAULT_2`, `SHORTCUT_OLD_DEFAULT_3`, `SHORTCUT_NEW_DEFAULT`, `GAME_VERSION`, `LOG`, `DBG`, `LOG_MERGE_WINDOW`, `LOG_MAX`, `UID`
+- Globals: `VERSION_NOTE`, `SET`, `FRAME_TICK`, `KEY_ACTIONS`, `GP_ACTIONS`, `FPS`, `PERF_LEVELS`, `PERF_FRAME`, `TURN_SPEEDS`, `MODES`, `LOG_FILTERS`, `MODE_DIAL_DEFAULT`, `SHORTCUT_DEFS`, `SHORTCUT_OLD_DEFAULT`, `SHORTCUT_OLD_DEFAULT_2`, `SHORTCUT_OLD_DEFAULT_3`, `SHORTCUT_NEW_DEFAULT`, `GAME_VERSION`, `LOG`, `DBG`, `LOG_MERGE_WINDOW`, `LOG_MAX`, `UID`
 - Functions:
   - `acc_hex()`
   - `clamp(val, tmp_a, tmp_b)`
@@ -25,9 +25,11 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `device_cap_detect()`
   - `dist(ax, ay, bx, by)`
   - `fog_pct_migrate()`
+  - `font_size_sync()`
   - `fps_kick()`
   - `fps_low()`
   - `fps_watch_init()`
+  - `frame_gate(div)`
   - `frame_sched(fn)`
   - `gp_defaults()`
   - `gp_map()`
@@ -38,6 +40,10 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `log_find_merge(mob_ent, cat, safe_cls)`
   - `log_talk(who, text)`
   - `log_view(tmp_f)`
+  - `mem_heap_mb()`
+  - `mem_watch_start()`
+  - `mem_watch_tick()`
+  - `mem_watch_trim()`
   - `mod_apply(snap)`
   - `mod_snapshot()`
   - `mode_def(id)`
@@ -57,25 +63,27 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `shortcut_bar_get()`
   - `shortcut_bar_is_run()`
   - `shortcut_bar_list()`
-  - `shortcut_bar_move(id, dir)`
   - `shortcut_bar_reset()`
   - `shortcut_bar_save_default()`
   - `shortcut_bar_set(arr)`
   - `shortcut_def(id)`
+  - `shortcut_skill_known(id)`
   - `shortcuts_fix(list)`
   - `shortcuts_migrate()`
+  - `throttle_div()`
   - `turn_ms()`
   - `ui_apply_frame()`
   - `uid()`
   - `with_rng(tmp_t, fn)`
 
-## scripts/core/main.js (78 lines)
+## scripts/core/main.js (98 lines)
 
 - Functions:
   - `boot()`
+  - `boot_available()`
   - `bug_hooks()`
 
-## scripts/core/rng.js (67 lines)
+## scripts/core/rng.js (77 lines)
 
 - Globals: `seed_n`
 - Functions:
@@ -90,7 +98,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `set_seed(tmp_t)`
   - `shuffle(tmp_a)`
 
-## scripts/core/store.js (898 lines)
+## scripts/core/store.js (963 lines)
 
 - Globals: `ACH`, `LSP`, `LSP_LEGACY`, `VFS_LEGACY`, `LS_MEM`
 - Functions:
@@ -154,7 +162,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `unpack_world(tmp_d)`
   - `vfs_push_all()`
 
-## scripts/core/vfs.js (272 lines)
+## scripts/core/vfs.js (301 lines)
 
 - Globals: `VFS`
 - Functions:
@@ -185,7 +193,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
 ## scripts/data/data_ach.js (85 lines)
 
 
-## scripts/data/data_bp.js (403 lines)
+## scripts/data/data_bp.js (425 lines)
 
 - Globals: `BP`
 - Functions:
@@ -197,13 +205,13 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `bp_mob_generic(name)`
   - `stock_tool(act)`
 
-## scripts/data/data_classes.js (400 lines)
+## scripts/data/data_classes.js (378 lines)
 
 - Functions:
   - `age_band(age)`
   - `class_def(id)`
 
-## scripts/data/data_glyph.js (404 lines)
+## scripts/data/data_glyph.js (432 lines)
 
 - Globals: `ICON_LIST`, `ICON_DIR_BY_NAME`, `ICON_DIR`, `ICON_IMG`, `ICON_TINT`, `ICON_TINT_N`, `ICON_MISSING`, `ICON_SET`, `ICON_ATLAS`, `ICON_ATLAS_COLS`, `ICON_UI`, `ICON_PAINT_WAIT`
 - Functions:
@@ -222,20 +230,20 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
 ## scripts/data/data_items.js (84 lines)
 
 
-## scripts/data/data_mobs.js (128 lines)
+## scripts/data/data_mobs.js (171 lines)
 
 - Functions:
   - `mob_fac(npc_ent)`
   - `mob_icon(npc_ent)`
 
-## scripts/data/data_names.js (367 lines)
+## scripts/data/data_names.js (368 lines)
 
 - Globals: `DATA`
 
 ## scripts/data/data_story.js (324 lines)
 
 
-## scripts/data/data_tree.js (285 lines)
+## scripts/data/data_tree.js (290 lines)
 
 - Functions:
   - `body_def(id)`
@@ -243,19 +251,19 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `start_skill_def(id)`
   - `tree_node(id)`
 
-## scripts/data/data_world.js (325 lines)
+## scripts/data/data_world.js (341 lines)
 
 
-## scripts/data/pools.js (58 lines)
+## scripts/data/pools.js (60 lines)
 
 - Globals: `POOLS`
 - Functions:
   - `build_pools()`
   - `mod_item_to_item(ev)`
 
-## scripts/game/adventurer.js (270 lines)
+## scripts/game/adventurer.js (325 lines)
 
-- Globals: `ADV_DIVE_MIN`, `ADV_DIVE_MAX`, `ADV_GROUP_NEAR_CAP`
+- Globals: `ADV_DIVE_MIN`, `ADV_DIVE_MAX`, `ADV_GROUP_NEAR_CAP`, `ENT_CARRY_KG`
 - Functions:
   - `adv_act(npc_ent)`
   - `adv_count_near(pos, tmp_r)`
@@ -269,8 +277,11 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `adv_spawn_tick()`
   - `adv_stash_layer(z)`
   - `adv_stash_tick()`
+  - `ent_carry_kg(npc_ent)`
+  - `ent_item_kg(it)`
+  - `ent_overweight_drop(npc_ent)`
 
-## scripts/game/campaign.js (628 lines)
+## scripts/game/campaign.js (768 lines)
 
 - Globals: `FAC_BOND`, `CAMP_KINDS`, `CAMP_ROLE_LABELS`, `CAMP_TALK_R`
 - Functions:
@@ -309,12 +320,17 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `gen_end(res)`
   - `goal_done()`
   - `init_relations()`
+  - `lair_boss_tick()`
+  - `lair_spawn_spot(lair, min_d)`
   - `met_record(npc_ent)`
   - `open_dilemma()`
   - `open_resolution()`
   - `rel_key(tmp_a, tmp_b)`
   - `rel_known_set(tmp_a, tmp_b)`
   - `rel_reveal(fac)`
+  - `rift_poi_near(wx, wy, tmp_r)`
+  - `rift_seal_credit(wx, wy)`
+  - `rift_seal_tiles(poi)`
   - `rift_spawn_tick()`
   - `seal_rift(how)`
   - `set_stance(tmp_a, tmp_b, val)`
@@ -322,7 +338,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `stance_desc(val)`
   - `twist_fire()`
 
-## scripts/game/chat.js (321 lines)
+## scripts/game/chat.js (348 lines)
 
 - Globals: `DEV_STATS`, `DEV_BUFFS`, `DEV_CMDS`
 - Functions:
@@ -354,21 +370,23 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `npc_near_player(tmp_r)`
   - `player_say(text)`
 
-## scripts/game/combat.js (1345 lines)
+## scripts/game/combat.js (1463 lines)
 
-- Globals: `WATER_SLOW_SPD`
+- Globals: `HURT_VOICE`, `WATER_SLOW_SPD`
 - Functions:
   - `add_hp(npc_ent, msg)`
   - `adj_hostile_ents()`
   - `can_see_foe(tmp_d, wx, wy)`
   - `chase_safe_blocked(ent, nx, ny)`
   - `chase_step(fx, fy, tx, ty, pass, terrain, budget)`
+  - `chase_stuck_track(ent, pos, d0)`
   - `drop_held_gear(mob_ent)`
   - `ent_any_at(wx, wy)`
   - `ent_civilian(ent)`
   - `ent_drop_inv(wx, wy, inv)`
   - `ent_hostile(ent)`
   - `ent_pos(ev)`
+  - `ent_sight_mul()`
   - `ent_slain(ent, killer)`
   - `ent_sleep_tick(ent)`
   - `ent_try_sleep(ent)`
@@ -376,6 +394,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `guard_on_duty(npc_ent)`
   - `guard_val(hero_ent)`
   - `hero_cause(txt)`
+  - `hero_counter(mob_ent)`
   - `hurt_hero(npc_ent, src, by)`
   - `hurt_scale_of(ent, dm)`
   - `mob_die(mob_ent, killer)`
@@ -428,7 +447,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `water_slow_apply(ent)`
   - `weak_foe(mob_ent)`
 
-## scripts/game/combat_life.js (257 lines)
+## scripts/game/combat_life.js (280 lines)
 
 - Globals: `SLEEP_TURNS`
 - Functions:
@@ -453,7 +472,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `sleep_wake()`
   - `sleep_where_txt(kind)`
 
-## scripts/game/container.js (115 lines)
+## scripts/game/container.js (123 lines)
 
 - Functions:
   - `container_chest_items(wx, wy)`
@@ -466,17 +485,19 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `cook_bag_item(bag_idx)`
   - `cook_spot_near(wx, wy)`
 
-## scripts/game/desc.js (126 lines)
+## scripts/game/desc.js (147 lines)
 
 - Globals: `TILE_DESC`, `KIND_DESC`, `TOOL_DESC`
 - Functions:
+  - `desc_fac(fac)`
   - `desc_item(it)`
   - `desc_mob(mob_ent)`
+  - `desc_mob_kind(name)`
   - `desc_npc(npc_ent)`
   - `desc_tile(ch)`
   - `ent_bio_line(ent)`
 
-## scripts/game/dialog.js (553 lines)
+## scripts/game/dialog.js (579 lines)
 
 - Globals: `TALK`
 - Functions:
@@ -505,7 +526,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `say_fill(text, npc_ent)`
   - `talk_role_label(npc_ent)`
 
-## scripts/game/events.js (183 lines)
+## scripts/game/events.js (200 lines)
 
 - Globals: `EVENT_DEFS`
 - Functions:
@@ -527,7 +548,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `event_travel_roll(danger)`
   - `roll_event_def()`
 
-## scripts/game/fauna.js (187 lines)
+## scripts/game/fauna.js (197 lines)
 
 - Functions:
   - `bury_npc_for(reg, pile)`
@@ -544,19 +565,29 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `shoo_mob(mob_ent)`
   - `town_bury_tick()`
 
-## scripts/game/fx.js (254 lines)
+## scripts/game/fx.js (467 lines)
 
-- Globals: `FX`, `SHAKE`, `ENT_HUES`, `HIT_FLASH`, `ENT_BASE_COL`, `SAY_MAX`
+- Globals: `FX`, `SHAKE`, `MOV`, `FX_AFTER_COL`, `FX_AFTER_OF`, `ENT_HUES`, `HIT_FLASH`, `LUNGE`, `ENT_BASE_COL`, `SAY_MAX`
 - Functions:
   - `anim_css_sync()`
   - `anim_ms(base_ms)`
   - `bb_cut_safe(txt, npc_ent)`
   - `ent_base_color(ent)`
+  - `ent_lunge_cancel(e)`
+  - `ent_lunge_off(e, x, y)`
+  - `ent_lunge_start(e, fx, fy, tx, ty, dur, reach)`
+  - `ent_mov_dur()`
+  - `ent_mov_off(e, x, y)`
+  - `ent_mov_start(e, x, y)`
+  - `ent_mov_step_ms()`
   - `ent_tint(base, ent, wx, wy)`
-  - `fx_attack(ax, ay, bx, by, kind, col)`
+  - `fx_after_kind(wkind)`
+  - `fx_after_on()`
+  - `fx_attack(ax, ay, bx, by, kind, col, wkind)`
   - `fx_break(wx, wy)`
   - `fx_dmg(wx, wy, npc_ent, col, scale)`
   - `fx_dmg_merge(wx, wy, txt, col)`
+  - `fx_gain(wx, wy, icon, col)`
   - `fx_hit_mark(wx, wy)`
   - `fx_offset(wx, wy)`
   - `fx_pump()`
@@ -564,14 +595,16 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `fx_shake(mag, dur)`
   - `hit_flash_p(wx, wy)`
   - `mix_hex(tmp_a, tmp_b, tmp_t)`
+  - `mov_active()`
+  - `mov_pump()`
   - `shake_offset()`
   - `stance_ring(fac)`
   - `stance_ring_ent(ent)`
   - `tile_jitter(wx, wy)`
 
-## scripts/game/game.js (1067 lines)
+## scripts/game/game.js (1361 lines)
 
-- Globals: `HAND_SLOT_KEYS`, `STATE`, `DAY_LEN`, `DAWN_END`, `DAY_END`, `DUSK_END`, `DUSK_SPAN`, `MOON_CYCLE`, `SEE_LIGHT`, `TORCH_R`, `LIGHT_SOURCES`, `LIGHT_SOURCE_TURN`, `LIGHT_SOURCE_Z`, `INTERACT_CHARS`
+- Globals: `HAND_SLOT_KEYS`, `STATE`, `DAY_LEN`, `DAWN_END`, `DAY_END`, `DUSK_END`, `DUSK_SPAN`, `MOON_CYCLE`, `SEE_LIGHT`, `TORCH_R`, `LIGHT_SOURCES`, `LIGHT_SOURCE_TURN`, `LIGHT_SOURCE_Z`, `LIGHT_GRID`, `LIGHT_TINT`, `LIGHT_IX`, `LIGHT_IY`, `LIGHT_LV`, `LIGHT_TX`, `LIGHT_TY`, `LIGHT_TW`, `LIGHT_TR`, `LIGHT_N`, `LIGHT_TN`, `LIGHT_GRID_KEY`, `INTERACT_CHARS`
 - Functions:
   - `act_attack()`
   - `act_context()`
@@ -579,7 +612,9 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `ambient_light()`
   - `ammo_name_left(hero_ent, tmp_w)`
   - `boss_for(tmp_a)`
+  - `calm_mob_act(mob_ent)`
   - `campfire_lights()`
+  - `carry_locked()`
   - `danger_for(tmp_a)`
   - `danger_now()`
   - `day_clock()`
@@ -601,11 +636,19 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `hero()`
   - `hero_torch_lit()`
   - `hint(key, msg)`
+  - `hostile_ent_at(wx, wy)`
   - `is_night()`
   - `lair_for(tmp_a)`
   - `light_at(wx, wy)`
+  - `light_falloff(l_val, rad, dd)`
+  - `light_grid_at(wx, wy)`
+  - `light_grid_build()`
+  - `light_grid_pack(grid, tint)`
+  - `light_grid_reset()`
   - `light_sources()`
+  - `light_tint_at(wx, wy)`
   - `lit_here(wx, wy)`
+  - `melee_weapon_of(hero_ent)`
   - `mob_at(wx, wy)`
   - `moon_light()`
   - `moon_name()`
@@ -621,6 +664,8 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `player_shoot()`
   - `ranged_click_shot(wx, wy)`
   - `ranged_target_at(wx, wy)`
+  - `ranged_walk_shoot(wx, wy)`
+  - `ranged_weapon_of(hero_ent)`
   - `refresh()`
   - `run_to_menu()`
   - `shoot_begin()`
@@ -639,7 +684,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `turn_ms_swim()`
   - `wild_spot_near(bx, by)`
 
-## scripts/game/game_act.js (495 lines)
+## scripts/game/game_act.js (504 lines)
 
 - Functions:
   - `adj_mob()`
@@ -658,10 +703,11 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `spawn_near(mob_ent)`
   - `tick_buffs()`
   - `tile_fx(wx, wy)`
+  - `tile_lootable(wx, wy)`
 
-## scripts/game/game_items.js (280 lines)
+## scripts/game/game_items.js (337 lines)
 
-- Globals: `BACKUP_SLOTS`
+- Globals: `GAIN_RAR_COL`, `BACKUP_SLOTS`
 - Functions:
   - `add_item(it)`
   - `auto_pickup()`
@@ -669,7 +715,8 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `backup_free_slot(hero_ent)`
   - `backup_slot_label(slot)`
   - `bag_last()`
-  - `do_find()`
+  - `do_find(wx, wy, kind)`
+  - `fx_gain_item(it)`
   - `gear_clamp_vitals(hero_ent)`
   - `gear_move_slot(from_slot, to_slot)`
   - `gear_slot_fits(it, slot)`
@@ -678,12 +725,15 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `npc_craft(npc_ent)`
   - `pickup()`
   - `pickup_at(wx, wy)`
+  - `search_limit_hit(wx, wy)`
+  - `search_mark(wx, wy)`
+  - `search_surge(wx, wy, kind)`
   - `slot_label_long(slot)`
   - `stow_backup(hero_ent, it, slot)`
   - `swap_hand_backup(hand_slot, backup_slot)`
   - `take_ground(tmp_g, limit_mul)`
 
-## scripts/game/gen.js (1071 lines)
+## scripts/game/gen.js (1199 lines)
 
 - Globals: `GEAR_SLOTS`, `MASS_BY_NAME`, `MASS_BY_KIND`, `TOOL_BY_NAME`, `WILD_FOOD_DEFS`, `WILD_FOOD_TILES`, `PACK_CARRY`, `WANDER_ROLES`, `STOCK_RESTOCK`, `JOB_STOCKS`, `FAUNA_TILES`, `FAUNA_TILE_BIOMES`, `GOLD_KG`, `STACK_MAX`
 - Functions:
@@ -700,7 +750,11 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `cook_spot_here()`
   - `count_mat(hero_ent, name)`
   - `create_base_stats(ex)`
+  - `crit_chance_of(att_rating, def_rating)`
+  - `dodge_chance_of(def_rating, att_rating)`
   - `ent_body_kg(ent)`
+  - `ent_crit_rating(ent)`
+  - `ent_dodge_rating(ent)`
   - `ent_job_init(ent)`
   - `ent_skill_roll(ent)`
   - `flavor_key(mix)`
@@ -744,6 +798,8 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `stack_unit_kg(it)`
   - `take_mat(hero_ent, name, npc_ent)`
   - `tree_rank(hero_ent, id)`
+  - `wielded_tool(hero_ent, kind)`
+  - `work_tool_for(hero_ent, kind, allow_bag)`
 
 ## scripts/game/gen_fauna.js (101 lines)
 
@@ -754,9 +810,13 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `fauna_spawn_tick()`
   - `gen_animal(kind, wx, wy)`
 
-## scripts/game/gen_stock.js (160 lines)
+## scripts/game/gen_stock.js (266 lines)
 
+- Globals: `FOOD_MARKET_ROWS`, `FOOD_MARKET_CAP`, `TOWN_WAGE_CAP`
 - Functions:
+  - `food_market_pop(npc_ent)`
+  - `food_market_restock(npc_ent)`
+  - `food_market_row(name, n, ent)`
   - `npc_gold_boost(npc_ent)`
   - `npc_stock_fill(npc_ent)`
   - `smith_stock_guarantee(npc_ent)`
@@ -764,27 +824,38 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `stock_has_base(stock, base)`
   - `stock_has_slot(stock, slot)`
   - `stock_use(name, n)`
+  - `town_economy_ent(npc_ent)`
+  - `town_tn_prefix(tn)`
 
-## scripts/game/items.js (433 lines)
+## scripts/game/items.js (596 lines)
 
-- Globals: `APPLY_RULES`
+- Globals: `WEAPON_KINDS`, `APPLY_RULES`
 - Functions:
   - `apply_item(src_idx, dst_it)`
   - `apply_rule(src)`
   - `buy_item(npc, idx)`
+  - `drop_gear(slot)`
   - `drop_gold(npc_ent)`
   - `drop_item(idx, n)`
   - `equip_item(hero_ent, it, slot, silent)`
+  - `gear_use_verb(it)`
+  - `npc_inv_stack(npc_ent)`
+  - `npc_stock_stack(npc_ent)`
   - `sell_item(npc, idx)`
   - `throw_at(idx, wx, wy)`
   - `throw_gold(npc_ent, wx, wy)`
   - `trade_buy(npc, it)`
+  - `trade_buy_many(npc, it, count)`
   - `trade_sell(npc, idx)`
+  - `trade_stackable(tmp_a, tmp_b)`
   - `unequip(slot)`
+  - `use_gear(slot)`
   - `use_item(idx)`
   - `use_raw(idx, it)`
+  - `weapon_item_kind(it)`
+  - `weapon_kind_of(hero_ent)`
 
-## scripts/game/mods.js (240 lines)
+## scripts/game/mods.js (251 lines)
 
 - Globals: `MOD_BUILTIN_IDS`, `MODLIST`, `MOD_FOLDER_FALLBACK`, `MODS_FOLDER_PENDING`
 - Functions:
@@ -800,9 +871,9 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `mods_save()`
   - `mods_user_list()`
 
-## scripts/game/needs.js (382 lines)
+## scripts/game/needs.js (687 lines)
 
-- Globals: `NEED_RATE_FEED`, `NEED_RATE_HYDR`, `NEED_EAT_AT`, `REGEN_HP_EVERY`, `REGEN_MP_EVERY`, `REGEN_HP_FEED`, `REGEN_HP_HYDR`, `REGEN_MP_FEED`, `REGEN_MP_HYDR`, `REGEN_STAM_FEED`, `REGEN_STAM_HYDR`, `AGE_YEAR_TURNS`, `ILL_ROLL_TURNS`
+- Globals: `NEED_RATE_FEED`, `NEED_RATE_HYDR`, `NEED_EAT_AT`, `REGEN_HP_EVERY`, `REGEN_MP_EVERY`, `REGEN_HP_FEED`, `REGEN_HP_HYDR`, `REGEN_MP_FEED`, `REGEN_MP_HYDR`, `REGEN_STAM_FEED`, `REGEN_STAM_HYDR`, `NEED_ACT_AT`, `NEED_SEEK_RAD`, `NEED_MERCH_RAD`, `NEED_TOWN_FLOOR`, `GRAZE_CHARS`, `AGE_YEAR_TURNS`, `ILL_ROLL_TURNS`
 - Functions:
   - `age_death(ent, kind)`
   - `age_ent_year(ent, kind)`
@@ -810,7 +881,10 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `auto_eat_drink()`
   - `cure_ill(ent)`
   - `ent_age_init(ent)`
+  - `ent_chest_stow_tick(npc_ent)`
+  - `ent_hostile_near(npc_ent, rad)`
   - `ent_lifespan_init(ent)`
+  - `ent_sleep_heal_tick(npc_ent)`
   - `food_verb(it)`
   - `ill_chance_for(age_years)`
   - `ill_drip_ent(ent, is_hero)`
@@ -818,10 +892,21 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `is_food(it)`
   - `need_dial()`
   - `needs_age_tick()`
+  - `needs_ent_buy_food(ent)`
+  - `needs_ent_drink_gain(ch)`
+  - `needs_ent_drink_here(ent)`
   - `needs_ent_drip(ent, floor_hp)`
   - `needs_ent_eat_inv(ent)`
+  - `needs_ent_floor(ent)`
+  - `needs_ent_food_merchant(ent)`
+  - `needs_ent_graze(ent)`
+  - `needs_ent_hunt(mob_ent)`
   - `needs_ent_init(ent)`
+  - `needs_ent_scan_tile(ent, chars, rad)`
   - `needs_ent_seek_food(ent)`
+  - `needs_ent_seek_water(ent)`
+  - `needs_ent_survive(ent, is_mob, is_town)`
+  - `needs_ent_town_id(ent)`
   - `needs_entities_tick()`
   - `needs_hero_tick()`
   - `needs_ill_drip_tick()`
@@ -832,10 +917,11 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `needs_starving(hero_ent)`
   - `needs_warn(hero_ent, key, lines)`
   - `npc_rel_of(id)`
+  - `water_char_at(wx, wy)`
 
-## scripts/game/path.js (322 lines)
+## scripts/game/path.js (353 lines)
 
-- Globals: `PK_NODE_POOL`
+- Globals: `PK_NODE_POOL`, `PK_DIAG_COST`
 - Functions:
   - `attack_line(ax, ay, bx, by)`
   - `chase_step(fx, fy, tx, ty, pass, budget)`
@@ -843,6 +929,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `melee_line(ax, ay, bx, by)`
   - `path_find(sx, sy, tx, ty, pass, budget)`
   - `path_find_cost(sx, sy, tx, ty, pass, cost, budget)`
+  - `pk_better(a, b)`
   - `pk_forced_diag(pass, wx, wy, dx, dy)`
   - `pk_forced_straight(pass, wx, wy, dx, dy)`
   - `pk_h(wx, wy, tx, ty)`
@@ -850,11 +937,11 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `pk_heap_push(heap, node)`
   - `pk_jump(pass, wx, wy, dx, dy, tx, ty)`
   - `pk_key(wx, wy)`
-  - `pk_node(x, y, g, f)`
+  - `pk_node(x, y, g, f, h)`
   - `pk_pool_free(heap)`
   - `pk_succ(pass, wx, wy, dx, dy, out)`
 
-## scripts/game/quests.js (276 lines)
+## scripts/game/quests.js (301 lines)
 
 - Globals: `QUEST_DEFS`, `QUEST_GIVERS`
 - Functions:
@@ -875,9 +962,9 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `quest_work_pool()`
   - `quests_norm()`
 
-## scripts/game/skills.js (1079 lines)
+## scripts/game/skills.js (1183 lines)
 
-- Globals: `SKILL_ICON`, `SKILL_SHAPES`, `PASSIVE_FX`, `NEG_FX`, `TREE_ARTS`, `TGT`, `THROW`, `SHOOT_TGT`
+- Globals: `SKILL_ICON`, `SKILL_SHAPES`, `PASSIVE_FX`, `NEG_FX`, `TREE_ARTS`, `AUTO_HEAL_IDS`, `AUTO_GUARD_IDS`, `AUTO_ATTACK_R1`, `AUTO_ATTACK_ADJ`, `AUTO_ATTACK_FAR`, `TGT`, `THROW`, `SHOOT_TGT`
 - Functions:
   - `allies_tick()`
   - `art_hit(target, dmg, txt)`
@@ -890,6 +977,10 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `passive_fx_for(hero_ent)`
   - `ranged_spot_block(wx, wy)`
   - `reveal_rays(tmp_r)`
+  - `skill_auto_cast(id, tiles)`
+  - `skill_auto_known(hero_ent, id)`
+  - `skill_auto_ready(hero_ent, id)`
+  - `skill_auto_tick()`
   - `skill_bar_num(id)`
   - `skill_def(id)`
   - `skill_icon(id)`
@@ -906,7 +997,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tree_learn(id)`
   - `use_skill(id, pick)`
 
-## scripts/game/talk.js (234 lines)
+## scripts/game/talk.js (248 lines)
 
 - Functions:
   - `interact_npc(npc_ent)`
@@ -918,7 +1009,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `talk_royal(npc_ent)`
   - `talk_traveler(npc_ent)`
 
-## scripts/game/terrain_live.js (99 lines)
+## scripts/game/terrain_live.js (107 lines)
 
 - Globals: `OBJ_REGROW_MIN`, `OBJ_REGROW_MAX`, `GROW_CAP_PER_CHUNK`, `GROW_TICK_TURNS`
 - Functions:
@@ -931,7 +1022,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `regrow_key_z(key, row)`
   - `terrain_growth_tick()`
 
-## scripts/game/tilework.js (492 lines)
+## scripts/game/tilework.js (556 lines)
 
 - Globals: `TOOL_NAMES`, `INTERACT_VERBS`, `BLD`
 - Functions:
@@ -955,10 +1046,11 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `work_sit()`
   - `work_site(wx, wy)`
   - `work_site_visible(text)`
-  - `work_tile(wx, wy, use_verb)`
+  - `work_swing_anim(hero_ent, wx, wy, tmp_s)`
+  - `work_tile(wx, wy, use_verb, allow_bag)`
   - `work_tool_name(kind)`
 
-## scripts/game/town.js (1012 lines)
+## scripts/game/town.js (1049 lines)
 
 - Globals: `TOWN_TIERS`, `TOWN_SPEC_ROLES`, `TOWN_DIST_GROUND`, `TOWN_DIST_WIN`, `TOWN_SHAPE_CACHE`, `TOWN_SPOTS_CACHE`, `TOWN_BUILD_CACHE`
 - Functions:
@@ -1000,7 +1092,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `town_tier_info(sx, sy)`
   - `wall_window(wall_id, off, half, door_wall, sx, sy, hn, win_p)`
 
-## scripts/game/town_stamp.js (427 lines)
+## scripts/game/town_stamp.js (480 lines)
 
 - Functions:
   - `gate_spot(px, py, line, last_i, extra)`
@@ -1011,12 +1103,13 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `stamp_town_special(tmp_c, sx, sy, px, py, sh, sl, hn)`
   - `town_beds(reg)`
   - `town_bld_door_spot(sl, outside)`
+  - `town_house_claim(reg, npc_ent)`
   - `town_npc_make(reg, slot)`
   - `town_npc_slots(reg)`
   - `town_role_bld(role, by_kind)`
   - `town_stamp_extras(tmp_c, sh, px, py)`
 
-## scripts/game/travel.js (614 lines)
+## scripts/game/travel.js (653 lines)
 
 - Globals: `SECTOR_DIRS`, `TRV`, `TRV_HALTED`, `CHUNK_TERRAIN_CACHE`
 - Functions:
@@ -1055,13 +1148,22 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `travel_turns_of(segs)`
   - `trv_el(id)`
 
-## scripts/game/walk.js (289 lines)
+## scripts/game/walk.js (517 lines)
 
-- Globals: `MAP`
+- Globals: `MAP`, `HUNT_MAX_CHASE`, `SHOOT_CHASE_MAX`
 - Functions:
+  - `hunt_give_up(mob_ent, why)`
+  - `hunt_mob_by_id(mob_id)`
+  - `hunt_path_to(mob_ent)`
+  - `hunt_repath(mob_ent)`
+  - `hunt_step(mob_id)`
   - `path_to(sx, sy, tx, ty)`
   - `path_to_clear(sx, sy, tx, ty)`
   - `pause_walk()`
+  - `shoot_approach_resume(ent_id)`
+  - `shoot_ent_by_id(ent_id)`
+  - `shoot_path_to(tgt)`
+  - `start_shoot_approach(tgt)`
   - `start_walk(tx, ty)`
   - `stop_walk()`
   - `walk_hostile_near()`
@@ -1073,7 +1175,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `walkable_near(tx, ty, max_r)`
   - `walkable_near_path(tx, ty, max_r)`
 
-## scripts/game/world.js (1057 lines)
+## scripts/game/world.js (1143 lines)
 
 - Globals: `CS`, `CHUNK_CACHE`, `BIO_WARP`, `DL_BIOME`, `MEGA_GUARDS`, `REGION_NAME_A`, `REGION_NAME_B`, `MEGA_NAMES`, `WORLD`, `VIS`, `TOWN_OK_CACHE`, `CONTINENT_CELL_CACHE`, `CONTINENT_ID_CACHE`, `ROUGH_KNOWN_CACHE`, `ROUGH_KNOWN_N`, `BIOME_TABLE_CACHE`, `BIO_CELL`, `BIO_CELL_CACHE`, `BIO_CELL_N`, `BIO_EDGE`, `CAVE_MOUTH_CACHE`, `ROUGH_RAD_SEC`, `TOWN_R`, `DL_TOWN_STEP`, `DL_TOWN_CAP`, `DL_CACHE`, `DANGER_ZONE_TURN`, `DANGER_ZONES`, `SEC_TERRAIN_CACHE`, `REGION_GRID`, `REGION_CHANCE`, `REGION_WOBBLE`, `REGION_CACHE`, `REGION_CACHE_N`, `REGION_TILE_CACHE`, `REGION_BIAS_CHARS`, `SEC_MASK_N`, `SEC_MASK`
 - Functions:
@@ -1167,7 +1269,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `w_pick(weights, tmp_r, tmp_t)`
   - `zkey(sx, sy)`
 
-## scripts/game/world_live.js (300 lines)
+## scripts/game/world_live.js (306 lines)
 
 - Functions:
   - `cam_chunk()`
@@ -1244,7 +1346,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `sector_seen(sx, sy)`
   - `sector_terrain(sx, sy)`
 
-## scripts/game/world_tile.js (266 lines)
+## scripts/game/world_tile.js (280 lines)
 
 - Globals: `OBJ_AT_CACHE`, `OBJ_AT_EPOCH`
 - Functions:
@@ -1278,7 +1380,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tile_tags(wx, wy)`
   - `walkable(wx, wy)`
 
-## scripts/game/world_town.js (281 lines)
+## scripts/game/world_town.js (349 lines)
 
 - Functions:
   - `chunk_towns(tmp_c)`
@@ -1294,8 +1396,9 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `town_free_beds(reg)`
   - `town_name_for(sx, sy, tier)`
   - `town_npc_tick()`
+  - `town_resident_house(npc_ent)`
 
-## scripts/game/world_view.js (109 lines)
+## scripts/game/world_view.js (113 lines)
 
 - Functions:
   - `chunk_keep_radius()`
@@ -1312,7 +1415,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `sec_of(wx)`
   - `view_range()`
 
-## scripts/ui/bbcode.js (142 lines)
+## scripts/ui/bbcode.js (153 lines)
 
 - Globals: `BB_STYLES`
 - Functions:
@@ -1328,14 +1431,14 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `regx(name)`
   - `tag_wrap(tag, text)`
 
-## scripts/ui/input.js (983 lines)
+## scripts/ui/input.js (995 lines)
 
 - Globals: `IN`, `PAD_HOLD`
 - Functions:
   - `pad_hold(dx, dy)`
   - `pad_stop()`
 
-## scripts/ui/input_keys.js (349 lines)
+## scripts/ui/input_keys.js (481 lines)
 
 - Globals: `KEYS`
 - Functions:
@@ -1343,28 +1446,34 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tap_action(wx, wy)`
   - `walk_to_ent(wx, wy)`
 
-## scripts/ui/render.js (988 lines)
+## scripts/ui/render.js (1147 lines)
 
-- Globals: `REN`, `SPRITE_OUTLINE_OFFS`, `ICON_KEEP`, `UI_FONT`, `BB_HEX`, `FOG_EPOCH`, `ENT_SPRITE`, `ENT_SPRITE_ORDER`, `BAKE_PUMPING`, `REN_CV_POOL`, `REN_CV_POOL_BYTES`, `SEC_SYNC`, `TEX_FULL`, `LOD_TS`, `CHUNK_MIN_TS`
+- Globals: `REN`, `SPRITE_OUTLINE_OFFS`, `ICON_KEEP`, `MARK_ACT_CHARS`, `UI_FONT`, `BB_HEX`, `FOG_EPOCH`, `ENT_SPRITE`, `ENT_SPRITE_ORDER`, `BAKE_PUMPING`, `REN_CV_POOL`, `REN_CV_POOL_BYTES`, `SEC_SYNC`, `TEX_FULL`, `LOD_TS`, `CHUNK_MIN_TS`
 - Functions:
   - `bake_pump_start()`
   - `bake_pump_tick()`
   - `ent_sprite(name, col, ring)`
   - `fog_touch()`
   - `lod_fill_chunk(ctx, cx, cy, ts, vw, vh, peek)`
+  - `mark_batch_frame(ctx, box, col, fill, ts, inner)`
+  - `mark_foe_set(x0, y0, x1, y1)`
+  - `mark_tile_kind(wx, wy, foes)`
   - `poi_seen(wx, wy)`
   - `ren_bake_rough_underlay(c2, cx, cy, ts)`
   - `ren_bake_tile_tex(c2, ch, cx, cy, ts)`
   - `ren_blit_fog(ctx, ts, vw, vh, x0, y0, fw, fh)`
   - `ren_draw_fog(ctx, ts, vw, vh, x0, y0, x1, y1)`
+  - `ren_draw_marks(ctx, ts, vw, vh, x0, y0, x1, y1)`
   - `ren_ent_draw(ctx, name, px, py, ts, col, ring)`
   - `ren_hp_bar(ctx, px, py, ts, hp, hp_max)`
+  - `ren_light_scratch(tw, th)`
+  - `ren_light_tile_open(lx, ly)`
   - `ren_pooled_canvas(tmp_w, hero_ent)`
   - `ren_recycle_canvas(cv)`
   - `ren_reset_light()`
   - `tex_smooth(want)`
 
-## scripts/ui/render_draw.js (666 lines)
+## scripts/ui/render_draw.js (816 lines)
 
 - Functions:
   - `draw_ent_icon(ctx, name, px, py, ts, col, flip)`
@@ -1378,6 +1487,8 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `ren_draw_bld(ctx, ts, vw, vh)`
   - `ren_draw_drop(ctx, ts, vw, vh, drop)`
   - `ren_draw_fx(ctx, ts, vw, vh)`
+  - `ren_draw_fx_after(ctx, ts, tmp_f, tmp_p, ax, ay, bx, by)`
+  - `ren_draw_gain(ctx, ts, vw, vh, tmp_f, tmp_p)`
   - `ren_draw_hero(ctx, ts, vw, vh)`
   - `ren_draw_mob(ctx, ts, vw, vh, mob_ent)`
   - `ren_draw_npc(ctx, ts, vw, vh, npc_ent)`
@@ -1390,7 +1501,6 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `ren_hide_objects(ctx, ts, vw, vh, ccx0, ccx1, ccy0, ccy1)`
   - `ren_hover(ctx, ts, vw, vh, in_sector)`
   - `ren_hover_ok()`
-  - `ren_light_hole(ctx, wx, wy, tmp_r, strength)`
   - `ren_lod_terrain(ctx, ts, vw, vh, x0, y0, x1, y1)`
   - `ren_obj_hidden(wx, wy, hero_ent)`
   - `ren_rect_off(dx, dy, w, h, vw, vh)`
@@ -1399,7 +1509,17 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `ren_throw_range(ctx, ts, vw, vh)`
   - `ren_tile_dot(c2, wx, wy, ts, tmp_t)`
 
-## scripts/ui/render_sec.js (873 lines)
+## scripts/ui/render_perf.js (190 lines)
+
+- Globals: `PERF`
+- Functions:
+  - `perf_hook()`
+  - `perf_loop()`
+  - `perf_mb(val)`
+  - `perf_overlay_sync()`
+  - `perf_paint()`
+
+## scripts/ui/render_sec.js (921 lines)
 
 - Globals: `LOD_PX`, `LOD_SAMPLE_OFF`, `SEC_PREVIEW`, `SEC_PREVIEW_ORDER`, `SEC_PX`, `SEC_ROUGH_ALPHA`, `SEC_STRUCT`, `LOD_CANVAS`, `LOD_ORDER`, `LOD_QUEUE`, `LOD_QUEUED`, `LOD_DIRTY`, `LOD_BUILT`, `LOD_SORT_POS`, `LOD_PUMPING`, `PREVIEW_BUILT`, `MAP_COMP`, `SEC_STRUCT_LAYER`, `SEC_STRUCT_ORDER`, `FAR_TILE_RUN`, `FAR_TILE_MAP`, `SEC_TOWN_DATA`, `SEC_TOWN_DATA_ORDER`, `SEC_TOWN_DATA_RUN`, `SEC_SYNC_ROUGH`
 - Functions:
@@ -1453,7 +1573,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tile_is_water(ch)`
   - `town_spot_wall(sl)`
 
-## scripts/ui/render_sec_comp.js (486 lines)
+## scripts/ui/render_sec_comp.js (534 lines)
 
 - Globals: `SEC_COMP`, `SEC_COMP_EPOCH`, `SEC_SHIFT_MAX`, `SEC_FLAG_MAP`, `SEC_FLAG_SEEN`, `SEC_FLAG_ROUGH`, `PREVIEW_QUEUE`, `PREVIEW_QUEUED`, `PREVIEW_PUMPING`, `REGION_SEC_ID`, `REGION_SEC_ID_ORDER`, `REGION_SEC_ID_RUN`
 - Functions:
@@ -1481,7 +1601,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `sec_view_shift(V, dxs, dys, qcam)`
   - `sec_view_strip(V, rx0, ry0, rx1, ry1)`
 
-## scripts/ui/render_tex.js (413 lines)
+## scripts/ui/render_tex.js (452 lines)
 
 - Globals: `TEX_WALL_FAM`
 - Functions:
@@ -1498,11 +1618,13 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tex_well(c2, px, py, ts)`
   - `tex_window_top(c2, px, py, ts, base, open)`
   - `tile_char_at(wx, wy)`
+  - `tile_dark_col(col)`
+  - `tile_dark_f()`
   - `tile_tex(c2, ch, wx, wy, px, py, ts, tmp_t)`
 
-## scripts/ui/ui.js (1094 lines)
+## scripts/ui/ui.js (1293 lines)
 
-- Globals: `UI`, `BUG_TOAST`, `ZOOM_HOLD`, `SHORTCUT_FN`, `SHORTCUT_REPEAT`, `BAR_HOLD`, `TABS`, `FOCUS_TAP`, `SAVE_SPIN`, `SAVE_SPIN_MIN`
+- Globals: `UI`, `BUG_TOAST`, `ZOOM_HOLD`, `SHORTCUT_FN`, `SHORTCUT_REPEAT`, `BAR_HOLD`, `SH_DRAG`, `MARK_COL_ITEM`, `MARK_COL_ACT`, `MARK_COL_FOE`, `MARK_COL_OBS`, `MARK_FILL_ITEM`, `MARK_FILL_ACT`, `MARK_FILL_FOE`, `MARK_FILL_OBS`, `TABS`, `FOCUS_TAP`, `SAVE_SPIN`, `SAVE_SPIN_MIN`, `HIGHLIGHT`
 - Functions:
   - `bar_hold_just()`
   - `bar_hold_start(id)`
@@ -1519,6 +1641,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `focus_button_tap()`
   - `get_theme()`
   - `help_menu_modal()`
+  - `inspect_toggle()`
   - `log_class(tmp_c)`
   - `mask_open()`
   - `menu_save_status()`
@@ -1539,6 +1662,9 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `scroll_keep(root, fill)`
   - `set_theme(tmp_t)`
   - `sheet_title(tab)`
+  - `shortcut_bar_apply_dom(grid)`
+  - `shortcut_drag_just()`
+  - `shortcut_drag_start(row, ev)`
   - `shortcut_run(id)`
   - `shortcut_toggle_row(id, icon, label)`
   - `shortcuts_body()`
@@ -1557,7 +1683,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `zoom_hold_start(fn)`
   - `zoom_hold_stop()`
 
-## scripts/ui/ui_boot.js (156 lines)
+## scripts/ui/ui_boot.js (168 lines)
 
 - Globals: `BOOT`
 - Functions:
@@ -1574,7 +1700,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `run_begin(obj)`
   - `run_load(slot)`
 
-## scripts/ui/ui_chat.js (79 lines)
+## scripts/ui/ui_chat.js (85 lines)
 
 - Functions:
   - `chat_fill(container)`
@@ -1584,7 +1710,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `chat_scroll_end(container)`
   - `chat_submit()`
 
-## scripts/ui/ui_cont.js (408 lines)
+## scripts/ui/ui_cont.js (434 lines)
 
 - Globals: `QF_TAGS`
 - Functions:
@@ -1614,17 +1740,21 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `qsort_state(scope, def_key)`
   - `qsort_wrap(list, scope, base_fn)`
 
-## scripts/ui/ui_create.js (704 lines)
+## scripts/ui/ui_create.js (1019 lines)
 
 - Globals: `CRE`
 - Functions:
   - `create_attr_notes()`
+  - `create_attr_row(skey, lbl, base_val)`
   - `create_base()`
   - `create_begin()`
+  - `create_collapse(title, key, render_fn)`
+  - `create_drop_granted_skills()`
   - `create_render()`
-  - `create_screen(mode)`
+  - `create_screen(mode, tpl)`
   - `create_seed_value(seedin)`
   - `create_skill_left()`
+  - `create_skill_row(sd, mode)`
   - `create_step_attrs(elm)`
   - `create_step_blood(elm)`
   - `create_step_class(elm)`
@@ -1638,6 +1768,11 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `new_run_screen()`
   - `random_run_opts(seed_val)`
   - `sex_label(sex)`
+  - `steps_last_id()`
+  - `template_begin(mode, tpl)`
+  - `template_list()`
+  - `template_save()`
+  - `template_screen(mode, sel_id)`
 
 ## scripts/ui/ui_exit.js (33 lines)
 
@@ -1679,7 +1814,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `others_panel(tmp_p)`
   - `skills_tab_panel(tmp_p)`
 
-## scripts/ui/ui_inspect.js (459 lines)
+## scripts/ui/ui_inspect.js (504 lines)
 
 - Functions:
   - `bld_chip_hide()`
@@ -1687,12 +1822,13 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `build_menu()`
   - `ent_job_line(ent)`
   - `ins_btns(body, defs)`
-  - `ins_portrait(body, icon, col, name, sub)`
+  - `ins_portrait(body, icon, col, name, sub, pic_el)`
   - `ins_row(body, label, val)`
   - `ins_stats_toggle(body, fill_rows)`
+  - `ins_tile_pic(wx, wy, ch)`
   - `inspect_tile(wx, wy)`
 
-## scripts/ui/ui_inv.js (614 lines)
+## scripts/ui/ui_inv.js (662 lines)
 
 - Globals: `BAG_SORTS`
 - Functions:
@@ -1721,7 +1857,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tgt_chip_show_shoot(nm)`
   - `tgt_chip_show_throw(nm)`
 
-## scripts/ui/ui_keys.js (176 lines)
+## scripts/ui/ui_keys.js (182 lines)
 
 - Globals: `GP`
 - Functions:
@@ -1731,7 +1867,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `keybinds_body(rebuild)`
   - `keybinds_modal()`
 
-## scripts/ui/ui_log.js (144 lines)
+## scripts/ui/ui_log.js (152 lines)
 
 - Functions:
   - `copy_fallback(txt)`
@@ -1742,7 +1878,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `log_line_el(tmp_l)`
   - `log_lines_for_view()`
 
-## scripts/ui/ui_modals.js (182 lines)
+## scripts/ui/ui_modals.js (206 lines)
 
 - Functions:
   - `achs_modal()`
@@ -1753,7 +1889,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `log_full_modal()`
   - `settings_tab_adv(tmp_b)`
 
-## scripts/ui/ui_mods.js (1038 lines)
+## scripts/ui/ui_mods.js (1230 lines)
 
 - Globals: `MENU_TABS`, `SETTINGS_TABS`, `SF_PAL`, `SF`
 - Functions:
@@ -1773,13 +1909,15 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `settings_tab_list()`
   - `settings_tab_oth(tmp_b)`
   - `settings_tab_ui(tmp_b)`
+  - `settings_tab_vis(tmp_b)`
   - `settings_tabs_sync()`
   - `stream_num_row(label, key, lo, hi, step)`
 
-## scripts/ui/ui_panels.js (1081 lines)
+## scripts/ui/ui_panels.js (1304 lines)
 
-- Globals: `FAC_COLORS`, `BODY_SLOTS`, `DOLL_CELLS`, `DRAG`, `BASIC_ACTS`, `MAP_TAB`, `MAP_DRAW_PENDING`
+- Globals: `FAC_COLORS`, `BODY_SLOTS`, `DOLL_CELLS`, `DRAG`, `BASIC_ACTS`, `BASIC_ACT_SKIP`, `MAP_TAB`, `MAP_DRAW_PENDING`
 - Functions:
+  - `actions_panel(tmp_p)`
   - `caps_w_only(hero_ent)`
   - `carry_bars(tmp_p)`
   - `cast_row(container, name, icon, cost_line, ok, on_cast, shortcut_id)`
@@ -1793,7 +1931,6 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `fac_color(fac_id)`
   - `fac_label_span(fac_id)`
   - `faction_list(tmp_p)`
-  - `faction_open_state(tmp_f, idx)`
   - `gear_doll(tmp_p)`
   - `gear_doll_slot(tmp_p, slot, cell_key, lbl)`
   - `gear_panel(tmp_p)`
@@ -1817,12 +1954,14 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `race_name(id)`
   - `skills_panel(tmp_p)`
   - `slot_icon_of(slot)`
+  - `stance_span(pv, suffix)`
+  - `stance_word(pv)`
   - `stat_li(lbl, val, mx, cls)`
   - `stat_plus_row(hero_ent, lbl, skey, val)`
   - `tree_node_cell(hero_ent, node)`
   - `tree_panel(tmp_p)`
 
-## scripts/ui/ui_quests.js (293 lines)
+## scripts/ui/ui_quests.js (325 lines)
 
 - Functions:
   - `poi_kind_desc(kind)`
@@ -1835,9 +1974,10 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `quest_side_card(tmp_q)`
   - `quest_stage_card(side)`
   - `quest_stage_done_side(side)`
+  - `quest_target_row(side, t)`
   - `quest_work_side(side)`
 
-## scripts/ui/ui_saves.js (295 lines)
+## scripts/ui/ui_saves.js (302 lines)
 
 - Functions:
   - `finish_import(txt)`
@@ -1849,13 +1989,13 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `saves_modal()`
   - `saves_refresh()`
 
-## scripts/ui/ui_talk.js (245 lines)
+## scripts/ui/ui_talk.js (276 lines)
 
 - Functions:
   - `npc_where_list(npc_ent)`
   - `talk_head_line(npc_ent)`
 
-## scripts/ui/ui_tips.js (62 lines)
+## scripts/ui/ui_tips.js (67 lines)
 
 - Globals: `TIP`
 - Functions:
@@ -1865,7 +2005,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `tip_hide()`
   - `tip_show(el, px, py)`
 
-## scripts/ui/ui_trade.js (344 lines)
+## scripts/ui/ui_trade.js (381 lines)
 
 - Globals: `TRADE_SORTS`, `TRADE_LIVE`
 - Functions:
@@ -1893,7 +2033,7 @@ Names follow the convention: `UPPER_SNAKE` = constant or shared state object,
   - `trade_stock_live(npc)`
   - `trade_type_txt(it)`
 
-## scripts/ui/ui_vtabs.js (73 lines)
+## scripts/ui/ui_vtabs.js (77 lines)
 
 - Globals: `VTABS`
 - Functions:

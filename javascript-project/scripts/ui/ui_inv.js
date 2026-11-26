@@ -537,6 +537,14 @@ function coin_li(row) {
   r2.appendChild(elv("span", "sp"));
   r2.appendChild(elv("span", "mini itmeta", row.n + " coins"));
   r2.appendChild(elv("span", "itw", fmt_kg3(row.n * GOLD_KG) + " · " + row.n + "g"));
+  var acts = elv("div", "qarow");
+  acts.appendChild(
+    qa_btn("Drop", () => {
+      stop_walk();
+      drop_gold_menu();
+    }),
+  );
+  r2.appendChild(acts);
   li.appendChild(r2);
   li.onclick = (ev) => {
     if (ev.target.closest("button")) return;

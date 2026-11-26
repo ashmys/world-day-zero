@@ -89,6 +89,7 @@ var game_files = [
   "ui/ui_saves.js",
   "ui/ui_mods.js",
   "ui/ui_modals.js",
+  "ui/ui_menu.js",
   "ui/ui_forge.js",
   "core/main.js",
 ];
@@ -107,10 +108,9 @@ var SUITES = [
   { cat: "travel", file: "test_travel.js" },
   { cat: "world", file: "test_under.js" },
   { cat: "store", file: "test_store.js" },
-  { cat: "regression", file: "reg/reg_v149.js" },
-  { cat: "regression", file: "reg/reg_v150.js" },
-  { cat: "regression", file: "reg/reg_v151.js" },
-  { cat: "regression", file: "reg/reg_v152.js" },
+  { cat: "regression", file: "reg/reg_v011.js" },
+  { cat: "regression", file: "reg/reg_v012.js" },
+  { cat: "regression", file: "reg/reg_v013.js" },
   { cat: "bot", file: "test_game.js" },
 ];
 var wanted = process.argv.slice(2);

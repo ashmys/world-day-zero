@@ -1,5 +1,6 @@
-var GAME_VERSION = "1.52.0";
-var VERSION_NOTE = "major.minor.patch — major may break old saves, minor is a big update, patch is a small one";
+var GAME_VERSION = "0.1.3";
+var VERSION_NOTE = "minor bumps with every development iteration; the player calls the major bumps";
+var BASE = 0;
 var LOG = { lines: [] };
 var DBG = { lines: [] };
 var LOG_MERGE_WINDOW = 25;
@@ -23,6 +24,7 @@ var SET = {
   rough_sec_rad: 8,
   fog_shade: 50,
   fog_shadow: 50,
+  menu_sim: true,
   show_coords: true,
   turn_ms: 45,
   ent_sight_mul: 1.4,
@@ -648,6 +650,7 @@ function shortcut_def(id) {
 function fog_pct_migrate() {
   if (SET.fog_shade != null && SET.fog_shade > 100) SET.fog_shade = clamp(Math.round((SET.fog_shade / 255) * 100), 0, 100);
   if (SET.fog_shadow != null && SET.fog_shadow > 100) SET.fog_shadow = clamp(Math.round((SET.fog_shadow / 255) * 100), 0, 100);
+  if (SET.menu_sim == null) SET.menu_sim = true;
 }
 
 function shortcuts_fix(list) {

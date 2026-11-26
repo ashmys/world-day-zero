@@ -216,7 +216,7 @@ function struct_layer_canvas(sx, sy) {
       if (!ch) continue;
       var tile_ent = DATA.tile_idx[ch];
       if (!tile_ent || !tile_ent.col) continue;
-      var rgb = hex_rgb(tile_ent.col);
+      var rgb = hex_rgb(sec_dim_col(tile_ent.col));
       var px_i = (iy * SEC_PX + ix) * 4;
       tmp_d[px_i] = rgb[0];
       tmp_d[px_i + 1] = rgb[1];
@@ -268,6 +268,10 @@ function tile_is_water(ch) {
   return ch == "o" || ch == "w" || ch == "v";
 }
 
+function sec_dim_col(col) {
+  return tex_shade(col, 0.8);
+}
+
 function lod_block_col(wx0, wy0, step) {
   var offs = LOD_SAMPLE_OFF[step] || [0];
   var tally = {};
@@ -287,7 +291,7 @@ function lod_block_col(wx0, wy0, step) {
     }
   var tile_ent = best_ch != null ? DATA.tile_idx[best_ch] : null;
   if (!tile_ent || !tile_ent.col) return null;
-  return tile_ent.col;
+  return sec_dim_col(tile_ent.col);
 }
 
 function lod_build(sx, sy, lod) {
@@ -629,14 +633,14 @@ function sector_preview(sx, sy) {
       var col = null;
       if (blk && blk.ch != null) {
         var pick_ent = DATA.tile_idx[blk.ch];
-        if (pick_ent && pick_ent.col) col = pick_ent.col;
+        if (pick_ent && pick_ent.col) col = sec_dim_col(pick_ent.col);
       } else if (blk) {
-        col = blk.col;
+        col = sec_dim_col(blk.col);
       } else if (td) {
         var tch = sector_town_char(td, wx, wy);
         if (tch) {
           var tent = DATA.tile_idx[tch];
-          if (tent && tent.col) col = tent.col;
+          if (tent && tent.col) col = sec_dim_col(tent.col);
         }
       }
       if (col) {
@@ -748,10 +752,6 @@ function ren_region_labels(ctx, zoom, vw, vh, label_px, font_px, seen_regs, avoi
       drawn[reg.id] = 1;
       var lx = sd.x,
         ly = sd.y;
-      if (acc.n) {
-        lx = acc.x / acc.n;
-        ly = acc.y / acc.n;
-      }
       var px = (lx - cam_x) * zoom + vw / 2,
         py = (ly - cam_y) * zoom + vh / 2;
       var pad_x = label_px / 2 + 8;

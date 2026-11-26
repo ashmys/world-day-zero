@@ -623,6 +623,22 @@ function settings_tab_gfx(tmp_b) {
       "Unexplored fog dims tiles you have never seen; shadowed tiles are explored tiles outside your sight right now. Unexplored caves always stay pitch dark.",
     ),
   );
+  var msim = elv("button", SET.menu_sim === false ? null : "sel", "Menu simulation: " + (SET.menu_sim === false ? "Off" : "On"));
+  msim.onclick = () => {
+    SET.menu_sim = SET.menu_sim === false;
+    set_save();
+    if (!SET.menu_sim && typeof menu_sim_stop == "function") menu_sim_stop();
+    settings_refresh();
+    return true;
+  };
+  tmp_b.appendChild(msim);
+  tmp_b.appendChild(
+    elv(
+      "div",
+      "mini",
+      "The main menu can run a lightweight world simulation behind the title: one turn per second, the camera follows a random creature until it dies, then picks another. Turn it off to save battery; the menu then uses the plain backdrop.",
+    ),
+  );
   var fr = elv("div", "frow");
   fr.appendChild(elv("label", null, "Default zoom: " + REN.zoom + "px"));
   var elm = elv("input");

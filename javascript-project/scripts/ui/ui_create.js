@@ -1,5 +1,30 @@
 var CRE = null;
 
+function create_collapse(title, key, render_fn) {
+  UI.cre_c[key] = UI.cre_c[key] !== false;
+  var wrap = elv("div", "collap");
+  var head_cls = "colhead";
+  var chev = "▸";
+  var body_cls = "colbody hide";
+  if (UI.cre_c[key]) {
+    head_cls = "colhead on";
+    chev = "▾";
+    body_cls = "colbody";
+  }
+  var head = elv("button", head_cls);
+  head.appendChild(elv("span", null, title));
+  head.appendChild(elv("span", "sp"));
+  head.appendChild(elv("span", "chev", chev));
+  var body = elv("div", body_cls);
+  head.onclick = () => {
+    UI.cre_c[key] = !UI.cre_c[key];
+    render_fn();
+  };
+  wrap.appendChild(head);
+  wrap.appendChild(body);
+  return { wrap: wrap, body: body, head: head };
+}
+
 function new_run_screen() {
   var app = elid("app");
   app.innerHTML = "";
@@ -13,6 +38,14 @@ function new_run_screen() {
   var chosen = null;
   var car = elv("div", "modewall");
   var start_btn = null;
+  var pick_mode = (md, card) => {
+    chosen = md;
+    var cards = car.querySelectorAll(".modecard");
+    cards.forEach((wx) => wx.classList.remove("sel"));
+    if (card) card.classList.add("sel");
+    start_btn.classList.remove("hide");
+    start_btn.firstChild.textContent = "Begin: " + md.name;
+  };
   MODES.forEach((md) => {
     var locked = !mode_unlocked(md.id);
     var card = elv("button", "modecard");
@@ -35,12 +68,7 @@ function new_run_screen() {
         notify(mode_lock_txt(md.id));
         return;
       }
-      chosen = md;
-      var cards = car.querySelectorAll(".modecard");
-      cards.forEach((wx) => wx.classList.remove("sel"));
-      card.classList.add("sel");
-      start_btn.classList.remove("hide");
-      start_btn.firstChild.textContent = "Begin: " + md.name;
+      pick_mode(md, card);
     };
     car.appendChild(card);
   });
@@ -66,6 +94,12 @@ function new_run_screen() {
   btnrow.appendChild(start_btn);
   elm.appendChild(btnrow);
   app.appendChild(elm);
+  MODES.some((md) => {
+    if (!mode_unlocked(md.id)) return false;
+    var first_card = car.querySelectorAll(".modecard")[MODES.indexOf(md)];
+    pick_mode(md, first_card);
+    return true;
+  });
 }
 
 function create_screen(mode, tpl) {
@@ -73,6 +107,7 @@ function create_screen(mode, tpl) {
   CRE = {
     mode: mode,
     step: 0,
+    max_step: 0,
     name: "",
     sex: "male",
     age: 28,
@@ -99,6 +134,7 @@ function create_screen(mode, tpl) {
       if (key == "skills") CRE.skills = tpl.skills.slice();
       else CRE[key] = tpl[key];
     });
+    CRE.max_step = steps_last_id();
     if (tpl.pts) CRE.pts = { str: tpl.pts.str || 0, agi: tpl.pts.agi || 0, int: tpl.pts.int || 0, vit: tpl.pts.vit || 0, luk: tpl.pts.luk || 0 };
     var spent = 0;
     ["str", "agi", "int", "vit", "luk"].forEach((key) => (spent += CRE.pts[key]));
@@ -119,6 +155,10 @@ function create_steps() {
   if (CRE.mode == "custom") list.push({ id: "world", name: "World Rules" });
   list.push({ id: "review", name: "Review" });
   return list;
+}
+
+function steps_last_id() {
+  return create_steps().length - 1;
 }
 
 function create_step_valid(stp) {
@@ -153,7 +193,7 @@ function create_attr_notes() {
   var tmp_band = age_band(CRE.age);
   var tmp_sex = DATA.sex_mods[CRE.sex] || {};
   out.push({ src: "Body — " + tmp_b.name, mods: tmp_b.mods || {} });
-  out.push({ src: "Sex — " + sex_label(CRE.sex), mods: tmp_sex });
+  out.push({ src: "Gender — " + sex_label(CRE.sex), mods: tmp_sex });
   out.push({ src: "Age — " + tmp_band.name + " (" + CRE.age + ")", mods: tmp_band.mods });
   if (tmp_r) out.push({ src: "Race — " + tmp_r.name, mods: tmp_r.mods || {} });
   if (tmp_c) out.push({ src: "Class — " + tmp_c.name, mods: tmp_c.mods || {} });
@@ -186,30 +226,38 @@ function create_render() {
   var steps = create_steps();
   var stp = steps[CRE.step];
   var elm = elv("div", "create create2");
+  var h1 = elv("h1");
+  h1.innerHTML = "CREATE <span>YOUR CHARACTER</span>";
+  elm.appendChild(h1);
   var steps_bar = elv("div", "cresteps");
   steps.forEach((sd, si) => {
-    var chip = elv("span", "crestep");
+    var chip = elv("button", "crestep");
     if (si == CRE.step) chip.classList.add("on");
     else if (si < CRE.step) chip.classList.add("done");
     chip.appendChild(elv("span", "num", String(si + 1)));
     chip.appendChild(elv("span", "lbl", sd.name));
+    chip.disabled = si > CRE.max_step;
+    chip.onclick = () => {
+      if (si > CRE.max_step || si == CRE.step) return;
+      CRE.step = si;
+      create_render();
+    };
     steps_bar.appendChild(chip);
   });
   elm.appendChild(steps_bar);
-  var h1 = elv("h1");
-  h1.innerHTML = "CREATE <span>YOUR CHARACTER</span>";
-  elm.appendChild(h1);
   var md = mode_def(CRE.mode);
   elm.appendChild(
     elv("div", "sub", stp.name + " — " + md.name + " mode. Step " + (CRE.step + 1) + " of " + steps.length + "."),
   );
-  if (stp.id == "identity") create_step_identity(elm);
-  if (stp.id == "blood") create_step_blood(elm);
-  if (stp.id == "class") create_step_class(elm);
-  if (stp.id == "attrs") create_step_attrs(elm);
-  if (stp.id == "skills") create_step_skills(elm);
-  if (stp.id == "world") create_step_world(elm);
-  if (stp.id == "review") create_step_review(elm);
+  var body = elv("div", "crebody");
+  if (stp.id == "identity") create_step_identity(body);
+  if (stp.id == "blood") create_step_blood(body);
+  if (stp.id == "class") create_step_class(body);
+  if (stp.id == "attrs") create_step_attrs(body);
+  if (stp.id == "skills") create_step_skills(body);
+  if (stp.id == "world") create_step_world(body);
+  if (stp.id == "review") create_step_review(body);
+  elm.appendChild(body);
   var nav = elv("div", "btnrow crenav");
   var back = elv("button", null, "Back");
   back.onclick = () => {
@@ -227,6 +275,7 @@ function create_render() {
     if (!valid) next.disabled = true;
     next.onclick = () => {
       if (!create_step_valid(steps[CRE.step])) return;
+      if (CRE.step + 1 > CRE.max_step) CRE.max_step = CRE.step + 1;
       CRE.step++;
       create_render();
     };
@@ -238,6 +287,7 @@ function create_render() {
   }
   elm.appendChild(nav);
   app.appendChild(elm);
+  body.scrollTop = 0;
 }
 
 function create_step_identity(elm) {
@@ -260,11 +310,15 @@ function create_step_identity(elm) {
   };
   nrow.appendChild(dice);
   elm.appendChild(nrow);
-  elm.appendChild(elv("h3", "sh", "Sex"));
+  var cols = elv("div", "crecols");
+  var col_a = elv("div", "crecol");
+  var col_b = elv("div", "crecol");
+  cols.appendChild(col_a);
+  cols.appendChild(col_b);
+  col_a.appendChild(elv("h3", "sh", "Gender"));
   var srow = elv("div", "nrow");
-  ["female", "male"].forEach((sid) => {
+  ["male", "female"].forEach((sid) => {
     var sb = elv("button", "card");
-    sb.style.minWidth = "120px";
     if (CRE.sex == sid) sb.classList.add("sel");
     sb.appendChild(elv("div", "cn", sex_label(sid)));
     sb.appendChild(elv("div", "cd", mods_text(DATA.sex_mods[sid])));
@@ -274,8 +328,8 @@ function create_step_identity(elm) {
     };
     srow.appendChild(sb);
   });
-  elm.appendChild(srow);
-  elm.appendChild(elv("h3", "sh", "Age — 18 to 90 years"));
+  col_a.appendChild(srow);
+  col_a.appendChild(elv("h3", "sh", "Age — 18 to 90 years"));
   var arow = elv("div", "nrow");
   var agein = elv("input");
   agein.type = "number";
@@ -295,10 +349,10 @@ function create_step_identity(elm) {
     CRE.age = agein.value;
   };
   arow.appendChild(adice);
-  elm.appendChild(arow);
+  col_a.appendChild(arow);
   var band = age_band(CRE.age);
-  elm.appendChild(elv("div", "mini", band.name + " years: " + band.txt + " Base stats: " + mods_text(band.mods) + "."));
-  elm.appendChild(elv("h3", "sh", "Body type — sets your body weight"));
+  col_a.appendChild(elv("div", "mini", band.name + " years: " + band.txt + " Base stats: " + mods_text(band.mods) + "."));
+  col_a.appendChild(elv("h3", "sh", "Body type — sets your body weight"));
   var bgrid = elv("div", "bgrid");
   DATA.bodies.forEach((bd, bi) => {
     var bcard = elv("button", "card");
@@ -314,9 +368,9 @@ function create_step_identity(elm) {
     };
     bgrid.appendChild(bcard);
   });
-  elm.appendChild(bgrid);
-  elm.appendChild(elv("div", "mini", DATA.bodies[CRE.body].txt));
-  elm.appendChild(elv("h3", "sh", "Portrait"));
+  col_a.appendChild(bgrid);
+  col_a.appendChild(elv("div", "mini", DATA.bodies[CRE.body].txt));
+  col_b.appendChild(elv("h3", "sh", "Portrait"));
   var pg = elv("div", "pgrid");
   DATA.portraits.forEach((e2) => {
     var pb = elv("button", "pbtn");
@@ -329,15 +383,19 @@ function create_step_identity(elm) {
     };
     pg.appendChild(pb);
   });
-  elm.appendChild(pg);
+  col_b.appendChild(pg);
+  elm.appendChild(cols);
 }
 
 function create_step_blood(elm) {
   elm.appendChild(elv("h3", "sh", "Race"));
-  var rgrid = elv("div", "cgrid");
+  var rgrid = elv("div", "cgrid2");
   POOLS.races.forEach((tmp_r) => {
     var rcard = elv("button", "card");
     if (tmp_r.id == CRE.race) rcard.classList.add("sel");
+    var rce = elv("div", "ce");
+    rce.appendChild(icon_el(tmp_r.icon || "figure", 22));
+    rcard.appendChild(rce);
     rcard.appendChild(elv("div", "cn", tmp_r.name));
     rcard.appendChild(elv("div", "cd", (tmp_r.txt || "") + " · " + mods_text(tmp_r.mods || {})));
     rcard.onclick = () => {
@@ -349,7 +407,7 @@ function create_step_blood(elm) {
   elm.appendChild(rgrid);
   elm.appendChild(elv("h3", "sh", "Origin"));
   var un = unlock_list();
-  var ogrid = elv("div", "cgrid");
+  var ogrid = elv("div", "cgrid2");
   POOLS.origins.forEach((obj) => {
     var locked = obj.lock && un.indexOf(obj.lock) < 0 && !SET.dev_mode;
     var ocard = elv("button", "card");
@@ -357,6 +415,9 @@ function create_step_blood(elm) {
     if (locked) ocard.classList.add("lock");
     var oname = obj.name;
     if (locked) oname += " (locked)";
+    var oce = elv("div", "ce");
+    oce.appendChild(icon_el(obj.icon || "comp", 22));
+    ocard.appendChild(oce);
     ocard.appendChild(elv("div", "cn", oname));
     ocard.appendChild(elv("div", "cd", obj.txt + " · " + mods_text(obj.mods || {})));
     ocard.onclick = () => {
@@ -374,7 +435,7 @@ function create_step_blood(elm) {
 }
 
 function create_step_class(elm) {
-  elm.appendChild(elv("div", "mini", "One table now: every class carries its own passive talent and active skills. Pick the life your character led."));
+  elm.appendChild(elv("div", "mini", "One table now: every class carries one active skill and its own passive talent. Pick the life your character led."));
   var cg = elv("div", "cgrid");
   POOLS.classes.forEach((tmp_c) => {
     if (tmp_c.hero == 0) return;
@@ -384,11 +445,12 @@ function create_step_class(elm) {
     ce.appendChild(icon_el(tmp_c.icon || DATA.cls_icon[tmp_c.id] || "comp", 22));
     card.appendChild(ce);
     card.appendChild(elv("div", "cn", tmp_c.name));
-    var pass = "";
-    if (tmp_c.passive) pass = tmp_c.passive.name;
-    var acts = (tmp_c.skills || []).map((text) => text.name).join(" · ");
-    card.appendChild(elv("div", "cd", "Passive: " + pass));
-    card.appendChild(elv("div", "cd", "Skills: " + acts));
+    var act_n = (tmp_c.skills || []).length;
+    var unit = " active skills";
+    if (act_n == 1) unit = " active skill";
+    var kit = act_n + unit;
+    if (tmp_c.passive) kit += " · 1 passive";
+    card.appendChild(elv("div", "cd", kit));
     card.appendChild(elv("div", "cd", mods_text(tmp_c.mods || {})));
     card.onclick = () => {
       CRE.cls = tmp_c.id;
@@ -400,8 +462,13 @@ function create_step_class(elm) {
   elm.appendChild(cg);
   var sel_c = POOLS.classes.find((wx) => wx.id == CRE.cls);
   if (sel_c) {
-    var info = elv("div", "li");
-    if (sel_c.passive) info.appendChild(elv("div", "ds", sel_c.passive.name + ": " + sel_c.passive.desc));
+    elm.appendChild(elv("h3", "sh", "Class kit — " + sel_c.name));
+    var info = elv("div", "li classkit");
+    (sel_c.skills || []).forEach((gsk) => {
+      info.appendChild(elv("div", "ds", "Active skill: " + gsk.name + " (" + gsk.mp + " mp) — " + gsk.txt));
+    });
+    if (sel_c.passive)
+      info.appendChild(elv("div", "ds", "Passive: " + sel_c.passive.name + " — " + sel_c.passive.desc));
     info.appendChild(elv("div", "ds", "Grows on level up: " + mods_text(sel_c.grows || {})));
     elm.appendChild(info);
   }
@@ -417,23 +484,25 @@ function create_drop_granted_skills() {
 }
 
 function create_step_attrs(elm) {
-  elm.appendChild(elv("h3", "sh", "Attribute Points (5 to add)"));
+  elm.appendChild(elv("h3", "sh", "Attribute Points"));
   elm.appendChild(
     elv(
       "div",
       "mini",
-      "Base stats come locked from body, sex, age, class, race and origin — they cannot be spent. Only the added points below are yours.",
+      "Base stats come locked from body, gender, age, class, race and origin — they cannot be spent. Only the added points below are yours.",
     ),
   );
+  elm.appendChild(
+    elv("div", "mini ptslbl", create_pts_text()),
+  );
   var notes = create_attr_notes();
-  var nlist = elv("div", "li");
+  var notes_box = create_collapse("Where the base stats come from", "attrs_notes", create_render);
   notes.forEach((nt) => {
-    nlist.appendChild(elv("div", "ds", nt.src + ": " + mods_text(nt.mods)));
+    notes_box.body.appendChild(elv("div", "ds", nt.src + ": " + mods_text(nt.mods)));
   });
-  elm.appendChild(nlist);
+  elm.appendChild(notes_box.wrap);
   var base = create_base();
-  var prow = elv("div", "pts");
-  var plbl = elv("div", "mini ptslbl", "Points left: " + CRE.left);
+  var stat_grid = elv("div", "statg");
   [
     ["str", "STR"],
     ["agi", "AGI"],
@@ -441,38 +510,101 @@ function create_step_attrs(elm) {
     ["vit", "VIT"],
     ["luk", "LUK"],
   ].forEach((pr) => {
-    var fr = elv("div", "ptrow");
-    fr.appendChild(elv("span", null, pr[1]));
-    var minus = elv("button", null, "-");
-    var val = elv("b", null, String(CRE.pts[pr[0]]));
-    var plus = elv("button", null, "+");
-    var tot = elv("span", "mini", "");
-    var sync = () => {
-      val.textContent = String(CRE.pts[pr[0]]);
-      tot.textContent = "base " + base[pr[0]] + " + added " + CRE.pts[pr[0]] + " = " + (base[pr[0]] + CRE.pts[pr[0]]);
-      plbl.textContent = "Points left: " + CRE.left;
-    };
-    minus.onclick = () => {
-      if (CRE.pts[pr[0]] <= 0) return;
-      CRE.pts[pr[0]]--;
-      CRE.left++;
-      sync();
-    };
-    plus.onclick = () => {
-      if (CRE.left <= 0) return;
-      CRE.pts[pr[0]]++;
-      CRE.left--;
-      sync();
-    };
-    fr.appendChild(minus);
-    fr.appendChild(val);
-    fr.appendChild(plus);
-    fr.appendChild(tot);
-    prow.appendChild(fr);
-    sync();
+    stat_grid.appendChild(create_attr_row(pr[0], pr[1], base[pr[0]]));
   });
-  elm.appendChild(prow);
-  elm.appendChild(plbl);
+  elm.appendChild(stat_grid);
+}
+
+function create_pts_text() {
+  var out = "Free stat points: " + CRE.left + " — all spent.";
+  if (CRE.left > 0) out = "Free stat points: " + CRE.left + " — tap the + beside a stat below.";
+  return out;
+}
+
+function create_attr_row(skey, lbl, base_val) {
+  var li = elv("div", "li statli");
+  var row = elv("div", "row");
+  row.appendChild(elv("span", "nm", lbl));
+  row.appendChild(elv("span", "sp"));
+  row.appendChild(elv("span", "mini", "base " + base_val + " + added " + CRE.pts[skey] + " = " + (base_val + CRE.pts[skey])));
+  var minus = elv("button", "statplus", "−");
+  minus.title = "Remove an added point from " + lbl;
+  var val = elv("b", "attradd", String(CRE.pts[skey]));
+  var plus = elv("button", "statplus pri", "+");
+  plus.title = "Add a point to " + lbl;
+  var sync = () => {
+    val.textContent = String(CRE.pts[skey]);
+    row.children[2].textContent = "base " + base_val + " + added " + CRE.pts[skey] + " = " + (base_val + CRE.pts[skey]);
+    minus.disabled = CRE.pts[skey] <= 0;
+    plus.disabled = CRE.left <= 0;
+    var lbl_el = document.querySelector(".create .ptslbl");
+    if (lbl_el) lbl_el.textContent = create_pts_text();
+  };
+  minus.onclick = () => {
+    if (CRE.pts[skey] <= 0) return;
+    CRE.pts[skey]--;
+    CRE.left++;
+    sync();
+  };
+  plus.onclick = () => {
+    if (CRE.left <= 0) return;
+    CRE.pts[skey]++;
+    CRE.left--;
+    sync();
+  };
+  row.appendChild(minus);
+  row.appendChild(val);
+  row.appendChild(plus);
+  li.appendChild(row);
+  sync();
+  return li;
+}
+
+function create_skill_row(sd, mode) {
+  var li = elv("div", "li treecell");
+  var row = elv("div", "row");
+  var ic = ["warn", "#dfa63f"];
+  if (sd.kind != "negative") ic = skill_icon(sd.id);
+  row.appendChild(icon_el(ic[0], 15, ic[1]));
+  row.appendChild(elv("span", "nm", sd.name));
+  row.appendChild(elv("span", "sp"));
+  var kind_txt = "DRAWBACK";
+  if (sd.kind == "active") kind_txt = "ACTIVE";
+  else if (sd.kind == "passive") kind_txt = "PASSIVE";
+  var kind_tag = elv("span", "tag", kind_txt);
+  row.appendChild(kind_tag);
+  var taken = mode == "taken" || CRE.skills.indexOf(sd.id) >= 0;
+  var bt_cls = null;
+  if (taken) bt_cls = "pri";
+  var bt_txt = "Take";
+  if (mode == "granted") bt_txt = "Granted";
+  else if (taken) bt_txt = "Taken";
+  var bt = elv("button", bt_cls, bt_txt);
+  if (mode == "granted" || mode == "taken") bt.disabled = true;
+  bt.onclick = () => {
+    var idx = CRE.skills.indexOf(sd.id);
+    if (idx >= 0) {
+      CRE.skills.splice(idx, 1);
+      create_render();
+      return;
+    }
+    if (sd.cost > 0 && create_skill_left() < sd.cost) {
+      notify("Not enough skill points — pick a drawback to gain more.");
+      return;
+    }
+    CRE.skills.push(sd.id);
+    create_render();
+  };
+  row.appendChild(bt);
+  li.appendChild(row);
+  var cost_txt = "";
+  var point_unit = " skill point";
+  if (sd.cost != 1) point_unit = " skill points";
+  if (mode == "granted") cost_txt = "Granted by your class.";
+  else if (sd.cost < 0) cost_txt = "Grants +" + -sd.cost + " skill points.";
+  else cost_txt = "Costs " + sd.cost + point_unit + ".";
+  li.appendChild(elv("div", "ds", cost_txt + " " + sd.txt));
+  return li;
 }
 
 function create_step_skills(elm) {
@@ -482,68 +614,36 @@ function create_step_skills(elm) {
     elv(
       "div",
       "mini",
-      "Positive skills cost skill points. Negative skills (drawbacks) grant skill points you can spend later in the skill tree. Your class already grants its own kit.",
+      "Active skills cost skill points and can be cast in battle. Passives work forever once taken. Drawbacks grant extra skill points you can spend later in the skill tree. Your class already grants its own kit.",
     ),
   );
   var sel_c = POOLS.classes.find((wx) => wx.id == CRE.cls);
   var granted_ids = [];
   if (sel_c) {
-    var names = (sel_c.skills || []).map((text) => text.name).join(" · ");
-    var pass = "";
-    if (sel_c.passive) pass = sel_c.passive.name;
-    var kit_txt = names;
-    if (pass) kit_txt = names + " + passive " + pass;
-    elm.appendChild(elv("div", "mini", "Class kit: " + kit_txt));
     (sel_c.skills || []).forEach((gsk) => granted_ids.push(gsk.id));
     if (sel_c.passive) granted_ids.push(sel_c.passive.id);
+    var names = (sel_c.skills || []).map((text) => text.name).join(" · ");
+    var kit_txt = "Active: " + (names || "none");
+    if (sel_c.passive) kit_txt += " · Passive: " + sel_c.passive.name;
+    elm.appendChild(elv("div", "mini", "Class kit: " + kit_txt));
   }
   var groups = [
-    { kind: "active", title: "Active skills (cost points)" },
-    { kind: "passive", title: "Passive talents (cost points)" },
-    { kind: "negative", title: "Drawbacks (grant points)" },
+    { kind: "active", title: "Active skills (cost points)", key: "skills_active" },
+    { kind: "passive", title: "Passive talents (cost points)", key: "skills_passive" },
+    { kind: "negative", title: "Drawbacks (grant points)", key: "skills_negative" },
   ];
   groups.forEach((grp) => {
-    elm.appendChild(elv("h3", "sh", grp.title));
-    var grid = elv("div", "cgrid");
+    var rows = [];
     DATA.start_skills.forEach((sd) => {
       if (sd.kind != grp.kind) return;
-      var granted = granted_ids.indexOf(sd.id) >= 0;
-      var card = elv("button", "card");
-      var on = CRE.skills.indexOf(sd.id) >= 0;
-      if (on) card.classList.add("sel");
-      if (granted) card.classList.add("off");
-      var cost_txt = "";
-      if (sd.cost < 0) cost_txt = "+" + -sd.cost + " points";
-      else {
-        var unit = "point";
-        if (sd.cost != 1) unit = "points";
-        cost_txt = sd.cost + " " + unit;
-      }
-      card.appendChild(elv("div", "cn", sd.name));
-      card.appendChild(elv("div", "cd", sd.txt));
-      if (granted) card.appendChild(elv("div", "cd", "Granted by your class"));
-      else card.appendChild(elv("div", "cd", cost_txt));
-      card.onclick = () => {
-        if (granted) {
-          notify("Already granted by your class.");
-          return;
-        }
-        var idx = CRE.skills.indexOf(sd.id);
-        if (idx >= 0) {
-          CRE.skills.splice(idx, 1);
-          create_render();
-          return;
-        }
-        if (sd.cost > 0 && create_skill_left() < sd.cost) {
-          notify("Not enough skill points — pick a drawback to gain more.");
-          return;
-        }
-        CRE.skills.push(sd.id);
-        create_render();
-      };
-      grid.appendChild(card);
+      rows.push(create_skill_row(sd, "pick"));
     });
-    elm.appendChild(grid);
+    if (!rows.length) return;
+    var box = create_collapse(grp.title, grp.key, create_render);
+    var grid = elv("div", "treegrid");
+    rows.forEach((rw) => grid.appendChild(rw));
+    box.body.appendChild(grid);
+    elm.appendChild(box.wrap);
   });
 }
 
@@ -638,7 +738,7 @@ function create_step_review(elm) {
   var base = create_base();
   var sum = elv("div", "li");
   sum.appendChild(elv("div", "ds", "Name: " + ((CRE.name || "").trim() || "generated at run start")));
-  sum.appendChild(elv("div", "ds", "Sex: " + sex_label(CRE.sex) + " · Age: " + CRE.age + " (" + age_band(CRE.age).name + ")"));
+  sum.appendChild(elv("div", "ds", "Gender: " + sex_label(CRE.sex) + " · Age: " + CRE.age + " (" + age_band(CRE.age).name + ")"));
   sum.appendChild(elv("div", "ds", "Body: " + DATA.bodies[CRE.body].name + " (" + DATA.bodies[CRE.body].kg + " kg) · Portrait: " + CRE.icon));
   var tmp_r = POOLS.races.find((wx) => wx.id == CRE.race);
   var tmp_c = POOLS.classes.find((wx) => wx.id == CRE.cls);
@@ -650,8 +750,9 @@ function create_step_review(elm) {
   var cls_nm = CRE.cls;
   if (tmp_c) cls_nm = tmp_c.name;
   sum.appendChild(elv("div", "ds", "Race: " + race_nm + " · Origin: " + org_nm));
-  sum.appendChild(elv("div", "ds", "Class: " + cls_nm));
-  if (tmp_c && tmp_c.passive) sum.appendChild(elv("div", "ds", "Class passive: " + tmp_c.passive.name + " — " + tmp_c.passive.desc));
+  elm.appendChild(sum);
+  elm.appendChild(elv("h3", "sh", "Attributes"));
+  var stat_grid = elv("div", "statg");
   [
     ["str", "STR"],
     ["agi", "AGI"],
@@ -659,21 +760,48 @@ function create_step_review(elm) {
     ["vit", "VIT"],
     ["luk", "LUK"],
   ].forEach((pr) => {
-    sum.appendChild(
-      elv("div", "ds", pr[1] + ": base " + base[pr[0]] + " + added " + CRE.pts[pr[0]] + " = " + (base[pr[0]] + CRE.pts[pr[0]])),
+    var li = elv("div", "li statli");
+    var row = elv("div", "row");
+    row.appendChild(elv("span", "nm", pr[1]));
+    row.appendChild(elv("span", "sp"));
+    row.appendChild(
+      elv("b", null, String(base[pr[0]] + CRE.pts[pr[0]])),
     );
+    li.appendChild(row);
+    li.appendChild(
+      elv("div", "ds", "base " + base[pr[0]] + " + added " + CRE.pts[pr[0]]),
+    );
+    stat_grid.appendChild(li);
   });
-  var picked = CRE.skills.map((sid) => {
+  elm.appendChild(stat_grid);
+  elm.appendChild(elv("h3", "sh", "Class kit"));
+  var kit_box = elv("div", "li");
+  if (tmp_c) {
+    (tmp_c.skills || []).forEach((gsk) => {
+      kit_box.appendChild(elv("div", "ds", "Active skill: " + gsk.name + " (" + gsk.mp + " mp) — " + gsk.txt));
+    });
+    if (tmp_c.passive)
+      kit_box.appendChild(elv("div", "ds", "Passive: " + tmp_c.passive.name + " — " + tmp_c.passive.desc));
+  }
+  elm.appendChild(kit_box);
+  elm.appendChild(elv("h3", "sh", "Starting skills"));
+  var sk_box = elv("div", "treegrid");
+  var picked = [];
+  CRE.skills.forEach((sid) => {
     var sd = start_skill_def(sid);
-    if (!sd) return sid;
-    var tag = sd.kind;
-    if (sd.cost < 0) tag = "drawback";
-    return sd.name + " (" + tag + ")";
+    if (!sd) return;
+    picked.push(sd);
+    sk_box.appendChild(create_skill_row(sd, "taken"));
   });
-  var skill_txt = "none";
-  if (picked.length) skill_txt = picked.join(", ");
-  sum.appendChild(elv("div", "ds", "Starting skills: " + skill_txt));
-  elm.appendChild(sum);
+  if (tmp_c) {
+    (tmp_c.skills || []).forEach((gsk) => {
+      var fake = { id: gsk.id, name: gsk.name, kind: "active", cost: 0, txt: gsk.txt + " (mp " + gsk.mp + ")" };
+      sk_box.appendChild(create_skill_row(fake, "granted"));
+    });
+  }
+  if (!sk_box.children.length)
+    elm.appendChild(elv("div", "mini", "No extra starting skills — your class kit carries the run."));
+  else elm.appendChild(sk_box);
   elm.appendChild(elv("h3", "sh", "World seed (optional)"));
   var seed = elv("input");
   seed.placeholder = "leave blank for random";
@@ -714,8 +842,11 @@ function template_screen(mode, sel_id) {
   app.innerHTML = "";
   var tpls = template_list();
   var md = mode_def(mode);
-  var sel = sel_id || null;
-  if (!tpls.some((row) => row.id == sel)) sel = tpls.length ? tpls[0].id : null;
+  var sel = sel_id || "new";
+  if (sel != "new" && !tpls.some((row) => row.id == sel)) {
+    sel = "new";
+    if (tpls.length) sel = tpls[0].id;
+  }
   var elm = elv("div", "create create1 modewide");
   var h1 = elv("h1");
   h1.innerHTML = "CHOOSE <span>A CHARACTER</span>";
@@ -724,9 +855,17 @@ function template_screen(mode, sel_id) {
     elv("div", "sub", "Run a character you already designed for " + md.name + " mode, or start a new design. Templates keep name, look, race, origin, class, stats and skills."),
   );
   var wall = elv("div", "modewall");
+  var new_card = elv("button", "modecard");
+  var ntop = elv("div", "mctop");
+  var nic = elv("div", "mcicon");
+  nic.appendChild(icon_el("edit", 26));
+  ntop.appendChild(nic);
+  ntop.appendChild(elv("div", "mcname", "New character"));
+  new_card.appendChild(ntop);
+  new_card.appendChild(elv("div", "mcdesc", "Design a brand-new character from scratch for this run."));
+  wall.appendChild(new_card);
   tpls.forEach((tpl) => {
     var card = elv("button", "modecard tplcard");
-    if (tpl.id == sel) card.classList.add("sel");
     var top = elv("div", "mctop");
     var ic = elv("div", "mcicon");
     ic.appendChild(icon_el(tpl.icon || "comp", 26));
@@ -755,33 +894,41 @@ function template_screen(mode, sel_id) {
     };
     act_row.appendChild(del);
     card.appendChild(act_row);
-    card.onclick = () => template_screen(mode, tpl.id);
     wall.appendChild(card);
   });
-  var new_card = elv("button", "modecard");
-  var ntop = elv("div", "mctop");
-  var nic = elv("div", "mcicon");
-  nic.appendChild(icon_el("edit", 26));
-  ntop.appendChild(nic);
-  ntop.appendChild(elv("div", "mcname", "New character"));
-  new_card.appendChild(ntop);
-  new_card.appendChild(elv("div", "mcdesc", "Design a brand-new character from scratch for this run."));
-  new_card.onclick = () => create_screen(mode);
-  wall.appendChild(new_card);
   elm.appendChild(wall);
   var btnrow = elv("div", "btnrow modewidebtns");
   var back = elv("button", null, "Back");
   back.onclick = new_run_screen;
   btnrow.appendChild(back);
   var sel_tpl = null;
-  if (sel) sel_tpl = tpls.find((row) => row.id == sel);
-  if (sel_tpl) {
-    var go = elv("button", "pri", "Begin: " + (sel_tpl.name || "Unnamed design"));
-    go.onclick = () => template_begin(mode, sel_tpl);
-    btnrow.appendChild(go);
-  }
+  if (sel != "new") sel_tpl = tpls.find((row) => row.id == sel);
+  var go = elv("button", "pri");
+  go.appendChild(elv("span", null, "Begin"));
+  var set_sel = (id) => {
+    sel = id;
+    sel_tpl = sel == "new" ? null : tpls.find((row) => row.id == sel);
+    var cards = wall.querySelectorAll(".modecard");
+    cards.forEach((wx) => wx.classList.remove("sel"));
+    var hit = new_card;
+    if (sel_tpl) hit = cards[tpls.indexOf(sel_tpl) + 1];
+    if (hit) hit.classList.add("sel");
+    var go_txt = "Begin: New character";
+    if (sel_tpl) go_txt = "Begin: " + (sel_tpl.name || "Unnamed design");
+    go.firstChild.textContent = go_txt;
+  };
+  new_card.onclick = () => set_sel("new");
+  Array.prototype.forEach.call(wall.querySelectorAll(".modecard.tplcard"), (card, ci) => {
+    card.onclick = () => set_sel(tpls[ci] ? tpls[ci].id : "new");
+  });
+  go.onclick = () => {
+    if (sel_tpl) template_begin(mode, sel_tpl);
+    else create_screen(mode);
+  };
+  btnrow.appendChild(go);
   elm.appendChild(btnrow);
   app.appendChild(elm);
+  set_sel(sel);
 }
 
 function template_begin(mode, tpl) {
@@ -918,3 +1065,11 @@ function random_run_opts(seed_val) {
     ex: { icon: r_icon, name: "", pts: r_pts, body: r_body, age: r_age, sex: r_sex, skills: r_skills },
   };
 }
+
+UI.cre_c = {
+  attrs_notes: false,
+  skills_active: true,
+  skills_passive: true,
+  skills_negative: true,
+  kit: true,
+};

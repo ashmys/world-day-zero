@@ -345,7 +345,7 @@ function stance_ring(fac) {
   var tmp_v = stance(fac, "player");
   if (tmp_v < 0) return { col: "#ff5a4a", w: 2, a: 1 };
   if (tmp_v > 0) return { col: "#7fd89a", w: 2, a: 0.95 };
-  return { col: "#e8ecf2", w: 1.2, a: 0.3 };
+  return { col: "#e8ecf2", w: 1.6, a: 0.9 };
 }
 
 function stance_ring_ent(ent) {

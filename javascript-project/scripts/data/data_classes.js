@@ -19,11 +19,7 @@ DATA.classes = [
     grows: { str: 2, agi: 1, vit: 1 },
     stats: { def: 1 },
     passive: { id: "poise", name: "Blade Poise", desc: "+1 defense. Long hours of drill keep your footing." },
-    skills: [
-      { id: "strike", name: "Power Strike", mp: 4, txt: "Heavy blow, x1.8 dmg" },
-      { id: "guard", name: "Guard Stance", mp: 3, txt: "Def +4 for 5 turns" },
-      { id: "whirl", name: "Whirl", mp: 5, txt: "Spin: hits every adjacent foe" },
-    ],
+    skills: [{ id: "strike", name: "Power Strike", mp: 4, txt: "Heavy blow, x1.8 dmg" }],
   },
   {
     id: "mage",
@@ -34,11 +30,7 @@ DATA.classes = [
     grows: { int: 3, agi: 1 },
     stats: {},
     passive: { id: "font", name: "Arcane Font", desc: "+4 max MP. Magic pools where you stand." },
-    skills: [
-      { id: "bolt", name: "Astral Bolt", mp: 5, txt: "Ranged magic hit, range 4" },
-      { id: "ward", name: "Mana Ward", mp: 4, txt: "Shield absorbs 12 dmg" },
-      { id: "flamewave", name: "Flame Wave", mp: 6, txt: "Directional wave, 3 tiles, hits all in line" },
-    ],
+    skills: [{ id: "bolt", name: "Astral Bolt", mp: 5, txt: "Ranged magic hit, range 4" }],
   },
   {
     id: "rogue",
@@ -49,10 +41,7 @@ DATA.classes = [
     grows: { agi: 2, str: 1, luk: 1 },
     stats: {},
     passive: { id: "edge", name: "Keen Instinct", desc: "+5% critical chance. You see the soft spots." },
-    skills: [
-      { id: "venom", name: "Venom Edge", mp: 4, txt: "Hit and poison the foe" },
-      { id: "shadow", name: "Shadow Step", mp: 3, txt: "Blink 3 tiles away" },
-    ],
+    skills: [{ id: "venom", name: "Venom Edge", mp: 4, txt: "Hit and poison the foe" }],
   },
   {
     id: "mystic",
@@ -63,10 +52,7 @@ DATA.classes = [
     grows: { int: 2, vit: 2 },
     stats: {},
     passive: { id: "trance", name: "Still Mind", desc: "+3 max MP and +2% dodge." },
-    skills: [
-      { id: "soulpalm", name: "Soul Palm", mp: 5, txt: "Soul strike, ignores def" },
-      { id: "meditate", name: "Meditate", mp: 0, txt: "Restore MP each turn" },
-    ],
+    skills: [{ id: "soulpalm", name: "Soul Palm", mp: 5, txt: "Soul strike, ignores def" }],
   },
   {
     id: "monk",
@@ -77,10 +63,7 @@ DATA.classes = [
     grows: { vit: 2, str: 1, agi: 1 },
     stats: {},
     passive: { id: "ironframe", name: "Iron Frame", desc: "+8 max HP. Flesh tempered like steel." },
-    skills: [
-      { id: "palm", name: "Iron Palm", mp: 3, txt: "Strike, may stun" },
-      { id: "calm", name: "Inner Calm", mp: 0, txt: "Heal yourself a little" },
-    ],
+    skills: [{ id: "palm", name: "Iron Palm", mp: 3, txt: "Strike, may stun" }],
   },
   {
     id: "hunter",
@@ -91,10 +74,7 @@ DATA.classes = [
     grows: { agi: 2, str: 1, vit: 1 },
     stats: { atk: 1 },
     passive: { id: "firstshot", name: "First Shot", desc: "Opening strikes after a quiet spell hit +40%." },
-    skills: [
-      { id: "aim", name: "Precise Shot", mp: 4, txt: "Ranged hit, range 5" },
-      { id: "track", name: "Track Prey", mp: 2, txt: "Mark nearby enemies" },
-    ],
+    skills: [{ id: "aim", name: "Precise Shot", mp: 4, txt: "Ranged hit, range 5" }],
   },
   {
     id: "cleric",
@@ -105,10 +85,7 @@ DATA.classes = [
     grows: { int: 2, vit: 2 },
     stats: {},
     passive: { id: "bless", name: "Blessing", desc: "Faith mends 1 HP each turn while hurt." },
-    skills: [
-      { id: "mend", name: "Mend", mp: 5, txt: "Heal 18 + INT" },
-      { id: "smite", name: "Smite", mp: 4, txt: "Holy dmg to adjacent" },
-    ],
+    skills: [{ id: "mend", name: "Mend", mp: 5, txt: "Heal 18 + INT" }],
   },
   {
     id: "summon",
@@ -119,10 +96,7 @@ DATA.classes = [
     grows: { int: 2, agi: 2 },
     stats: {},
     passive: { id: "spiritbond", name: "Spirit Bond", desc: "+3 max MP. The echo answers readily." },
-    skills: [
-      { id: "echo", name: "Echo Blade", mp: 6, txt: "A spirit strikes for 4 turns" },
-      { id: "drain", name: "Siphon", mp: 4, txt: "Drain HP from a foe" },
-    ],
+    skills: [{ id: "echo", name: "Echo Blade", mp: 6, txt: "A spirit strikes for 4 turns" }],
   },
   {
     id: "farmer",
@@ -316,6 +290,7 @@ DATA.age_bands = [
 DATA.origins = [
   {
     id: "reborn",
+    icon: "skull",
     name: "Reborn",
     mods: { luk: 1 },
     fx: { xp: 1.15 },
@@ -323,6 +298,7 @@ DATA.origins = [
   },
   {
     id: "summon",
+    icon: "adventurer",
     name: "Summoned Hero",
     mods: { str: 1, agi: 1 },
     fx: { fame: 1 },
@@ -330,6 +306,7 @@ DATA.origins = [
   },
   {
     id: "novel",
+    icon: "librarian",
     name: "Storybound",
     mods: { int: 2 },
     fx: { known: 1 },
@@ -337,6 +314,7 @@ DATA.origins = [
   },
   {
     id: "regress",
+    icon: "moon",
     name: "Regressor",
     mods: { agi: 1, luk: 1 },
     fx: { gold: 60 },
@@ -344,6 +322,7 @@ DATA.origins = [
   },
   {
     id: "system",
+    icon: "comp",
     name: "System Bound",
     mods: { int: 1, vit: 1 },
     fx: { fame: 2 },
@@ -351,6 +330,7 @@ DATA.origins = [
   },
   {
     id: "accursed",
+    icon: "spider",
     name: "Accursed",
     mods: { str: 1 },
     fx: { hp_mul: 0.88, crit: 8 },
@@ -358,6 +338,7 @@ DATA.origins = [
   },
   {
     id: "fallen",
+    icon: "king",
     name: "Fallen God",
     lock: "end3",
     mods: { str: 1, agi: 1, int: 1, vit: 1 },
@@ -366,6 +347,7 @@ DATA.origins = [
   },
   {
     id: "gatecrash",
+    icon: "rift",
     name: "Gatecrasher",
     lock: "deep10",
     mods: { agi: 1, int: 1 },

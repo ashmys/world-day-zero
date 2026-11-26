@@ -2,7 +2,7 @@
 
 "Unknown World" — open-world turn-based roguelike RPG in vanilla HTML/CSS/JS. No frameworks, no
 build step, no dependencies: double-click `index.html` and it runs from `file://`. Deliverable is
-this folder. Current version: v1.51.0 (see `docs/changelogs/v1.51.0.md`).
+this folder. Current version: v0.1.3 (see `docs/changelogs/v0.1.3.md`). Minor bumps land with every dev iteration; the player calls the majors.
 
 ## Hard rules
 
@@ -31,7 +31,7 @@ this folder. Current version: v1.51.0 (see `docs/changelogs/v1.51.0.md`).
    `tests/suites/reg/reg_<version>.js` suite for behavioral changes.
 9. Regression suites follow the changelog policy: keep the LAST 3 VERSIONS only (plus
    `tests/suites/reg/reg_legacy.js`, the module that melted still-true structural guards from
-   retired suites). When v1.52 lands, delete reg_v148 and fold any still-relevant checks into
+   retired suites). When the next version lands, delete reg_v150 and fold any still-relevant checks into
    reg_legacy or the new suite. Version-specific dev probes follow the same rule.
 10. Suite top-level statements run ONCE per process against the preflight world — any probe that
     must match a section's `sys_world(seed)` capture belongs INSIDE that section, never at file

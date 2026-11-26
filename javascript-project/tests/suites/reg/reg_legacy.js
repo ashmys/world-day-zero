@@ -408,3 +408,419 @@ function legacy_garbage_light_buffers() {
   for (lg_idx = 3; lg_idx < REN.light_warm_img.data.length; lg_idx += 4) REN.light_warm_img.data[lg_idx] = 173;
   for (lg_idx = 3; lg_idx < REN.light_rift_img.data.length; lg_idx += 4) REN.light_rift_img.data[lg_idx] = 173;
 }
+
+suite("regression", "v1.49.0 guards melted from reg_v149");
+section("v1.49 guards: light scratch keeps tile rows aligned when the cap outgrew the window");
+sys_world("reg149-stride-legacy");
+go_wild();
+var lg_hero_149 = hero();
+lg_hero_149.torch_on = 1;
+fov();
+fog_touch();
+light_grid_reset();
+REN.light_ctx = legacy_fake_light_ctx();
+var lg_vw_149 = REN.vw;
+var lg_vh_149 = REN.vh;
+var lg_zoom_149 = REN.zoom;
+REN.vw = 640;
+REN.vh = 400;
+REN.zoom = 26;
+REN.cam = { x: lg_hero_149.pos.x + 0.5, y: lg_hero_149.pos.y + 0.5 };
+var lg_tx0_149 = Math.floor(REN.cam.x - REN.vw / (2 * REN.zoom)) - 2;
+var lg_ty0_149 = Math.floor(REN.cam.y - REN.vh / (2 * REN.zoom)) - 2;
+var lg_tw_149 = Math.ceil(REN.cam.x + REN.vw / (2 * REN.zoom)) + 2 - lg_tx0_149 + 1;
+var lg_th_149 = Math.ceil(REN.cam.y + REN.vh / (2 * REN.zoom)) + 2 - lg_ty0_149 + 1;
+REN.light_scr = {};
+REN.light_sctx = { putImageData: function () {} };
+legacy_garbage_light_buffers();
+REN.light_cap_w = 72;
+REN.light_cap_h = 56;
+REN.draw_light(night_dark(), 5000);
+var lg_stride_lit = 0;
+var lg_sheared = 0;
+var lg_stale = 0;
+for (var lg_li = 0; lg_li < LIGHT_N; lg_li++) {
+  var lg_lx = LIGHT_IX[lg_li];
+  if (lg_lx < lg_tx0_149 || lg_lx > lg_tx0_149 + lg_tw_149 - 1) continue;
+  var lg_ly = LIGHT_IY[lg_li];
+  if (lg_ly < lg_ty0_149 || lg_ly > lg_ty0_149 + lg_th_149 - 1) continue;
+  if (LIGHT_LV[lg_li] <= 0.2) continue;
+  var lg_real = (lg_ly - lg_ty0_149) * REN.light_cap_w + (lg_lx - lg_tx0_149);
+  if (REN.light_img.data[lg_real * 4 + 3] > 0) lg_stride_lit++;
+  if (lg_ly - lg_ty0_149 >= 2) {
+    var lg_old = (lg_ly - lg_ty0_149) * lg_tw_149 + (lg_lx - lg_tx0_149);
+    if (lg_old != lg_real && REN.light_img.data[lg_old * 4 + 3] > 0 && LIGHT_LV[lg_li] > 0.5) lg_sheared++;
+  }
+}
+ok(lg_stride_lit > 20, "lit tiles land on the real ImageData stride (" + lg_stride_lit + " sampled)");
+eq(lg_sheared, 0, "no lit tile value survives at the old stride-tw offset");
+for (var lg_si = 3; lg_si < REN.light_cap_w * lg_th_149 * 4; lg_si += 4) {
+  if (REN.light_img.data[lg_si] == 173) lg_stale++;
+}
+eq(lg_stale, 0, "the whole blitted window across the cap width is cleared first");
+REN.light_ctx = null;
+REN.light_img = null;
+REN.light_warm_img = null;
+REN.light_rift_img = null;
+REN.light_scr = null;
+REN.light_sctx = null;
+REN.light_cap_w = 0;
+REN.light_cap_h = 0;
+REN.light_on = false;
+REN.light_cam = null;
+REN.vw = lg_vw_149;
+REN.vh = lg_vh_149;
+REN.zoom = lg_zoom_149;
+section("v1.49 guards: work swings nudge a tenth of a tile");
+var lg_tw_src = script_src("game/tilework.js");
+ok(lg_tw_src.indexOf("ent_lunge_start(hero_ent, hero_ent.pos.x, hero_ent.pos.y, wx, wy, swing_ms + 80, 0.1)") >= 0, "work swings nudge a tenth of a tile instead of half");
+ok(script_src("game/fx.js").indexOf("var rr = 0.42;") >= 0, "the default lunge reach stays under half a tile");
+
+suite("regression", "v1.50.0 guards melted from reg_v150");
+section("v1.50 guards: view radius is fixed and only the settings dial moves it");
+var lg_rad_saved_150 = SET.view_rad;
+sys_world("reg-legacy-view-1");
+SET.view_rad = 20;
+eq(view_range(), 20, "dial 20 gives a 20 tile reveal radius");
+SET.view_rad = 56;
+eq(view_range(), 56, "dial 56 gives a 56 tile reveal radius");
+REN.zoom = 3;
+REN.vw = 1400;
+REN.vh = 900;
+eq(view_range(), 56, "zooming out never grows the fixed radius");
+REN.zoom = 40;
+REN.vw = 320;
+REN.vh = 240;
+eq(view_range(), 56, "zooming in never shrinks the fixed radius");
+REN.zoom = 26;
+REN.vw = 640;
+REN.vh = 400;
+SET.view_rad = lg_rad_saved_150;
+ok(script_src("game/world_view.js").indexOf("SET.view_rad") >= 0, "the reveal radius reads the settings dial");
+ok(script_src("ui/ui_mods.js").indexOf("view_rad", script_src("ui/ui_mods.js").indexOf("Render distance")) >= 0, "the Render distance dial stays in settings");
+
+var view_src_151 = script_src("game/world_view.js");
+var render_src_151 = script_src("ui/render.js");
+var input_src_151 = script_src("ui/input_keys.js");
+var core_src_151 = script_src("core/core.js");
+var ui_src_151 = script_src("ui/ui.js");
+var css_main_151 = css_src("css/main.css");
+var glyph_src_151 = script_src("data/data_glyph.js");
+var saved_rad_151 = SET.view_rad;
+var saved_dps_151 = SET.dyn_fps;
+var saved_font_151 = SET.font_size;
+var saved_short_151 = (SET.shortcuts || []).slice();
+var probe_hl_foe = null;
+var probe_hl_item = null;
+
+suite("regression", "v1.51.0 guards melted from reg_v151");
+section("dynamic fps saver defaults off and gates the low-fps path");
+eq(SET.dyn_fps, false, "dynamic fps saver is off by default");
+eq(fps_low(), false, "fps_low stays false while the saver is off");
+SET.dyn_fps = true;
+eq(fps_low(), false, "fps_low stays false while the tab is visible and focused");
+FPS.vis = false;
+eq(fps_low(), true, "a hidden page drops to the saver path while the saver is on");
+FPS.vis = true;
+SET.dyn_fps = false;
+eq(fps_low(), false, "turning the saver off restores full-rate scheduling");
+ok(core_src_151.indexOf("dyn_fps: false") >= 0, "the off default lives in the settings defaults");
+ok(core_src_151.indexOf("if (!SET.dyn_fps) return false;") >= 0, "fps_low gates on the saver dial first");
+ok(css_main_151.indexOf("logtoggle") >= 0 && css_main_151.indexOf("var(--lbh, 88px)") >= 0, "the log strip keeps its layout vars");
+section("font size dial scales the interface text");
+eq(SET.font_size, 1, "font size defaults to 100 percent");
+SET.font_size = 1.3;
+font_size_sync();
+eq(document.documentElement.style.getPropertyValue("--fs"), "1.3", "font_size_sync writes the --fs var");
+SET.font_size = 4;
+font_size_sync();
+near(parseFloat(document.documentElement.style.getPropertyValue("--fs")), 1.6, 0.001, "font size clamps at 160 percent");
+SET.font_size = 1;
+font_size_sync();
+eq(document.documentElement.style.getPropertyValue("--fs"), "", "the --fs var clears at 100 percent");
+ok(css_main_151.indexOf("font-size: calc(") >= 0, "stylesheet font sizes scale with --fs");
+ok(core_src_151.indexOf("function font_size_sync") >= 0, "font_size_sync exists");
+section("shortcut keys stop at the title screen");
+sys_world("reg151-keys-1");
+STATE.phase = "menu";
+UI.started = false;
+
+var acts_151 = 0;
+
+var orig_act_151 = global.player_act;
+
+global.player_act = function () {
+  acts_151++;
+};
+KEYS.on_key({ key: "m", preventDefault: function () {} });
+KEYS.on_key({ key: "w", preventDefault: function () {} });
+eq(acts_151, 0, "game keys no-op while phase is menu");
+STATE.phase = "play";
+UI.started = true;
+KEYS.on_key({ key: "w", preventDefault: function () {} });
+ok(acts_151 > 0, "game keys act again once the run is live");
+global.player_act = orig_act_151;
+ok(input_src_151.indexOf('STATE.phase != "play" || UI.started === false') >= 0, "the key gate checks the play phase");
+ok(input_src_151.indexOf('ev.key == "Alt"') >= 0, "Alt toggles the sight marks from the keyboard");
+section("sight marks toggle and classify tiles");
+eq(HIGHLIGHT.on, false, "sight marks start off");
+inspect_toggle();
+eq(HIGHLIGHT.on, true, "inspect_toggle turns marks on");
+inspect_toggle();
+eq(HIGHLIGHT.on, false, "inspect_toggle turns marks off");
+go_wild();
+probe_hl_foe = null;
+for (var hl_i = 0; hl_i < WORLD.mobs.length && !probe_hl_foe; hl_i++) {
+  var hl_m = WORLD.mobs[hl_i];
+  if (hl_m.hp > 0 && (stance(hl_m.fac, "player") < 0 || hl_m.player_aggressor)) probe_hl_foe = hl_m;
+}
+ok(!!probe_hl_foe, "a hostile exists to classify");
+probe_hl_foe.mark = 0;
+probe_hl_foe.x = hero().pos.x + 1;
+probe_hl_foe.y = hero().pos.y;
+fov();
+eq(mark_tile_kind(probe_hl_foe.x, probe_hl_foe.y, mark_foe_set(probe_hl_foe.x - 2, probe_hl_foe.y - 2, probe_hl_foe.x + 2, probe_hl_foe.y + 2)), "foe", "a hostile tile marks as foe");
+WORLD.ground.push({ kind: "item", x: probe_hl_foe.x + 1, y: probe_hl_foe.y + 1, it: gen_item(1, "use") });
+eq(mark_tile_kind(probe_hl_foe.x + 1, probe_hl_foe.y + 1, null), "item", "a ground pile marks as item");
+
+var hl_well = null;
+
+for (var hl_wy = -30; hl_wy <= 30 && !hl_well; hl_wy++)
+  for (var hl_wx = -30; hl_wx <= 30 && !hl_well; hl_wx++) {
+    if (tile_at(probe_hl_foe.x + hl_wx, probe_hl_foe.y + hl_wy) == "W") hl_well = { x: probe_hl_foe.x + hl_wx, y: probe_hl_foe.y + hl_wy };
+  }
+if (hl_well) eq(mark_tile_kind(hl_well.x, hl_well.y, null), "act", "a well marks as interactable");
+ok(render_src_151.indexOf("function ren_draw_marks") >= 0, "the renderer owns the marks pass");
+ok(render_src_151.indexOf("ren_draw_marks(ctx, ts, vw, vh, x0, y0, x1, y1);") >= 0, "draw_tiles calls the marks pass");
+ok(ui_src_151.indexOf('["mark", "mark", "Inspect"]') >= 0 || core_src_151.indexOf('["mark", "mark", "Inspect"]') >= 0, "the Inspect shortcut exists in the bar defs");
+ok(glyph_src_151.indexOf('"mark"') >= 0, "the marks icon is registered");
+section("shortcut panel: select to top, drag to reorder");
+SET.shortcuts = ["wait", "act", "skills", "inv"];
+
+var cur_bar_151 = shortcut_bar_get().slice();
+var at_151 = cur_bar_151.indexOf("map");
+
+if (at_151 >= 0) cur_bar_151.splice(at_151, 1);
+else cur_bar_151.unshift("map");
+shortcut_bar_set(cur_bar_151);
+eq(shortcut_bar_get()[0], "map", "selecting a shortcut moves it to the top of the bar");
+
+var dom_grid_151 = { querySelectorAll: function () { return []; } };
+
+shortcut_bar_apply_dom(dom_grid_151);
+eq(shortcut_bar_get()[0], "map", "an empty grid keeps the bar untouched");
+ok(ui_src_151.indexOf("shortcut_bar_move") < 0, "the arrow reorder helper is gone");
+ok(ui_src_151.indexOf('elv("button", null, "<")') < 0, "no arrow buttons render in the panel");
+ok(ui_src_151.indexOf("function shortcut_drag_start") >= 0, "rows drag to reorder");
+ok(ui_src_151.indexOf("function shortcut_bar_apply_dom") >= 0, "dropping a row writes the bar order from the grid");
+SET.shortcuts = saved_short_151;
+section("food merchant and general merchant are separate townsfolk");
+sys_world("reg151-shop-1");
+ok(BP.has("npc", "grocer"), "the grocer blueprint exists");
+eq(DATA.role_jobs.grocer.join(","), "merchant", "the grocer job maps to merchant");
+eq(DATA.npc_icon.grocer, "merch", "the grocer reuses the merchant icon");
+
+var g151 = gen_npc("grocer", hero().pos.x + 2, hero().pos.y);
+
+ok(g151.role == "grocer", "gen_npc spawns the grocer role");
+
+var gfood_151 = g151.stock.filter((it) => it && (it.feed > 0 || it.hydr > 0));
+
+ok(gfood_151.length >= 2, "the grocer opens with food and drink rows");
+
+var gtools_151 = g151.stock.filter((it) => it && it.tool);
+
+eq(gtools_151.length, 0, "the grocer does not stock tools");
+
+var m151 = gen_npc("merch", hero().pos.x + 4, hero().pos.y);
+
+m151.tn = "0_0_s98";
+m151.stock = [];
+add_npc(m151);
+STATE.turn = 1440;
+npc_stock_tick();
+eq(m151.stock.filter((it) => it && it.name == "ration").length, 0, "the general merchant does not restock the food market");
+food_market_restock(g151);
+ok(g151.stock.filter((it) => it && it.name == "ration").length >= 1, "the food market restock targets the grocer");
+
+var town_grocers_151 = [];
+
+town_npc_slots({ sx: 0, sy: 0, x: WORLD.towns[0].x, y: WORLD.towns[0].y, tier: town_tier(0, 0) }).forEach((slot) => {
+  if (slot.role == "grocer") town_grocers_151.push(slot);
+});
+eq(town_grocers_151.length, 1, "every town plans exactly one grocer slot");
+ok(script_src("game/needs.js").indexOf('shop_ent.role != "grocer"') >= 0, "hungry townfolk buy from the grocer");
+ok(script_src("game/desc.js").indexOf("general merchant") >= 0, "the general merchant gets its own description");
+section("sleeping closes the hero's eyes");
+sys_world("reg151-sleep-1");
+go_wild();
+SET.view_rad = saved_rad_151;
+eq(view_range(), saved_rad_151, "awake view range reads the dial");
+STATE.sleep = { kind: "camp", left: 100, hp0: hero().hp, done: 0 };
+eq(view_range(), 1, "sleeping drops the reveal radius to one tile");
+ok(view_src_151.indexOf("if (STATE && STATE.sleep) return 1;") >= 0, "view_range gates on the sleep chip");
+ok(render_src_151.indexOf("var asleep = !!(STATE && STATE.sleep);") >= 0, "the light carve skips while asleep");
+STATE.sleep = null;
+eq(view_range(), saved_rad_151, "waking restores the dial radius");
+SET.dyn_fps = saved_dps_151;
+SET.font_size = saved_font_151;
+SET.view_rad = saved_rad_151;
+
+suite("regression", "v1.52.0 guards melted from reg_v152");
+section("the marks toggle is called inspect and stays silent");
+var ui_src_152 = script_src("ui/ui.js");
+var input_src_152 = script_src("ui/input_keys.js");
+var core_src_152 = script_src("core/core.js");
+var render_src_152 = script_src("ui/render.js");
+var inspect_src_152 = script_src("ui/ui_inspect.js");
+var walk_src_152 = script_src("game/walk.js");
+var inputjs_src_152 = script_src("ui/input.js");
+var rdraw_src_152 = script_src("ui/render_draw.js");
+var rtex_src_152 = script_src("ui/render_tex.js");
+var wtown_src_152 = script_src("game/world_town.js");
+var toggle_body_152 = ui_src_152.slice(ui_src_152.indexOf("function inspect_toggle"));
+toggle_body_152 = toggle_body_152.slice(0, toggle_body_152.indexOf("\nfunction ", 1));
+ok(toggle_body_152.indexOf("notify(") < 0 && toggle_body_152.indexOf("log(") < 0, "toggling inspect pops no toast and writes no log line");
+ok(toggle_body_152.indexOf("HIGHLIGHT.on = !HIGHLIGHT.on") >= 0, "inspect_toggle flips the shared inspect flag");
+ok(input_src_152.indexOf('ev.key == "Alt"') >= 0 && input_src_152.indexOf("inspect_toggle();") >= 0, "Alt still toggles inspect from the keyboard");
+ok(core_src_152.indexOf('["mark", "mark", "Inspect"]') >= 0, "the bar shortcut is labelled Inspect");
+ok(core_src_152.indexOf('"Marks"') < 0 && ui_src_152.indexOf('"Marks"') < 0, "no Marks label remains in the shipped scripts");
+eq(HIGHLIGHT.on, false, "inspect starts off");
+sys_world("reg152-inspect-1");
+STATE.phase = "play";
+inspect_toggle();
+eq(HIGHLIGHT.on, true, "inspect_toggle turns the overlay on");
+inspect_toggle();
+eq(HIGHLIGHT.on, false, "inspect_toggle turns the overlay off");
+section("inspect classifies only functional tiles");
+sys_world("reg152-marks-1");
+go_wild();
+var mk_hero = hero();
+var mk_x = mk_hero.pos.x + 4,
+  mk_y = mk_hero.pos.y + 4;
+set_tile(mk_x, mk_y, "v");
+eq(mark_tile_kind(mk_x, mk_y, null), null, "natural water is never highlighted");
+set_tile(mk_x, mk_y, "w");
+eq(mark_tile_kind(mk_x, mk_y, null), null, "shallows are never highlighted");
+set_tile(mk_x, mk_y, "o");
+eq(mark_tile_kind(mk_x, mk_y, null), null, "ocean is never highlighted");
+set_tile(mk_x, mk_y, "r");
+eq(mark_tile_kind(mk_x, mk_y, null), null, "plain ruins are never highlighted");
+set_tile(mk_x, mk_y, "d");
+eq(mark_tile_kind(mk_x, mk_y, null), null, "lair floor with its skull deco is never highlighted");
+STATE.extra_objs = STATE.extra_objs || {};
+STATE.extra_objs[extra_obj_key(mk_x, mk_y)] = "skull";
+obj_at_cache_bump();
+eq(mark_tile_kind(mk_x, mk_y, null), null, "a skull object is never highlighted");
+STATE.extra_objs[extra_obj_key(mk_x, mk_y)] = "tree";
+obj_at_cache_bump();
+eq(mark_tile_kind(mk_x, mk_y, null), "obs", "a blocking tree still marks as an obstacle");
+STATE.extra_objs[extra_obj_key(mk_x, mk_y)] = "chest";
+obj_at_cache_bump();
+eq(mark_tile_kind(mk_x, mk_y, null), "act", "a chest object marks as interactable");
+set_tile(mk_x, mk_y, "W");
+eq(mark_tile_kind(mk_x, mk_y, null), "act", "a well marks as interactable");
+set_tile(mk_x, mk_y, "X");
+eq(mark_tile_kind(mk_x, mk_y, null), "act", "diggable ruins mark as lootable");
+set_tile(mk_x, mk_y, "D");
+eq(mark_tile_kind(mk_x, mk_y, null), "act", "a door marks as interactable");
+WORLD.ground.push({ kind: "item", x: mk_x, y: mk_y + 1, it: gen_item(1, "use") });
+eq(mark_tile_kind(mk_x, mk_y + 1, null), "item", "ground loot marks as an item");
+ok(render_src_152.indexOf("var MARK_ACT_CHARS = { A: 1, Y: 1, Z: 1, D: 1, E: 1, W: 1, c: 1, p: 1, P: 1, X: 1 };") >= 0, "the act tile set excludes water, ruins and lairs");
+ok(render_src_152.indexOf('UI.panel_open && UI.tab == "quests"') >= 0, "the quest map panel skips the marks pass");
+var marks_body_152 = render_src_152.slice(render_src_152.indexOf("function mark_batch_frame"));
+marks_body_152 = marks_body_152.slice(0, marks_body_152.indexOf("REN.init"));
+ok(marks_body_152.indexOf("beginPath") >= 0 && marks_body_152.indexOf("strokeRect") < 0, "marks draw as batched paths, not per-tile stroke calls");
+ok(marks_body_152.indexOf("VIS.get(wx + \",\" + wy)") >= 0 && marks_body_152.indexOf("lit_here(wx, wy)") >= 0, "the marks loop gates every tile on line of sight and light");
+section("town furniture opens as chests");
+sys_world("reg152-town-1");
+var t152 = WORLD.towns[0];
+ok(!!t152, "the probe world streams a town");
+ensure_area(t152.x, t152.y);
+var u152 = null;
+for (var uy152 = -40; uy152 <= 40 && !u152; uy152++)
+  for (var ux152 = -40; ux152 <= 40 && !u152; ux152++) {
+    var cx152 = t152.x + ux152,
+      cy152 = t152.y + uy152;
+    if (tile_at(cx152, cy152) != "u") continue;
+    if (ground_at(cx152, cy152) || mob_at(cx152, cy152) || npc_at(cx152, cy152)) continue;
+    if (STATE.town_chests && STATE.town_chests[extra_obj_key(cx152, cy152)]) continue;
+    u152 = { x: cx152, y: cy152 };
+  }
+ok(!!u152, "the town holds free furniture tiles");
+ok(obj_at(u152.x, u152.y) && obj_at(u152.x, u152.y).k == "chest", "a furniture tile holds a real chest object");
+var loot_a_152 = chest_store(u152.x, u152.y)
+  .map((it) => it.name)
+  .join("|");
+var loot_b_152 = chest_store(u152.x, u152.y)
+  .map((it) => it.name)
+  .join("|");
+eq(loot_a_152, loot_b_152, "the furniture chest caches its seed-deterministic loot");
+ok(loot_a_152.length > 0, "the furniture chest opens with loot rows");
+var chest_npc_152 = gen_npc("merch", u152.x + 2, u152.y);
+chest_npc_152.house = { x: u152.x + 1, y: u152.y, hw: 2, hh: 2 };
+chest_npc_152.tn = "0_0_s98";
+add_npc(chest_npc_152);
+var spot152 = town_chest_spot(chest_npc_152);
+ok(!!spot152 && tile_at(spot152.x, spot152.y) == "u", "the owner's chest claims house furniture first");
+town_chest_place(chest_npc_152);
+ok(!!chest_npc_152.chest_key && !!STATE.town_chests[chest_npc_152.chest_key], "the claimed furniture registers as a town chest");
+eq(town_chest_owner_at(chest_npc_152.chest_key), chest_npc_152, "the chest stays locked while its owner lives");
+var orig_log_152 = log;
+var locked_seen_152 = "";
+global.log = function (txt) {
+  if (String(txt).indexOf("locked") >= 0) locked_seen_152 = String(txt);
+};
+eq(chest_open(spot152.x, spot152.y), true, "picking a locked chest resolves without a crash");
+global.log = orig_log_152;
+ok(locked_seen_152.indexOf("locked") >= 0, "opening an owned chest reports the lock instead of loot");
+ok(inspect_src_152.indexOf('t: "Locked"') >= 0, "the inspect panel shows a Locked button for owned chests");
+ok(wtown_src_152.indexOf("u_spots.push") >= 0 && wtown_src_152.indexOf("if (u_spots.length) return u_spots") >= 0, "town chest placement prefers house furniture");
+section("entities behind walls stay hidden");
+sys_world("reg152-los-1");
+go_wild();
+var los_hero_152 = hero();
+var los_mob_152 = null;
+for (var los_i = 0; los_i < WORLD.mobs.length && !los_mob_152; los_i++) {
+  if (WORLD.mobs[los_i].hp > 0) los_mob_152 = WORLD.mobs[los_i];
+}
+ok(!!los_mob_152, "the probe world holds a mob for the sight check");
+if (los_mob_152) {
+  los_mob_152.mark = 0;
+  los_mob_152.x = los_hero_152.pos.x + 2;
+  los_mob_152.y = los_hero_152.pos.y;
+  set_tile(los_hero_152.pos.x + 1, los_hero_152.pos.y, "b");
+  set_tile(los_mob_152.x, los_mob_152.y, "g");
+  obj_at_cache_bump();
+  fov();
+  eq(ent_is_visible(los_mob_152), false, "a mob two tiles away behind a wall is invisible");
+  eq(ent_vis_at(los_mob_152.x, los_mob_152.y), false, "the walled tile fails the ground visibility gate too");
+  set_tile(los_hero_152.pos.x + 1, los_hero_152.pos.y, "g");
+  obj_at_cache_bump();
+  fov();
+  eq(ent_is_visible(los_mob_152), true, "clearing the wall reveals the adjacent mob again");
+  los_mob_152.x = los_hero_152.pos.x + 1;
+  los_mob_152.y = los_hero_152.pos.y + 1;
+  set_tile(los_hero_152.pos.x + 1, los_hero_152.pos.y, "b");
+  set_tile(los_hero_152.pos.x, los_hero_152.pos.y + 1, "b");
+  obj_at_cache_bump();
+  fov();
+  eq(
+    ent_is_visible(los_mob_152),
+    !!VIS.get(los_mob_152.x + "," + los_mob_152.y),
+    "a diagonal neighbour behind a wall corner matches the sight verdict exactly",
+  );
+  set_tile(los_hero_152.pos.x + 1, los_hero_152.pos.y, "g");
+  set_tile(los_hero_152.pos.x, los_hero_152.pos.y + 1, "g");
+  obj_at_cache_bump();
+  fov();
+  eq(ent_is_visible(los_mob_152), true, "an open diagonal neighbour is visible");
+}
+section("camera drag keeps the auto-walk alive");
+ok(inputjs_src_152.indexOf("IN.walk_gest") >= 0, "the input layer tracks walk gestures");
+ok(inputjs_src_152.indexOf("if (IN.order.length == 1) IN.walk_gest = true;") >= 0, "a single-pointer press during a walk lets it keep going");
+ok(inputjs_src_152.indexOf("IN.walk_gest = false;\n        stop_walk();") >= 0, "only a real tap on lift stops the walk");
+ok(walk_src_152.indexOf("REN.free = false;") >= 0, "starting the next auto-walk re-locks the camera to the hero");
+section("wild grass reads as an object, not the floor");
+ok(rtex_src_152.indexOf("tex_shade(base, 1.16), 2, 750, 0.07") >= 0, "the plain grass floor keeps only faint speckles");
+ok(rdraw_src_152.indexOf('obj.k == "grass"') >= 0 && rdraw_src_152.indexOf('"#bfe8b0"') >= 0, "the tall grass tuft draws bigger, bottom-anchored and brighter than the floor");

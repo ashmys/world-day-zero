@@ -1,16 +1,3 @@
-function ren_tile_dot(c2, wx, wy, ts, tmp_t) {
-  var jx = tile_jitter(wx + 7, wy + 3),
-    jy = tile_jitter(wx + 2, wy + 9);
-  var ds = Math.max(1, Math.round(ts * 0.09));
-  c2.fillStyle = tex_shade(tmp_t.col || "#333", cell_hash(wx, wy, 85) < 0.5 ? 1.3 : 0.75);
-  c2.fillRect(
-    Math.round(ts * (0.25 + jx * 0.5)),
-    Math.round(ts * (0.25 + jy * 0.5)),
-    ds,
-    ds,
-  );
-}
-
 function ren_chunk_has_deco(ch) {
   for (var idx = 0; idx < ch.t.length; idx++) {
     var cht = ch.t[idx];
@@ -82,13 +69,6 @@ function ren_bake_tile_deco(c2, ch, cx, cy, ts) {
       var r2 = cell_hash(tx, ty, 81);
       if (r2 < 0.05)
         icon = dr[Math.floor(cell_hash(tx, ty, 82) * dr.length)];
-      else if (r2 < 0.09) {
-        c2.save();
-        c2.translate(lx * ts, ly * ts);
-        ren_tile_dot(c2, tx, ty, ts, tile_ent);
-        c2.restore();
-        bits.push(idx);
-      }
       if (!icon) continue;
       var jit2 = tile_jitter(tx, ty);
       var flip2 = cell_hash(tx, ty, 84) < 0.5;

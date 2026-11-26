@@ -47,6 +47,7 @@ var BASIC_ACTS = [
   }, ["rock", "#dfa63f"]],
   ["Talk", "Speak with someone beside you (or telepathically).", () => player_act("talk"), ["folks", "#9ecbff"]],
 ];
+var BASIC_ACT_SKIP = { Use: 1, Pickup: 1, Throw: 1, Talk: 1 };
 var MAP_TAB = { cv: null, hooked: false };
 var MAP_DRAW_PENDING = null;
 
@@ -588,12 +589,14 @@ function tree_panel(tmp_p) {
     ),
   );
   DATA.tree.cats.forEach((cat) => {
-    tmp_p.appendChild(elv("h3", "sh", cat.name));
+    var ckey = "tree_" + cat.id;
+    var box = collapse_box(cat.name, UI.folks_c[ckey] !== false, ckey);
     var grid = elv("div", "treegrid");
     cat.nodes.forEach((node) => {
       grid.appendChild(tree_node_cell(hero_ent, node));
     });
-    tmp_p.appendChild(grid);
+    box.body.appendChild(grid);
+    tmp_p.appendChild(box.wrap);
   });
 }
 
@@ -658,8 +661,16 @@ function skills_panel(tmp_p) {
     elv("h3", "sh", "Skills — MP " + hero_ent.mp + "/" + calc_derived(hero_ent).mp_max),
   );
   tmp_p.appendChild(elv("h3", "sh", "Basic actions (innate, always known)"));
+  tmp_p.appendChild(
+    elv(
+      "div",
+      "mini",
+      "Use, Pickup, Throw and Talk stay on the action bar and keys — this list holds only the combat actions.",
+    ),
+  );
   var acts_grid = elv("div", "treegrid");
   BASIC_ACTS.forEach((tmp_b) => {
+    if (BASIC_ACT_SKIP[tmp_b[0]]) return;
     var li = elv("div", "li treecell");
     var row = elv("div", "row");
     var art = tmp_b[3] || ["arts", "#9a6bd8"];
@@ -677,7 +688,9 @@ function skills_panel(tmp_p) {
     li.appendChild(elv("div", "ds", tmp_b[1]));
     acts_grid.appendChild(li);
   });
-  tmp_p.appendChild(acts_grid);
+  var acts_box = collapse_box("Combat actions", UI.folks_c.sk_acts !== false, "sk_acts");
+  acts_box.body.appendChild(acts_grid);
+  tmp_p.appendChild(acts_box.wrap);
   tmp_p.appendChild(elv("h3", "sh", "Active skills"));
   var any_active = false;
   var active_grid = elv("div", "treegrid");
@@ -704,7 +717,9 @@ function skills_panel(tmp_p) {
       li2.insertBefore(ds2, li2.children[1] || null);
     });
   });
-  tmp_p.appendChild(active_grid);
+  var active_box = collapse_box("Active skills", UI.folks_c.sk_active !== false, "sk_active");
+  active_box.body.appendChild(active_grid);
+  tmp_p.appendChild(active_box.wrap);
   if (!any_active)
     tmp_p.appendChild(
       elv(
@@ -733,7 +748,9 @@ function skills_panel(tmp_p) {
       passive_grid.appendChild(li);
     });
   });
-  tmp_p.appendChild(passive_grid);
+  var passive_box = collapse_box("Passive skills", UI.folks_c.sk_passive !== false, "sk_passive");
+  passive_box.body.appendChild(passive_grid);
+  tmp_p.appendChild(passive_box.wrap);
   if (!any_passive)
     tmp_p.appendChild(
       elv("div", "mini", "No passive skills learned yet — nodes like Shield Wall or Night Vision work forever once learned."),
@@ -1062,6 +1079,7 @@ function collapse_box(title, open, key) {
   head.appendChild(elv("span", "chev", open ? "▾" : "▸"));
   var body = elv("div", "colbody" + (open ? "" : " hide"));
   head.onclick = () => {
+    if (UI.folks_c[key] == null) UI.folks_c[key] = !!open;
     UI.folks_c[key] = !UI.folks_c[key];
     panel();
   };

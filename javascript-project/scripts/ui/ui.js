@@ -994,85 +994,6 @@ function panel() {
   });
 }
 
-function menu_save_status() {
-  var st = vfs_status();
-  if (!st.supported)
-    return "Saves: browser memory only — this browser cannot write to a saves folder.";
-  if (st.mode == "fs")
-    return 'Saves: writing to linked folder "' + st.label + '/saves" on disk.';
-  return "Saves: browser memory only — open Saves to link a saves folder on disk.";
-}
-
-function render_menu() {
-  var app = elid("app");
-  app.innerHTML = "";
-  var elm = elv("div", "menu");
-  var h1 = elv("h1");
-  h1.innerHTML = "UNKNOWN <span>WORLD</span>";
-  elm.appendChild(h1);
-  elm.appendChild(
-    elv(
-      "div",
-      "sub",
-      "Open-world turn-based roguelike. Infinite streamed world, factions, day/night cycle.",
-    ),
-  );
-  elm.appendChild(elv("div", "saveinfo", menu_save_status()));
-  var stack = elv("div", "stack");
-  var au = slot_info("auto");
-  var playable = au && !au.dead;
-  var cb = elv("button");
-  var cmain = elv("div", "clabel", "Continue");
-  var cwhen = elv("small", "cwhen", "No autosave yet — start a run first");
-  if (playable) {
-    cmain.textContent =
-      "Continue — " + au.name + " (Lv " + au.lvl + ", Act " + au.act + "/" + au.size + ")";
-    cwhen.textContent = save_when_text(au);
-  } else if (au) {
-    cmain.textContent = "Continue";
-    cwhen.textContent = save_when_text(au) + " — run ended";
-  }
-  cb.appendChild(cmain);
-  cb.appendChild(cwhen);
-  cb.disabled = !playable;
-  cb.onclick = () => run_load("auto");
-  stack.appendChild(cb);
-  var nb = elv("button", "pri", "New Run");
-  nb.onclick = new_run_screen;
-  stack.appendChild(nb);
-  var sb = elv("button", null, "Saves");
-  sb.onclick = saves_modal;
-  stack.appendChild(sb);
-  var ab = elv(
-    "button",
-    null,
-    "Achievements (" +
-      Object.keys(ACH.earned).length +
-      "/" +
-      DATA.achs.length +
-      ")",
-  );
-  ab.onclick = achs_modal;
-  stack.appendChild(ab);
-  var mb = elv("button", null, "Mods (" + mods_user_list().length + ")");
-  mb.onclick = mods_modal;
-  stack.appendChild(mb);
-  var hb = elv("button", null, "Help");
-  hb.onclick = help_menu_modal;
-  stack.appendChild(hb);
-  var st = elv("button", null, "Settings");
-  st.onclick = settings_modal;
-  stack.appendChild(st);
-  var ex = elv("button", null, "Exit");
-  ex.onclick = exit_app;
-  stack.appendChild(ex);
-  elm.appendChild(stack);
-  var ver = elv("div", "ver", "v" + GAME_VERSION);
-  ver.title = VERSION_NOTE;
-  elm.appendChild(ver);
-  app.appendChild(elm);
-}
-
 function help_menu_modal() {
   var body = elv("div");
   body.appendChild(help_body());
@@ -1167,11 +1088,13 @@ UI.open_mask = function (lock) {
   mask.classList.remove("hide");
 };
 UI.enter = function () {
+  if (typeof menu_sim_stop == "function") menu_sim_stop();
   elid("app").classList.add("hide");
   elid("game").classList.remove("hide");
   UI.started = true;
   ui_apply_frame();
   REN.resize();
+  if (typeof REN.recenter == "function") REN.recenter();
   UI.build_shell();
   IN.build_pad();
   build_actbar();
